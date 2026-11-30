@@ -269,7 +269,10 @@ export async function resolveRequestTenant(
     request.headers.get("x-credits");
   const creditsHeader = creditsHeaderRaw ? Number(creditsHeaderRaw) : undefined;
 
-  if (accountIdHeader || sourceHandoffHeader || boundAppHeader) {
+  // These headers are unsigned: any caller can send them. In production they
+  // never sign a request in; a hand-off must present a Runtime session or a
+  // verified token, both handled above.
+  if (process.env.NODE_ENV !== "production" && (accountIdHeader || sourceHandoffHeader || boundAppHeader)) {
     const accountId = accountIdHeader || (sourceHandoffHeader ? `acct_${sourceHandoffHeader}` : undefined);
     if (accountId) {
       const boundList = [

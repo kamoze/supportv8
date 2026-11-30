@@ -293,7 +293,7 @@ export function PortalComposerView({ tenantSlug, onNotify }: PortalComposerViewP
   return (
     <section className="min-h-full bg-[#0B1017] text-[#EAF1F8]">
       <div className="border-b border-[var(--line)] bg-[#0E1520] px-5 py-4 sm:px-7">
-        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-4">
+        <div className="mx-auto flex max-w-none flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-xl font-semibold tracking-tight">Portal Composer</h1>
           </div>
@@ -315,7 +315,7 @@ export function PortalComposerView({ tenantSlug, onNotify }: PortalComposerViewP
       </div>
 
       <div className="border-b border-[var(--line)] bg-[#0B1017] px-5 py-5 sm:px-7">
-        <section className="mx-auto max-w-[1480px]" aria-labelledby="portal-analytics-heading">
+        <section className="mx-auto max-w-none" aria-labelledby="portal-analytics-heading">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 id="portal-analytics-heading" className="text-base font-semibold">Portal activity</h2>
@@ -380,7 +380,7 @@ export function PortalComposerView({ tenantSlug, onNotify }: PortalComposerViewP
         </section>
       </div>
 
-      <div className="mx-auto grid max-w-[1480px] gap-7 px-5 py-6 sm:px-7 xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
+      <div className="mx-auto grid max-w-none gap-7 px-5 py-6 sm:px-7 xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
         <div className="min-w-0 space-y-8">
           {error && (
             <div role="alert" className="flex items-start justify-between gap-4 rounded-xl border border-[#E5484D]/45 bg-[#E5484D]/10 p-4 text-sm text-[#FFD4D6]">

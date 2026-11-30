@@ -130,7 +130,7 @@ export function WorkforceDirectoryView({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-5">
                   {workforce
                     .filter((w) => w.level === "ai_employee" && (w.hired === undefined || w.hired))
                     .map((emp) => {
@@ -323,7 +323,7 @@ export function WorkforceDirectoryView({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-5">
                   {workforce
                     .filter((w) => w.level === "ai_intern")
                     .map((intern) => {

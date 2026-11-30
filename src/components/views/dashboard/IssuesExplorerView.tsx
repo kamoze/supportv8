@@ -88,7 +88,7 @@ export function IssuesExplorerView({
   setSelectedIssue,
 }: IssuesExplorerViewProps) {
   return (
-<div className="space-y-6">
+<div className="space-y-6 support-issues" data-detail-open={selectedIssue ? "" : undefined}>
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 card p-5 rounded-2xl">
               <div>
                 <h2 className="text-lg font-bold text-[#EAF1F8]">Issues Explorer</h2>
@@ -172,7 +172,7 @@ export function IssuesExplorerView({
                       filteredIssues.map((issue) => (
                         <tr
                           key={issue.id}
-                          onClick={() => setSelectedIssue(issue)}
+                          onClick={() => { setSelectedIssue(issue); setIsExplorerEditMode(false); }}
                           className={`cursor-pointer transition-colors hover:bg-[#18222E]/60 ${
                             selectedIssue?.id === issue.id ? "bg-[#18222E] border-l-2 border-[#2ED8B6]" : ""
                           }`}
@@ -223,7 +223,7 @@ export function IssuesExplorerView({
                           <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                             <button
                               type="button"
-                              onClick={() => setSelectedIssue(issue)}
+                              onClick={() => { setSelectedIssue(issue); setIsExplorerEditMode(false); }}
                               className="btn btn-secondary text-xs py-1 px-2.5 font-mono cursor-pointer hover:text-[#2ED8B6] hover:border-[#2ED8B6] flex items-center gap-1.5"
                             >
                               <span>Inspect Details</span>
@@ -257,7 +257,7 @@ export function IssuesExplorerView({
               <>
                 {/* Backdrop Blur Overlay */}
                 <div
-                  className="fixed inset-0 z-40 bg-[#0B1017]/70 backdrop-blur-sm transition-opacity"
+                  className="support-issue-backdrop fixed inset-0 z-40 bg-[#0B1017]/70 backdrop-blur-sm transition-opacity"
                   onClick={() => {
                     setSelectedIssue(null);
                     setIsExplorerEditMode(false);
@@ -265,7 +265,7 @@ export function IssuesExplorerView({
                 />
 
                 {/* Floating Slide-over Drawer Panel */}
-                <div className="fixed inset-y-0 right-0 z-50 w-full max-w-[390px] bg-[#0C121A] border-l border-[var(--line)] shadow-2xl p-3.5 overflow-y-auto flex flex-col justify-between space-y-3 animate-in slide-in-from-right duration-200 text-xs">
+                <div className="support-issue-detail fixed inset-y-0 right-0 z-50 w-full max-w-[390px] bg-[#0C121A] border-l border-[var(--line)] shadow-2xl p-3.5 overflow-y-auto flex flex-col justify-between space-y-3 animate-in slide-in-from-right duration-200 text-xs">
                   <div className="space-y-3">
                     {/* Header */}
                     <div className="flex items-center justify-between border-b border-[var(--line)] pb-2.5">

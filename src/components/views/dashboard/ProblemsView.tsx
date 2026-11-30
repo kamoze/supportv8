@@ -169,7 +169,7 @@ export function ProblemsView({
                 </div>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-4 2xl:grid 2xl:grid-cols-2 2xl:items-start 2xl:gap-4 2xl:space-y-0">
                 {problems.map((prob) => (
                   <div key={prob.id} className="card p-5 space-y-4 rounded-2xl bg-[#121A24] border-[var(--line)] shadow-lg">
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">

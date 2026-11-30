@@ -30,7 +30,7 @@ export function MarketplacePlansView({
   onNotify,
 }: MarketplacePlansViewProps) {
   return (
-    <div className="space-y-8 max-w-6xl mx-auto">
+    <div className="space-y-8 w-full">
       {/* Top Banner */}
       <div className="text-center space-y-2 max-w-2xl mx-auto">
         <span className="pill ok text-xs font-mono">

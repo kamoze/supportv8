@@ -2995,7 +2995,7 @@ export default function SupportV8Dashboard() {
         {activeTab === "gov_reports" && (
           <GovernanceReportsView
             reports={complianceReports}
-            onDownloadCsv={(id) => notify(`Downloaded compliance audit CSV package for ${id}`, "success")}
+            onDownloadCsv={(id) => notify(`Downloaded report ${id} as CSV`, "success")}
           />
         )}
       </main>

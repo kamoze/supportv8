@@ -77,8 +77,12 @@ jobs:
             SUPPORTV8_NEXT_STANDALONE_PROOF: "1"
             SUPPORTV8_WORKSPACE_TEST_DATABASE_URL: postgresql://postgres:support-workspace-test@127.0.0.1:5432/postgres
   push-image:
-    machine: true
-    resource_class: redoosolutions/local-runner
+    # CircleCI-hosted Linux VM. This job no longer runs on the self-hosted
+    # sv8-h5 machine runner: that host reset under this build repeatedly on
+    # 2026-11-30 and the owner took it out of use for image builds.
+    machine:
+      image: ubuntu-2404:current
+    resource_class: large
     steps:
       - checkout
       - run:

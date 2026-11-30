@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CircleCI machine runner only. All build and push work stays in one capped builder.
+# Runs on a CircleCI machine executor. All build and push work stays in one capped builder.
 set +x
 set -euo pipefail
 
@@ -7,7 +7,7 @@ fail() { echo "support.image_build: $*" >&2; exit 1; }
 docker_call() { timeout --signal=TERM --kill-after=10s 60s docker "$@"; }
 readonly image=redoosolutions/supportv8
 readonly buildkit_image='moby/buildkit:v0.26.2@sha256:de10faf919fc71ba4eb1dd7bd6449566d012b0c9436b1c61bfee21d621b009aa'
-# Share the non-overridable lock with Runtime and every other h5 image publisher.
+# One image build at a time on the machine it runs on.
 readonly lock=/var/lock/servicev8-image-build.lock
 readonly preflight_kib=$((40 * 1024 * 1024))
 readonly reserve_kib=$((20 * 1024 * 1024))

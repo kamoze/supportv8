@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { groupSupportNavigation } from "@/components/FamilyControls";
 import {
   Activity,
   AlertCircle,
@@ -87,7 +86,8 @@ import {
 } from "@/components/ui/FlatIcon";
 import { SupportWorkspaceHeaderFrame } from "@/components/workspace/SupportWorkspaceShell";
 import { SupportFamilyShell } from "@/components/shell/SupportFamilyShell";
-import { SUPPORT_SHELL_TOOLS, supportShellNav } from "@/components/shell/support-nav";
+import { SupportSectionTabs } from "@/components/shell/SupportSectionTabs";
+import { SUPPORT_SHELL_TOOLS, supportEntryOf, supportEntryView, supportShellBadges, supportShellNav } from "@/components/shell/support-nav";
 import { SoundAlertToggle } from "@/components/SoundAlertToggle";
 import { soundAlertService } from "@/lib/services/sound-alert-service";
 import type {
@@ -2133,12 +2133,19 @@ export default function SupportV8Dashboard() {
     }
   }, [currentRole, activeTab, navSections, isContractorRole]);
 
-  // One navigation for the family shell: the rendered grouping of navSections, plus Voice.
+  // One navigation for the family shell: the 14 menu entries the role may open (support-nav.ts).
   // The structure is rebuilt only when ids or labels change; counts go to the sidebar as badges.
   const shellNavKey = JSON.stringify(navSections.map((s) => [s.title, s.items.map((i) => [i.id, i.label])]));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const shellNav = useMemo(() => supportShellNav(groupSupportNavigation(navSections, isContractorRole), { contractor: isContractorRole }), [shellNavKey, isContractorRole]);
-  const shellBadges = Object.fromEntries(navSections.flatMap((s) => s.items.map((i) => [i.id, (i as { badge?: number }).badge ?? 0])));
+  const shellNav = useMemo(() => supportShellNav(navSections, { contractor: isContractorRole }), [shellNavKey, isContractorRole]);
+  // Counts per view: the sidebar shows an entry's count, the tab strip shows each tab's.
+  const viewCounts: Record<string, number> = Object.fromEntries(navSections.flatMap((s) => s.items.map((i) => [i.id, (i as { badge?: number }).badge ?? 0])));
+  const shellBadges = supportShellBadges(viewCounts);
+  // The views this role may open: its pages, plus Voice for every non-contractor role (as in the tab guard).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const allowedViews = useMemo(() => new Set([...navSections.flatMap((s) => s.items.map((i) => i.id)), ...(isContractorRole ? [] : ["voice"])]), [shellNavKey, isContractorRole]);
+  const activeEntry = supportEntryOf(activeTab);
+  const activeTabLabel = activeEntry?.tabs.find((t) => t.view === activeTab)?.label ?? activeEntry?.action?.label;
   // Embedded when the session came through the Runtime hand-off (/auth/runtime/handoff), standalone otherwise.
   const shellMode: "standalone" | "embedded" = runtimeHandoff ? "embedded" : "standalone";
 
@@ -2350,14 +2357,14 @@ export default function SupportV8Dashboard() {
     <SupportFamilyShell
       mode={shellMode}
       runtimeUrl={runtimeShellUrl(operatorSession)}
-      active={activeTab}
+      active={activeEntry?.id ?? activeTab}
       nav={shellNav}
       badges={shellBadges}
       tools={SUPPORT_SHELL_TOOLS}
       tenant={currentTenantSlug}
       tenantSub={shellMode === "embedded" ? "Runtime workspace" : `${currentTenantSlug}.support.servicev8.com`}
       userName={`${operatorSession?.name || currentTenantSlug} · ${currentRoleLabel}`}
-      onNavigate={setActiveTab}
+      onNavigate={(id) => setActiveTab(supportEntryView(id, allowedViews))}
       onSignOut={handleLogout}
       onTool={(id) => { if (id === "ask") setIsChatOpen(true); }}
     >
@@ -2406,7 +2413,7 @@ export default function SupportV8Dashboard() {
               </span>
               <span className="text-[#6B7C8D] font-mono shrink-0">/</span>
               <span className="text-[#EAF1F8] font-bold font-mono text-xs truncate max-w-[85px] xs:max-w-[120px] sm:max-w-[200px]">
-                {navSections.flatMap((s) => s.items).find((i) => i.id === activeTab)?.label || activeTab}
+                {activeEntry ? (activeTabLabel && activeTabLabel !== activeEntry.label ? `${activeEntry.label} · ${activeTabLabel}` : activeEntry.label) : activeTab}
               </span>
             </div>
 
@@ -2630,6 +2637,17 @@ export default function SupportV8Dashboard() {
             </div>
           </div>
         </SupportWorkspaceHeaderFrame>
+
+        {/* Tabs of the current menu entry (pages that used to be sidebar entries). */}
+        <SupportSectionTabs
+          view={activeTab}
+          allowed={allowedViews}
+          mode={shellMode}
+          runtimeUrl={runtimeShellUrl(operatorSession)}
+          counts={viewCounts}
+          contractor={isContractorRole}
+          onNavigate={setActiveTab}
+        />
 
         {/* Main Content View with GrowthV8 Layout */}
         <main

@@ -4,8 +4,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { groupSupportNavigation } from "@/components/FamilyControls";
-import { SUPPORT_NAV_ICONS, SUPPORT_SHELL_TOOLS, supportBadgeLabel, supportShellNav } from "@/components/shell/support-nav";
+import { SUPPORT_MENU, SUPPORT_NAV_ICONS, SUPPORT_SHELL_TOOLS, supportBadgeLabel, supportEntryOf, supportEntryView, supportSectionTabs, supportShellBadges, supportShellNav } from "@/components/shell/support-nav";
+import { SupportSectionTabs } from "@/components/shell/SupportSectionTabs";
 import { SupportFamilyShell } from "@/components/shell/SupportFamilyShell";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,54 +23,88 @@ const CX_LEAD_SECTIONS = [
 const KIT_ICONS = ["chat", "home", "workspace", "workforce", "objectives", "scenarios", "knowledge", "integrations", "activity", "applications", "marketplace", "audit", "logs", "api-keys", "users", "plan", "credits", "settings", "tasks", "calendar", "phone", "chart", "bolt", "folder", "sprint", "layers", "flag", "branch", "decision", "change", "package", "building", "user-plus", "search", "sparkle"];
 
 describe("SupportV8 navigation data for the family shell", () => {
-  it("keeps the rendered sidebar's entries, labels and order, and adds Voice as a core entry", () => {
-    const nav = supportShellNav(groupSupportNavigation(CX_LEAD_SECTIONS, false), { contractor: false });
-    expect(nav.map((g) => g.label)).toEqual(["AGENTIC RUNTIME", "ECOSYSTEM", "GOVERNANCE", "SETTINGS"]);
-    const flat = nav.flatMap((g) => g.items.map((i) => `${i.id}:${i.label}`));
+  it("consolidates the menu to 14 entries in five groups, in TasksV8's order", () => {
+    const nav = supportShellNav(CX_LEAD_SECTIONS, { contractor: false });
+    expect(nav.map((g) => g.label)).toEqual(["Work", "Service", "Ecosystem", "Governance", "Settings"]);
+    const flat = nav.flatMap((g) => g.items.map((i) => `${i.id}:${i.label}:${i.href}`));
     expect(flat).toEqual([
-      "ask:AgenticOS Chat", "workspace:Workspace", "knowledge:Learning Graph", "studio:Studio", "overview:Overview", "trends:Trend Radar", "voice:Voice",
-      "cx_cockpit:Applications", "problems:Problem Matrix", "issues:Issues Explorer", "customers:Customers", "workforce:Workforce", "studio_marketplace:Marketplace", "market_workforce:Installed Products", "market_connectors:Connectors", "portal_composer:Support Portal",
-      "gov_audit:Audit", "gov_reports:Logs", "approvals:Approvals", "workflows:Workflows", "policies:Policies",
-      "market_plans:Plan", "gov_settings:Credits", "gov_members:Members",
+      "home:Home:/?tab=overview", "desk:Work desk:/?tab=workspace", "issues:Issues:/?tab=issues", "customers:Customers:/?tab=customers",
+      "knowledge:Knowledge:/?tab=knowledge", "portal:Portal:/?tab=portal_composer", "voice:Voice:/?tab=voice", "workflows:Workflows:/?tab=workflows", "policies:Policies:/?tab=policies",
+      "workforce:Workforce:/?tab=workforce", "chat:Chat:/?tab=ask",
+      "audit:Audit:/?tab=gov_audit", "logs:Logs:/?tab=gov_reports",
+      "settings:Settings:/?tab=gov_settings",
     ]);
     for (const item of nav.flatMap((g) => g.items)) {
-      expect(item.href).toBe(`/?tab=${item.id}`);
       expect(KIT_ICONS).toContain(item.icon);
+      // Every entry stays in the app; pages Runtime runs are tabs (see the tab strip).
+      expect(item.embedded).toBeUndefined();
     }
   });
 
-  it("follows the embedded contract: Marketplace and Plan open in Runtime; Voice and settings stay", () => {
-    const items = supportShellNav(groupSupportNavigation(CX_LEAD_SECTIONS, false), { contractor: false }).flatMap((g) => g.items);
-    expect(items.find((i) => i.id === "studio_marketplace")).toMatchObject({ embedded: "runtime", runtimePath: "/auth/marketplace", runtimeFromOrigin: true });
-    expect(items.find((i) => i.id === "market_plans")).toMatchObject({ embedded: "runtime", runtimePath: "/settings/plan" });
-    for (const id of ["voice", "gov_settings", "gov_members"]) expect(items.find((i) => i.id === id)?.embedded).toBeUndefined();
+  it("removes no page: every view page.tsx can show belongs to an entry and keeps its address", () => {
+    const page = source("src/app/page.tsx");
+    const roleTable = page.slice(page.indexOf("const allNavSections = ["), page.indexOf("const navSections = allNavSections"));
+    const views = [...new Set([...roleTable.matchAll(/\bid: "([a-z_]+)",/g)].map((m) => m[1])), "voice"];
+    expect(views).toHaveLength(24);
+    for (const view of views) expect(supportEntryOf(view), view).toBeDefined();
+    const placed = SUPPORT_MENU.flatMap((g) => g.entries).flatMap((e) => [...e.tabs, ...(e.action ? [e.action] : [])]).map((t) => t.view);
+    expect(new Set(placed).size).toBe(placed.length);
+    expect([...placed].sort()).toEqual([...views].sort());
   });
 
-  it("keeps the contractor grouping and its role filtering", () => {
+  it("opens an entry on the first tab the role may open, and a view id on itself", () => {
+    const operator = new Set(["ask", "workspace", "knowledge", "overview", "trends", "problems", "issues", "customers", "voice"]);
+    expect(supportEntryView("home", operator)).toBe("overview");
+    expect(supportEntryView("home", new Set(["trends"]))).toBe("trends");
+    expect(supportEntryView("settings", new Set(["gov_members"]))).toBe("gov_members");
+    expect(supportEntryView("workspace", operator)).toBe("workspace");
+    expect(supportEntryOf("studio_marketplace")?.id).toBe("workforce");
+    expect(supportEntryOf("problems")?.id).toBe("issues");
+  });
+
+  it("shows a role only the entries and tabs it may open", () => {
+    const operator = [{ title: "X", items: ["ask", "workspace", "knowledge", "overview", "trends", "problems", "issues", "customers"].map((id) => ({ id, label: id })) }];
+    expect(supportShellNav(operator, { contractor: false }).flatMap((g) => g.items.map((i) => i.id))).toEqual(["home", "desk", "issues", "customers", "knowledge", "voice", "chat"]);
+    const allowed = new Set([...operator[0].items.map((i) => i.id), "voice"]);
+    expect(supportSectionTabs("overview", allowed, { mode: "standalone" })?.tabs.map((t) => t.label)).toEqual(["Overview", "Trend radar"]);
+    expect(supportSectionTabs("customers", allowed, { mode: "standalone" })?.tabs).toHaveLength(1);
+  });
+
+  it("follows the embedded contract in the tabs: Plan and Marketplace open in Runtime, or are left out without a Runtime URL", () => {
+    const all = new Set([...CX_LEAD_SECTIONS.flatMap((s) => s.items.map((i) => i.id)), "voice"]);
+    const runtimeUrl = "https://acme.runtime.servicev8.com/workspace/acme/";
+    const standalone = supportSectionTabs("gov_settings", all, { mode: "standalone", runtimeUrl });
+    expect(standalone?.tabs.map((t) => `${t.label}:${t.href}:${t.runtime}`)).toEqual(["General:/?tab=gov_settings:false", "Members:/?tab=gov_members:false", "Plan & credits:/?tab=market_plans:false"]);
+    const embedded = supportSectionTabs("gov_settings", all, { mode: "embedded", runtimeUrl });
+    expect(embedded?.tabs.at(-1)).toMatchObject({ href: "https://acme.runtime.servicev8.com/workspace/acme/settings/plan", runtime: true, current: false });
+    expect(supportSectionTabs("workforce", all, { mode: "embedded", runtimeUrl })?.action).toMatchObject({ label: "Add from Marketplace", href: "https://acme.runtime.servicev8.com/auth/marketplace", runtime: true });
+    expect(supportSectionTabs("workforce", all, { mode: "standalone" })?.action).toMatchObject({ href: "/?tab=studio_marketplace", runtime: false });
+    const noUrl = supportSectionTabs("gov_settings", all, { mode: "embedded" });
+    expect(noUrl?.tabs.map((t) => t.view)).toEqual(["gov_settings", "gov_members"]);
+    expect(supportSectionTabs("workforce", all, { mode: "embedded" })?.action).toBeUndefined();
+    expect(supportSectionTabs("workforce", all, { mode: "embedded", runtimeUrl: "not a url" })?.action).toBeUndefined();
+  });
+
+  it("keeps the field roles' own wording and leaves Voice out for them", () => {
     const contractor = [{ title: "Field Operations", items: [{ id: "ask", label: "Field Assistant (AI)" }, { id: "workspace", label: "Field Work Desk" }, { id: "issues", label: "Work Orders Explorer" }] }];
-    const nav = supportShellNav(groupSupportNavigation(contractor, true), { contractor: true });
-    expect(nav.flatMap((g) => g.items.map((i) => i.id))).toEqual(["workspace", "issues", "ask"]);
-    expect(nav.flatMap((g) => g.items).some((i) => i.id === "voice")).toBe(false);
+    const nav = supportShellNav(contractor, { contractor: true });
+    expect(nav.flatMap((g) => g.items.map((i) => `${i.id}:${i.label}`))).toEqual(["desk:Field Work Desk", "issues:Work Orders Explorer", "chat:Field Assistant (AI)"]);
   });
 
-  it("carries badges and has an icon for every view id", () => {
-    const nav = supportShellNav([{ title: "X", items: [{ id: "issues", label: "Issues Explorer", badge: 4 }, { id: "problems", label: "Problem Matrix", badge: 0 }] }], { contractor: true });
-    expect(nav[0].items[0].badge).toBe(4);
-    expect(nav[0].items[1].badge).toBeUndefined();
+  it("carries the entry's count from its view and has a kit icon for every entry", () => {
+    const nav = supportShellNav([{ title: "X", items: [{ id: "issues", label: "Issues Explorer", badge: 4 }, { id: "problems", label: "Problem Matrix", badge: 9 }, { id: "overview", label: "Overview" }, { id: "cx_cockpit", label: "Applications", badge: 0 }] }], { contractor: false });
+    const item = (id: string) => nav.flatMap((g) => g.items).find((i) => i.id === id);
+    expect(item("issues")?.badge).toBe(4);
+    expect(item("home")?.badge).toBeUndefined();
+    expect(supportShellBadges({ cx_cockpit: 2, issues: 7, problems: 3, gov_audit: 120 })).toEqual({ home: 2, issues: 7 });
+    expect(Object.keys(SUPPORT_NAV_ICONS)).toHaveLength(14);
     for (const icon of Object.values(SUPPORT_NAV_ICONS)) expect(KIT_ICONS).toContain(icon);
   });
   it("gives every count badge an accurate accessible label with {n}", () => {
     const labels = (contractor: boolean) => Object.fromEntries(
-      supportShellNav(groupSupportNavigation(CX_LEAD_SECTIONS, false), { contractor }).flatMap((g) => g.items).filter((i) => i.badgeLabel).map((i) => [i.id, i.badgeLabel]),
+      supportShellNav(CX_LEAD_SECTIONS, { contractor }).flatMap((g) => g.items).filter((i) => i.badgeLabel).map((i) => [i.id, i.badgeLabel]),
     );
-    expect(labels(false)).toEqual({
-      cx_cockpit: "{n} at risk of SLA breach",
-      problems: "{n} problems",
-      issues: "{n} issues",
-      workforce: "{n} in the workforce",
-      gov_audit: "{n} audit entries",
-      gov_members: "{n} members",
-    });
+    expect(labels(false)).toEqual({ home: "{n} at risk of SLA breach", issues: "{n} issues" });
     expect(supportBadgeLabel("issues", true)).toBe("{n} work orders");
     // Every id page.tsx gives a count badge has a label (none falls back to "N pending").
     const counted = [...source("src/app/page.tsx").matchAll(/id: "([a-z_]+)",[^}]*?\n\s+badge: /g)].map((m) => m[1]);
@@ -106,7 +140,7 @@ describe("SupportFamilyShell", () => {
   });
 
   async function mount(mode: "standalone" | "embedded", handlers = { onNavigate: vi.fn(), onSignOut: vi.fn(), onTool: vi.fn() }) {
-    const nav = supportShellNav(groupSupportNavigation(CX_LEAD_SECTIONS, false), { contractor: false });
+    const nav = supportShellNav(CX_LEAD_SECTIONS, { contractor: false });
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);
@@ -129,18 +163,19 @@ describe("SupportFamilyShell", () => {
     expect(document.documentElement.dataset.app).toBe("support");
     const links = desktopLinks(container);
     expect(links.map((a) => a.dataset.id)).toContain("voice");
-    expect(links).toHaveLength(24);
+    expect(links).toHaveLength(14);
     expect(links.find((a) => a.dataset.id === "issues")?.getAttribute("aria-current")).toBe("page");
-    expect(links.find((a) => a.dataset.id === "studio_marketplace")?.getAttribute("href")).toBe("/?tab=studio_marketplace");
+    expect(links.find((a) => a.dataset.id === "home")?.getAttribute("href")).toBe("/?tab=overview");
   });
 
-  it("hides Runtime-run pages when embedded without a Runtime URL, and keeps Voice", async () => {
+  it("keeps every entry when embedded, Voice included", async () => {
     const { container } = await mount("embedded");
     expect(container.querySelector("sv8-shell")!.getAttribute("mode")).toBe("embedded");
     const ids = desktopLinks(container).map((a) => a.dataset.id);
     expect(ids).not.toContain("studio_marketplace");
     expect(ids).not.toContain("market_plans");
-    for (const id of ["voice", "gov_settings", "gov_members", "workspace"]) expect(ids).toContain(id);
+    expect(ids).toHaveLength(14);
+    for (const id of ["voice", "settings", "workforce", "desk"]) expect(ids).toContain(id);
   });
 
   it("keeps the theme the early script set on <html> when the shell connects", async () => {
@@ -155,7 +190,7 @@ describe("SupportFamilyShell", () => {
   });
 
   it("follows a mode change from the session without re-mounting", async () => {
-    const nav = supportShellNav(groupSupportNavigation(CX_LEAD_SECTIONS, false), { contractor: false });
+    const nav = supportShellNav(CX_LEAD_SECTIONS, { contractor: false });
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);
@@ -177,15 +212,15 @@ describe("SupportFamilyShell", () => {
     const { container, handlers } = await mount("embedded");
     const shell = container.querySelector("sv8-shell")!;
     await act(async () => { shell.setAttribute("runtime-url", "https://runtime.servicev8.com/workspace/acme"); });
-    const marketplace = desktopLinks(container).find((a) => a.dataset.id === "studio_marketplace")!;
+    const sidebar = container.querySelector("sv8-sidebar") as HTMLElement & { nav: unknown };
+    await act(async () => { sidebar.nav = [{ items: [{ id: "plan", label: "Plan", href: "/?tab=market_plans", embedded: "runtime", runtimePath: "/settings/plan" }, { id: "docs", label: "Docs", href: "https://docs.example.com/", external: true }, { id: "issues", label: "Issues", href: "/?tab=issues" }] }]; });
+    const marketplace = desktopLinks(container).find((a) => a.dataset.id === "plan")!;
     expect(marketplace.hasAttribute("data-runtime")).toBe(true);
     const toRuntime = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
     marketplace.dispatchEvent(toRuntime);
     expect(toRuntime.defaultPrevented).toBe(false);
     expect(handlers.onNavigate).not.toHaveBeenCalled();
 
-    const sidebar = container.querySelector("sv8-sidebar") as HTMLElement & { nav: unknown };
-    await act(async () => { sidebar.nav = [{ items: [{ id: "docs", label: "Docs", href: "https://docs.example.com/", external: true }, { id: "issues", label: "Issues Explorer", href: "/?tab=issues" }] }]; });
     const external = container.querySelector('.sv8-sidebar-desktop a[data-id="docs"]') as HTMLAnchorElement;
     expect(external.hasAttribute("data-external")).toBe(true);
     const toExternal = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
@@ -230,7 +265,11 @@ describe("SupportV8 page on the shell", () => {
     expect(page).toContain("<SupportFamilyShell");
     expect(page).not.toContain("<SupportWorkspaceNavigation");
     expect(page).toContain('const shellMode: "standalone" | "embedded" = runtimeHandoff ? "embedded" : "standalone";');
-    expect(page).toContain("supportShellNav(groupSupportNavigation(navSections, isContractorRole)");
+    expect(page).toContain("supportShellNav(navSections, { contractor: isContractorRole })");
+    expect(page).not.toContain("groupSupportNavigation");
+    expect(page).toContain("active={activeEntry?.id ?? activeTab}");
+    expect(page).toContain("onNavigate={(id) => setActiveTab(supportEntryView(id, allowedViews))}");
+    expect(page).toMatch(/<\/SupportWorkspaceHeaderFrame>[\s\S]{0,200}<SupportSectionTabs\s+view=\{activeTab\}/);
     expect(page).toMatch(/shellMode === "standalone" && <button[\s\S]{0,400}setIsForgeGwModalOpen\(true\)/);
   });
 
@@ -279,28 +318,67 @@ describe("SupportFamilyShell badges", () => {
 });
 
 describe("SupportFamilyShell badge labels", () => {
-  it("reads Members, Workforce and Audit counts by what they are, not as pending", async () => {
+  it("reads the Home and Issues counts by what they are, not as pending", async () => {
     await import("../public/vendor/family-ui/family.js");
-    const nav = supportShellNav(groupSupportNavigation(CX_LEAD_SECTIONS, false), { contractor: false });
+    const nav = supportShellNav(CX_LEAD_SECTIONS, { contractor: false });
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);
     const render = (badges: Record<string, number>) => root.render(
       <SupportFamilyShell mode="standalone" active="issues" nav={nav} badges={badges} tools={[]} tenant="acme" onNavigate={vi.fn()} onSignOut={vi.fn()} onTool={vi.fn()}><main /></SupportFamilyShell>,
     );
-    await act(async () => render({ gov_members: 4, workforce: 2, gov_audit: 120, cx_cockpit: 1, problems: 3, issues: 7 }));
+    await act(async () => render(supportShellBadges({ cx_cockpit: 1, problems: 3, issues: 7 })));
     await act(async () => { await customElements.whenDefined("sv8-sidebar"); });
     const label = (id: string) => container.querySelector(`.sv8-sidebar-desktop a[data-id="${id}"] .sv8-badge`)?.getAttribute("aria-label");
-    expect(label("gov_members")).toBe("4 members");
-    expect(label("workforce")).toBe("2 in the workforce");
-    expect(label("gov_audit")).toBe("120 audit entries");
-    expect(label("cx_cockpit")).toBe("1 at risk of SLA breach");
-    expect(label("problems")).toBe("3 problems");
+    expect(label("home")).toBe("1 at risk of SLA breach");
     expect(label("issues")).toBe("7 issues");
     // The drawer copy carries the same label.
-    expect(container.querySelector('dialog a[data-id="gov_members"] .sv8-badge')?.getAttribute("aria-label")).toBe("4 members");
-    await act(async () => render({ gov_members: 5, workforce: 2, gov_audit: 120, cx_cockpit: 1, problems: 3, issues: 7 }));
-    expect(label("gov_members")).toBe("5 members");
+    expect(container.querySelector('dialog a[data-id="issues"] .sv8-badge')?.getAttribute("aria-label")).toBe("7 issues");
+    await act(async () => render(supportShellBadges({ cx_cockpit: 1, problems: 3, issues: 8 })));
+    expect(label("issues")).toBe("8 issues");
     act(() => root.unmount());
+  });
+});
+
+describe("SupportSectionTabs", () => {
+  const all = new Set([...CX_LEAD_SECTIONS.flatMap((s) => s.items.map((i) => i.id)), "voice"]);
+  it("renders the entry's pages as links, marks the current one and shows each tab's count", () => {
+    const html = renderToStaticMarkup(<SupportSectionTabs view="problems" allowed={all} mode="standalone" counts={{ issues: 7, problems: 3 }} onNavigate={vi.fn()} />);
+    expect(html).toMatch(/<nav id="support-section-tabs" class="support-section-tabs" aria-label="Issues sections">/);
+    expect(html).toMatch(/<a class="support-section-tab" href="\/\?tab=issues" data-view="issues"><span>Tickets<\/span><span class="support-section-count" aria-label="7 issues">7<\/span><\/a>/);
+    expect(html).toMatch(/<a class="support-section-tab" href="\/\?tab=problems" data-view="problems" aria-current="page"><span>Problems<\/span><span class="support-section-count" aria-label="3 problems">3<\/span><\/a>/);
+  });
+
+  it("puts Add from Marketplace at the end of Workforce as an action, current on its own page", () => {
+    const html = renderToStaticMarkup(<SupportSectionTabs view="studio_marketplace" allowed={all} mode="standalone" onNavigate={vi.fn()} />);
+    expect([...html.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["Employees", "Approvals", "Studio", "Installed", "Connectors", "Add from Marketplace"]);
+    expect(html).toMatch(/<a class="support-section-action" href="\/\?tab=studio_marketplace" data-view="studio_marketplace" aria-current="page">/);
+    expect(html.match(/aria-current/g)).toHaveLength(1);
+  });
+
+  it("renders nothing for an entry with one page, an unknown view, or a role with one tab", () => {
+    for (const view of ["workspace", "customers", "ask", "voice", "nonsense"]) {
+      expect(renderToStaticMarkup(<SupportSectionTabs view={view} allowed={all} mode="standalone" onNavigate={vi.fn()} />)).toBe("");
+    }
+    expect(renderToStaticMarkup(<SupportSectionTabs view="overview" allowed={new Set(["overview"])} mode="standalone" onNavigate={vi.fn()} />)).toBe("");
+  });
+
+  it("switches the view on a plain click and leaves modified clicks and Runtime links to the browser", async () => {
+    const onNavigate = vi.fn();
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    await act(async () => root.render(<SupportSectionTabs view="gov_settings" allowed={all} mode="embedded" runtimeUrl="https://acme.runtime.servicev8.com/workspace/acme" onNavigate={onNavigate} />));
+    const tab = (view: string) => container.querySelector<HTMLAnchorElement>(`a[data-view="${view}"]`)!;
+    const click = (el: Element, init: MouseEventInit = {}) => { const e = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init }); act(() => { el.dispatchEvent(e); }); return e; };
+    expect(click(tab("gov_members")).defaultPrevented).toBe(true);
+    expect(onNavigate).toHaveBeenCalledWith("gov_members");
+    expect(click(tab("gov_members"), { metaKey: true }).defaultPrevented).toBe(false);
+    expect(tab("market_plans").getAttribute("href")).toBe("https://acme.runtime.servicev8.com/workspace/acme/settings/plan");
+    expect(tab("market_plans").hasAttribute("data-runtime")).toBe(true);
+    expect(click(tab("market_plans")).defaultPrevented).toBe(false);
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    act(() => root.unmount());
+    container.remove();
   });
 });

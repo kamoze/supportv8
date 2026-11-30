@@ -102,19 +102,28 @@ await check("tenant-entry-preserves-locked-workspace", async () => {
 }, publicSite.page);
 
 const admin = await surface("cx_lead");
-// One navigation on the family shell (<sv8-sidebar>): the incumbent entries, labels and order, plus Voice.
-const labels = ["AgenticOS Chat", "Workspace", "Learning Graph", "Studio", "Overview", "Trend Radar", "Voice", "Applications", "Problem Matrix", "Issues Explorer", "Customers", "Workforce", "Marketplace", "Installed Products", "Connectors", "Support Portal", "Audit", "Logs", "Approvals", "Workflows", "Policies", "Plan", "Credits", "Members"];
+// One navigation on the family shell (<sv8-sidebar>): 14 entries in five groups; merged pages are tabs.
+const labels = ["Home", "Work desk", "Issues", "Customers", "Knowledge", "Portal", "Voice", "Workflows", "Policies", "Workforce", "Chat", "Audit", "Logs", "Settings"];
+const sectionTabs = { Home: ["Overview", "CX cockpit", "Trend radar"], Issues: ["Tickets", "Problems"], Workforce: ["Employees", "Approvals", "Studio", "Installed", "Connectors", "Add from Marketplace"], Settings: ["General", "Members", "Plan & credits"] };
 const rail = page => page.locator("#support-sidebar .sv8-sidebar-desktop nav");
 const navLink = (page, name) => rail(page).getByRole("link", { name, exact: true });
 await admin.page.goto(base + "/?tenant=qa-support&admin=true");
 await check("one-navigation", async () => { await expect(rail(admin.page).getByRole("link")).toHaveCount(labels.length); assert.deepEqual(await rail(admin.page).getByRole("link").allInnerTexts(), labels); await expect(admin.page.locator("#support-navigation")).toHaveCount(0); }, admin.page);
 for (const label of labels) await check(`destination-${label}`, async () => { await navLink(admin.page, label).click(); await expect(navLink(admin.page, label)).toHaveAttribute("aria-current", "page"); }, admin.page);
+for (const [label, tabs] of Object.entries(sectionTabs)) await check(`tabs-${label}`, async () => {
+  const { page } = admin; await navLink(page, label).click();
+  const strip = page.getByRole("navigation", { name: `${label} sections` });
+  assert.deepEqual(await strip.getByRole("link").allInnerTexts(), tabs);
+  for (const tab of tabs) { await strip.getByRole("link", { name: tab, exact: true }).click(); await expect(strip.getByRole("link", { name: tab, exact: true })).toHaveAttribute("aria-current", "page"); await expect(navLink(page, label)).toHaveAttribute("aria-current", "page"); }
+}, admin.page);
+// An old address still opens its page, under its new entry.
+await check("old-address-problems", async () => { const { page } = admin; await page.goto(base + "/?tenant=qa-support&admin=true&tab=problems"); await expect(navLink(page, "Issues")).toHaveAttribute("aria-current", "page"); await expect(page.getByRole("navigation", { name: "Issues sections" }).getByRole("link", { name: "Problems" })).toHaveAttribute("aria-current", "page"); }, admin.page);
 for (const width of [390, 768, 1440, 2560]) await check(`workspace-${width}`, async () => {
   const { page } = admin; await page.setViewportSize({ width, height: 1000 });
-  if (width <= 760) { await page.locator("#support-sidebar .sv8-mobile-header").getByRole("button", { name: "Open navigation" }).click(); await page.locator("#support-sidebar dialog nav").getByRole("link", { name: "Workspace", exact: true }).click(); }
-  else await navLink(page, "Workspace").click();
+  if (width <= 760) { await page.locator("#support-sidebar .sv8-mobile-header").getByRole("button", { name: "Open navigation" }).click(); await page.locator("#support-sidebar dialog nav").getByRole("link", { name: "Work desk", exact: true }).click(); }
+  else await navLink(page, "Work desk").click();
   await expect(page.locator(".family-workdesk")).toBeVisible(); await noOverflow(page);
-  if (width > 760) { const sidebar = await page.locator("#support-sidebar .sv8-sidebar-desktop").boundingBox(); assert.equal(sidebar.x, 0); const main = await page.locator("#support-workspace").boundingBox(); assert(Math.abs(main.x + main.width - width) < 1); await page.getByRole("button", { name: "Collapse navigation", exact: true }).click(); await navLink(page, "Voice").click(); await page.getByRole("button", { name: "Expand navigation", exact: true }).click(); await navLink(page, "Workspace").click(); }
+  if (width > 760) { const sidebar = await page.locator("#support-sidebar .sv8-sidebar-desktop").boundingBox(); assert.equal(sidebar.x, 0); const main = await page.locator("#support-workspace").boundingBox(); assert(Math.abs(main.x + main.width - width) < 1); await page.getByRole("button", { name: "Collapse navigation", exact: true }).click(); await navLink(page, "Voice").click(); await page.getByRole("button", { name: "Expand navigation", exact: true }).click(); await navLink(page, "Work desk").click(); }
   // The theme control sits in the sidebar; at phone width that is the drawer.
   const toggleTheme = async () => {
     if (width <= 760) { await page.locator("#support-sidebar .sv8-mobile-header").getByRole("button", { name: "Open navigation" }).click(); await page.locator('#support-sidebar dialog [data-sv8="theme"]').click(); await page.keyboard.press("Escape"); }
@@ -130,7 +139,7 @@ await check("resolution-context-minimize-maximize", async () => {
     sourceStatus: "open", status: "open", resolutionRiskScore: 0, tags: [], createdAt: "2026-09-10T12:00:00Z", updatedAt: "2026-09-10T12:00:00Z", timeline: [], messages: [], attachments: [],
   }]);
   const { page } = populated; await page.goto(base + "/?tenant=qa-support&admin=true");
-  await navLink(page, "Workspace").click();
+  await navLink(page, "Work desk").click();
   await expect(page.locator("#support-resolution")).toBeVisible(); await capture(page, "context-expanded-1440");
   await page.getByRole("button", { name: "Minimize resolution context", exact: true }).click(); await expect(page.locator("#support-resolution")).toBeHidden();
   await page.getByRole("button", { name: "Expand resolution context", exact: true }).click(); await expect(page.locator("#support-resolution")).toBeVisible();
@@ -148,8 +157,8 @@ await check("mobile-drawer-breakpoint-and-signout", async () => {
 }, admin.page);
 for (const role of ["observer", "contractor"]) await check(`permission-menu-${role}`, async () => {
   const app = await surface(role); await app.page.goto(base + "/?tenant=qa-support&admin=true"); const nav = rail(app.page);
-  await expect(nav.getByRole("link", { name: role === "observer" ? "Overview" : "Field Work Desk", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Members", exact: true })).toHaveCount(0); await expect(nav.getByRole("link", { name: "Credits", exact: true })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: role === "observer" ? "Home" : "Field Work Desk", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0); await expect(nav.getByRole("link", { name: "Workforce", exact: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Voice", exact: true })).toHaveCount(role === "observer" ? 1 : 0); assert.deepEqual(app.errors, []); await app.context.close();
 });
 await check("browser-console", async () => {

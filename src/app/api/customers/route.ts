@@ -58,6 +58,8 @@ export async function GET(req: NextRequest) {
   }
 }
 
+const NO_CUSTOMER_SOURCE = "No customer source is connected to this workspace, so nothing was synced.";
+
 export async function POST(req: NextRequest) {
   try {
     const tenant = await resolveRequestTenant(req, { requireAuthentication: true });
@@ -69,6 +71,9 @@ export async function POST(req: NextRequest) {
     if (body.action === "sync") {
       const sourceSystem = body.sourceSystem || "all";
       const result = await customerService.syncFromTargetSystems(tenant.tenantId, { sourceSystem });
+      if (!result.success) {
+        return NextResponse.json({ success: false, error: NO_CUSTOMER_SOURCE, data: result }, { status: 409 });
+      }
       return NextResponse.json({
         success: true,
         message: `Synced ${result.createdCount} new and updated ${result.updatedCount} customers from ${sourceSystem}`,

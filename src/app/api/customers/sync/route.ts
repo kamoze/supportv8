@@ -38,6 +38,12 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await customerService.syncFromTargetSystems(tenant.tenantId, { sourceSystem });
+    if (!result.success) {
+      return NextResponse.json(
+        { success: false, error: "No customer source is connected to this workspace, so nothing was synced.", data: result },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json({
       success: true,

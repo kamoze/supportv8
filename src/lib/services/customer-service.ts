@@ -44,252 +44,6 @@ export interface SyncResult {
   customers: CustomerProfile[];
 }
 
-const SEED_CUSTOMERS: Array<Omit<CustomerProfile, "tenantId">> = [
-  {
-    id: "cust_apex_01",
-    name: "Elena Rostova",
-    companyName: "Apex Global Logistics",
-    email: "elena.rostova@apexlogistics.com",
-    phone: "+1 (555) 234-8901",
-    customerTier: "enterprise",
-    sourceSystem: "stripe",
-    externalCustomerRef: "cus_stripe_apex_01",
-    metadata: { billingPlan: "Enterprise Scale", creditLimit: 25000, accountStatus: "good_standing" },
-    createdAt: "2026-08-15T10:00:00.000Z",
-    updatedAt: "2026-09-28T14:30:00.000Z",
-    lastSyncedAt: "2026-09-28T14:30:00.000Z",
-  },
-  {
-    id: "cust_vance_02",
-    name: "Marcus Vance",
-    companyName: "Vance Biotech Systems",
-    email: "m.vance@vancebio.io",
-    phone: "+1 (555) 871-3420",
-    customerTier: "vip",
-    sourceSystem: "zendesk",
-    externalCustomerRef: "zd_usr_992144",
-    metadata: { contractType: "Multi-Year Dedicated", slaTargetMinutes: 15, keyAccountManager: "Sarah L." },
-    createdAt: "2026-08-20T11:20:00.000Z",
-    updatedAt: "2026-09-29T09:15:00.000Z",
-    lastSyncedAt: "2026-09-29T09:15:00.000Z",
-  },
-  {
-    id: "cust_north_03",
-    name: "Sarah Jenkins",
-    companyName: "Northstar Retail Group",
-    email: "s.jenkins@northstar.co.uk",
-    phone: "+44 20 7946 0912",
-    customerTier: "premium",
-    sourceSystem: "orderv8",
-    externalCustomerRef: "ov8_store_4402",
-    metadata: { preferredChannel: "email", storefrontCurrency: "GBP", ordersFulfilled: 38 },
-    createdAt: "2026-08-25T08:45:00.000Z",
-    updatedAt: "2026-09-27T16:10:00.000Z",
-    lastSyncedAt: "2026-09-27T16:10:00.000Z",
-  },
-  {
-    id: "cust_hyp_04",
-    name: "David Chen",
-    companyName: "Hyperion Cloud Solutions",
-    email: "dchen@hyperioncloud.net",
-    phone: "+1 (555) 412-9988",
-    customerTier: "enterprise",
-    sourceSystem: "intercom",
-    externalCustomerRef: "ic_lead_77192",
-    metadata: { appVersion: "3.2.0-rc", monthlyActiveUsers: 8400, segment: "Cloud Infrastructure" },
-    createdAt: "2026-09-01T14:10:00.000Z",
-    updatedAt: "2026-09-30T11:00:00.000Z",
-    lastSyncedAt: "2026-09-30T11:00:00.000Z",
-  },
-  {
-    id: "cust_zen_05",
-    name: "Amara Okafor",
-    companyName: "Zenith Fintech Africa",
-    email: "amara@zenithpay.africa",
-    phone: "+234 1 234 5678",
-    customerTier: "vip",
-    sourceSystem: "stripe",
-    externalCustomerRef: "cus_stripe_zen_05",
-    metadata: { tierBenefit: "Dedicated Hotline + 24/7 Priority", processingVolume: "$1.2M/mo" },
-    createdAt: "2026-09-05T12:00:00.000Z",
-    updatedAt: "2026-09-29T17:45:00.000Z",
-    lastSyncedAt: "2026-09-29T17:45:00.000Z",
-  },
-  {
-    id: "cust_emr_06",
-    name: "Liam O'Connor",
-    companyName: "Emerald Isle Energy",
-    email: "liam@emeraldelectric.ie",
-    phone: "+353 1 496 0000",
-    customerTier: "standard",
-    sourceSystem: "local",
-    externalCustomerRef: "loc_ref_6610",
-    metadata: { billingCycle: "Annual", region: "EU-West" },
-    createdAt: "2026-09-10T15:30:00.000Z",
-    updatedAt: "2026-09-25T13:20:00.000Z",
-    lastSyncedAt: null,
-  },
-  {
-    id: "cust_sol_07",
-    name: "Sofia Morales",
-    companyName: "Solaria Dynamics",
-    email: "sofia@solariadynamics.es",
-    phone: "+34 91 123 4567",
-    customerTier: "premium",
-    sourceSystem: "zendesk",
-    externalCustomerRef: "zd_usr_88301",
-    metadata: { renewalDate: "2027-01-15", language: "es", satisfactionScore: 4.9 },
-    createdAt: "2026-09-12T09:00:00.000Z",
-    updatedAt: "2026-09-28T18:00:00.000Z",
-    lastSyncedAt: "2026-09-28T18:00:00.000Z",
-  },
-];
-
-const TARGET_SYSTEM_SYNC_CATALOG: Record<
-  string,
-  Array<{
-    name: string;
-    companyName: string;
-    email: string;
-    phone: string;
-    customerTier: CustomerTier;
-    sourceSystem: CustomerSourceSystem;
-    externalCustomerRef: string;
-    metadata: Record<string, unknown>;
-  }>
-> = {
-  stripe: [
-    {
-      name: "Arthur Pendelton",
-      companyName: "Pendelton Capital Partners",
-      email: "arthur@pendeltoncap.com",
-      phone: "+1 (555) 928-1122",
-      customerTier: "vip",
-      sourceSystem: "stripe",
-      externalCustomerRef: "cus_stripe_pnd_8821",
-      metadata: { stripeCustomerId: "cus_stripe_pnd_8821", autoDebit: true, currency: "USD", defaultPaymentMethod: "pm_card_visa" },
-    },
-    {
-      name: "Dr. Rachel Zhang",
-      companyName: "Quantum Diagnostics Lab",
-      email: "rachel.zhang@quantumdx.com",
-      phone: "+1 (555) 743-9011",
-      customerTier: "enterprise",
-      sourceSystem: "stripe",
-      externalCustomerRef: "cus_stripe_qdx_3391",
-      metadata: { stripeCustomerId: "cus_stripe_qdx_3391", subscriptions: ["sub_ent_yearly"], taxExempt: "none" },
-    },
-    {
-      name: "Elena Rostova",
-      companyName: "Apex Global Logistics",
-      email: "elena.rostova@apexlogistics.com",
-      phone: "+1 (555) 234-8901",
-      customerTier: "enterprise",
-      sourceSystem: "stripe",
-      externalCustomerRef: "cus_stripe_apex_01",
-      metadata: { billingPlan: "Enterprise Scale", creditLimit: 30000, lastInvoiceStatus: "paid" },
-    },
-  ],
-  zendesk: [
-    {
-      name: "Tariq Mansour",
-      companyName: "Al-Noor Logistics Hub",
-      email: "tariq@alnoorlogistics.ae",
-      phone: "+971 4 391 2200",
-      customerTier: "premium",
-      sourceSystem: "zendesk",
-      externalCustomerRef: "zd_usr_99812",
-      metadata: { organizationId: "zd_org_4412", customRole: "Primary Requester", language: "en-US" },
-    },
-    {
-      name: "Klara Lindqvist",
-      companyName: "Nordic Nordic Autonomous Systems",
-      email: "klara@nordicauto.se",
-      phone: "+46 8 123 4567",
-      customerTier: "enterprise",
-      sourceSystem: "zendesk",
-      externalCustomerRef: "zd_usr_77209",
-      metadata: { organizationId: "zd_org_9901", ticketCount: 14, csatRating: 5 },
-    },
-    {
-      name: "Marcus Vance",
-      companyName: "Vance Biotech Systems",
-      email: "m.vance@vancebio.io",
-      phone: "+1 (555) 871-3420",
-      customerTier: "vip",
-      sourceSystem: "zendesk",
-      externalCustomerRef: "zd_usr_992144",
-      metadata: { contractType: "Multi-Year Dedicated", vipQueue: true, tags: ["key_account", "biotech"] },
-    },
-  ],
-  intercom: [
-    {
-      name: "Claire Beaumont",
-      companyName: "Beaumont Haute Horlogerie",
-      email: "c.beaumont@beaumontwatch.fr",
-      phone: "+33 1 42 68 55 00",
-      customerTier: "vip",
-      sourceSystem: "intercom",
-      externalCustomerRef: "ic_usr_33091",
-      metadata: { intercomUserHash: "hash_99a8b7c6", sessionCount: 52, lastSeenWeb: new Date().toISOString() },
-    },
-    {
-      name: "Mateo Rossi",
-      companyName: "Milano Velocità Cloud",
-      email: "mateo@milanocould.it",
-      phone: "+39 02 8765 4321",
-      customerTier: "standard",
-      sourceSystem: "intercom",
-      externalCustomerRef: "ic_usr_44120",
-      metadata: { intercomSegment: "Self-Service Trial", trialExpires: "2026-11-30" },
-    },
-    {
-      name: "David Chen",
-      companyName: "Hyperion Cloud Solutions",
-      email: "dchen@hyperioncloud.net",
-      phone: "+1 (555) 412-9988",
-      customerTier: "enterprise",
-      sourceSystem: "intercom",
-      externalCustomerRef: "ic_lead_77192",
-      metadata: { activeTeammates: 12, planTier: "Cloud Enterprise", npsScore: 10 },
-    },
-  ],
-  orderv8: [
-    {
-      name: "Nicoletta Brandstetter",
-      companyName: "Alpine Gear Outfitters",
-      email: "nico@alpinegear.at",
-      phone: "+43 1 512 8900",
-      customerTier: "premium",
-      sourceSystem: "orderv8",
-      externalCustomerRef: "ov8_cust_88019",
-      metadata: { lifetimeOrders: 64, totalSpend: 42500, primaryStore: "shopify-eu" },
-    },
-    {
-      name: "Sarah Jenkins",
-      companyName: "Northstar Retail Group",
-      email: "s.jenkins@northstar.co.uk",
-      phone: "+44 20 7946 0912",
-      customerTier: "premium",
-      sourceSystem: "orderv8",
-      externalCustomerRef: "ov8_store_4402",
-      metadata: { lifetimeOrders: 42, totalSpend: 28900, returnRatePercent: 1.2 },
-    },
-  ],
-  shopify: [
-    {
-      name: "Jackson Reed",
-      companyName: "Reed Overland Vehicles",
-      email: "jackson@reedoverland.com",
-      phone: "+1 (555) 602-3344",
-      customerTier: "standard",
-      sourceSystem: "shopify",
-      externalCustomerRef: "shpf_cust_99238",
-      metadata: { acceptsMarketing: true, currency: "USD", totalOrders: 9 },
-    },
-  ],
-};
-
 export class CustomerService {
   private inMemoryStore: Map<string, CustomerProfile[]> = new Map();
   private client: PostgresClient;
@@ -302,13 +56,11 @@ export class CustomerService {
     return Boolean(process.env.DATABASE_URL);
   }
 
+  /** The in-memory list for a workspace (used only without a database). It starts empty. */
   private ensureTenantMemorySeed(tenantId: string): CustomerProfile[] {
     let list = this.inMemoryStore.get(tenantId);
     if (!list) {
-      list = SEED_CUSTOMERS.map((c) => ({
-        ...c,
-        tenantId,
-      }));
+      list = [];
       this.inMemoryStore.set(tenantId, list);
     }
     return list;
@@ -379,12 +131,6 @@ export class CustomerService {
           params.push(limit, offset);
 
           const rows = await db.query<CustomerRow>(sql, params);
-          if (rows.length === 0 && !search && (!sourceSystem || sourceSystem === "all") && (!tier || tier === "all") && (!company || company === "all")) {
-            // Seed demo tenant if empty in db
-            await this.seedDatabaseIfEmpty(db, tenantId);
-            const refetched = await db.query<CustomerRow>(sql, params);
-            return refetched.map((r) => this.mapRow(r));
-          }
           return rows.map((r) => this.mapRow(r));
         });
       } catch (err) {
@@ -643,110 +389,25 @@ export class CustomerService {
     return false;
   }
 
+  /**
+   * Pulls customer records from the workspace's connected systems. No customer
+   * source is wired to a connector yet, so this reports that nothing was synced;
+   * it never creates records of its own.
+   */
   public async syncFromTargetSystems(
     tenantId: string,
     options: { sourceSystem?: string } = {}
   ): Promise<SyncResult> {
-    const targetSource = options.sourceSystem || "all";
-    const now = new Date().toISOString();
-
-    let candidates: Array<{
-      name: string;
-      companyName: string;
-      email: string;
-      phone: string;
-      customerTier: CustomerTier;
-      sourceSystem: CustomerSourceSystem;
-      externalCustomerRef: string;
-      metadata: Record<string, unknown>;
-    }> = [];
-
-    if (targetSource === "all") {
-      Object.values(TARGET_SYSTEM_SYNC_CATALOG).forEach((items) => {
-        candidates = candidates.concat(items);
-      });
-    } else if (TARGET_SYSTEM_SYNC_CATALOG[targetSource]) {
-      candidates = [...TARGET_SYSTEM_SYNC_CATALOG[targetSource]];
-    }
-
-    let createdCount = 0;
-    let updatedCount = 0;
-
-    for (const candidate of candidates) {
-      const existing = await this.getCustomerByEmail(tenantId, candidate.email);
-      if (existing) {
-        // Update existing customer record (merging missing fields) and mark synced
-        await this.updateCustomer(tenantId, existing.id, {
-          companyName: existing.companyName || candidate.companyName,
-          phone: existing.phone || candidate.phone,
-          customerTier: candidate.customerTier === "vip" ? "vip" : existing.customerTier,
-          externalCustomerRef: candidate.externalCustomerRef || existing.externalCustomerRef,
-          metadata: {
-            ...existing.metadata,
-            ...candidate.metadata,
-            lastSyncedFrom: candidate.sourceSystem,
-            lastSyncedAt: now,
-          },
-        });
-        updatedCount++;
-      } else {
-        // Create new customer record
-        await this.createCustomer(tenantId, {
-          name: candidate.name,
-          companyName: candidate.companyName,
-          email: candidate.email,
-          phone: candidate.phone,
-          customerTier: candidate.customerTier,
-          sourceSystem: candidate.sourceSystem,
-          externalCustomerRef: candidate.externalCustomerRef,
-          metadata: {
-            ...candidate.metadata,
-            lastSyncedFrom: candidate.sourceSystem,
-            lastSyncedAt: now,
-          },
-        });
-        createdCount++;
-      }
-    }
-
-    const allCustomers = await this.listCustomers(tenantId);
-
+    const customers = await this.listCustomers(tenantId);
     return {
-      success: true,
-      sourceSystem: targetSource,
-      createdCount,
-      updatedCount,
-      totalCount: allCustomers.length,
-      syncedAt: now,
-      customers: allCustomers,
+      success: false,
+      sourceSystem: options.sourceSystem || "all",
+      createdCount: 0,
+      updatedCount: 0,
+      totalCount: customers.length,
+      syncedAt: new Date().toISOString(),
+      customers,
     };
-  }
-
-  private async seedDatabaseIfEmpty(db: DatabaseSession, tenantId: string): Promise<void> {
-    for (const seed of SEED_CUSTOMERS) {
-      await db.query(
-        `INSERT INTO supportv8.customers
-           (id, tenant_id, name, company_name, email, phone, customer_tier, source_system, external_customer_ref, metadata, created_at, updated_at, last_synced_at)
-         VALUES
-           ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-         ON CONFLICT (tenant_id, LOWER(email)) DO NOTHING`,
-        [
-          seed.id,
-          tenantId,
-          seed.name,
-          seed.companyName,
-          seed.email,
-          seed.phone,
-          seed.customerTier,
-          seed.sourceSystem,
-          seed.externalCustomerRef || null,
-          JSON.stringify(seed.metadata || {}),
-          seed.createdAt,
-          seed.updatedAt,
-          seed.lastSyncedAt || null,
-        ]
-      );
-    }
   }
 }
 

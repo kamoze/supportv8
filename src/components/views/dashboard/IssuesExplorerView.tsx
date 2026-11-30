@@ -535,8 +535,8 @@ export function IssuesExplorerView({
                           <span className="text-[#2ED8B6] font-mono uppercase text-[10px] font-bold block">
                             AI Recommendation
                           </span>
-                          <p className="text-[#B4C2D0] text-[11px] leading-relaxed">
-                            {selectedIssue.recommendedAction || "Autonomous assessment completed. Ready for dispatch."}
+                          <p className="text-[#B4C2D0] text-[11px] leading-relaxed" data-testid="issue-recommendation">
+                            {selectedIssue.recommendedAction || "No recommendation yet."}
                           </p>
                         </div>
 

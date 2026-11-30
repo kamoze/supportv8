@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { SUPPORT_MENU, SUPPORT_NAV_ICONS, SUPPORT_SHELL_TOOLS, supportBadgeLabel, supportEntryOf, supportEntryView, supportSectionTabs, supportShellBadges, supportShellNav } from "@/components/shell/support-nav";
+import { SUPPORT_MENU, SUPPORT_NAV_ICONS, SUPPORT_SHELL_TOOLS, supportBadgeLabel, supportCountText, supportEntryOf, supportEntryView, supportSectionTabs, supportShellBadges, supportShellNav } from "@/components/shell/support-nav";
 import { SupportSectionTabs } from "@/components/shell/SupportSectionTabs";
 import { SupportFamilyShell } from "@/components/shell/SupportFamilyShell";
 
@@ -341,6 +341,14 @@ describe("SupportFamilyShell badge labels", () => {
 });
 
 describe("SupportSectionTabs", () => {
+  it("shortens large counts on the tab and keeps the exact figure in the label", () => {
+    expect([0, 7, 999, 1000, 1250, 9999, 12_400, 99_999, 100_000, 4_200_000].map(supportCountText))
+      .toEqual(["0", "7", "999", "1k", "1.2k", "9.9k", "12k", "99k", "99k+", "99k+"]);
+    const all = new Set(SUPPORT_MENU.flatMap((g) => g.entries.flatMap((e) => e.tabs.map((t) => t.view))));
+    const html = renderToStaticMarkup(<SupportSectionTabs view="issues" allowed={all} mode="standalone" counts={{ issues: 248_113 }} onNavigate={vi.fn()} />);
+    expect(html).toContain('aria-label="248,113 issues">99k+<');
+  });
+
   const all = new Set([...CX_LEAD_SECTIONS.flatMap((s) => s.items.map((i) => i.id)), "voice"]);
   it("renders the entry's pages as links, marks the current one and shows each tab's count", () => {
     const html = renderToStaticMarkup(<SupportSectionTabs view="problems" allowed={all} mode="standalone" counts={{ issues: 7, problems: 3 }} onNavigate={vi.fn()} />);

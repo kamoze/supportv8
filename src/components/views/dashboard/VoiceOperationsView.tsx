@@ -114,7 +114,7 @@ export function VoiceOperationsView({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-5">
                 {voiceData.phoneConfigs.map((cfg: any) => {
                   const localEmp = workforce.find((w) => w.id === cfg.employeeId) || {
                     name: cfg.employeeName || cfg.agentName,

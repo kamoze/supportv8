@@ -48,7 +48,7 @@ export function GovernanceAuditLogsView({
 
   // Pagination & Window Expansion States
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(50);
   const [isTableExpanded, setIsTableExpanded] = useState(false);
   const [isDetailExpanded, setIsDetailExpanded] = useState(false);
 
@@ -341,7 +341,7 @@ export function GovernanceAuditLogsView({
         </div>
 
         {/* Scrollable Table Area */}
-        <div className={`overflow-x-auto overflow-y-auto ${isTableExpanded ? "flex-1 min-h-0" : "max-h-[560px]"}`}>
+        <div className={`overflow-x-auto overflow-y-auto ${isTableExpanded ? "flex-1 min-h-0" : "max-h-[max(560px,calc(100dvh-420px))]"}`}>
           <table className="gv8-table w-full">
             <thead className="sticky top-0 bg-[#121A24] z-10 border-b border-[var(--line)] shadow-sm">
               <tr>

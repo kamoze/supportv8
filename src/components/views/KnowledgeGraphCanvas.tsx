@@ -668,7 +668,7 @@ export function KnowledgeGraphCanvas({
 
       {/* VIEW MODE 1: CLUSTER TOPOLOGY (FORCE GRAPH CANVAS) */}
       {viewMode === "topology" && (
-        <div className={`relative w-full rounded-2xl bg-[#0A111F] border border-[var(--line-2)] overflow-hidden ${isFullscreen ? "fixed inset-0 z-50 rounded-none h-screen" : "h-[540px]"}`}>
+        <div className={`relative w-full rounded-2xl bg-[#0A111F] border border-[var(--line-2)] overflow-hidden ${isFullscreen ? "fixed inset-0 z-50 rounded-none h-screen" : "h-[max(540px,calc(100dvh-340px))]"}`}>
           {/* HTML5 Force Canvas */}
           <canvas ref={canvasRef} className="w-full h-full block cursor-grab active:cursor-grabbing touch-none" />
 

@@ -78,6 +78,24 @@ html[data-family-theme="light"]:root:root { --surface:#ffffff; --line:#ccd9dc; -
 @media (min-width: 640px) { #support-shell .support-section-tabs { padding: 0 24px; } }
 @media (min-width: 768px) { #support-shell .support-section-tabs { padding: 0 32px; } }
 
+/* 3c. Issues on wide screens: the open ticket sits beside the list instead of over it.
+   Below 1600px it stays the slide-over drawer with its backdrop. */
+@media (min-width: 1600px) {
+  #support-shell .support-issues[data-detail-open] {
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(480px, 34vw, 760px);
+    column-gap: 24px; align-items: start;
+  }
+  #support-shell .support-issues[data-detail-open] > * { grid-column: 1; min-width: 0; }
+  #support-shell .support-issues[data-detail-open] > .support-issue-backdrop { display: none; }
+  #support-shell .support-issues[data-detail-open] > .support-issue-detail {
+    grid-column: 2; grid-row: 1 / span 12;
+    position: sticky; inset: auto; top: 80px; z-index: 1;
+    width: auto; max-width: none; max-height: calc(100dvh - 104px);
+    border: 1px solid var(--sv8-line); border-radius: var(--sv8-radius-md);
+    box-shadow: none; animation: none; margin: 0;
+  }
+}
+
 /* 4. Charcoal base for the incumbent hard-coded surfaces. */
 #support-shell [class~="bg-[#0B1017]"],
 #support-shell [class~="bg-[#090E15]"],

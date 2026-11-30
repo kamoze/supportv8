@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
     ? `<input type="hidden" name="workspace" value="${tenantSlug}" />`
     : `<div class="form-group">
         <label for="panel-login-workspace">Workspace</label>
-        <input id="panel-login-workspace" name="workspace" type="text" autocomplete="organization" placeholder="e.g. acme" required />
+        <input id="panel-login-workspace" name="workspace" type="text" autocomplete="organization" placeholder="your-workspace" required />
        </div>`;
 
   const html = `<!DOCTYPE html>

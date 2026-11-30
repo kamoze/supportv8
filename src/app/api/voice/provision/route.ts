@@ -1,34 +1,38 @@
 import { NextRequest, NextResponse } from "next/server";
 import { voiceService } from "@/lib/voice/voice-service";
+import { sessionContext } from "@/lib/api/session-tenant";
 import type { VoiceProvisioningRequest, VoicePermissionScope } from "@/lib/voice/types";
 
+// Every method acts on the signed-in workspace's own voice configs only.
+function ownsConfig(tenantId: string, configId: string): boolean {
+  return voiceService.getPhoneConfigs(tenantId).some((c) => c.id === configId);
+}
+
+const notFound = () =>
+  NextResponse.json({ success: false, error: "No such voice config in this workspace" }, { status: 404 });
+
 export async function GET(req: NextRequest) {
-  try {
-    const { searchParams } = new URL(req.url);
-    const tenantId = searchParams.get("tenantId") || "tenant_default";
-    const configs = voiceService.getPhoneConfigs(tenantId);
-    return NextResponse.json({
-      success: true,
-      count: configs.length,
-      data: configs,
-    });
-  } catch (err: unknown) {
-    return NextResponse.json(
-      { success: false, error: err instanceof Error ? err.message : "Failed to load voice configs" },
-      { status: 500 }
-    );
-  }
+  const ctx = await sessionContext(req);
+  if (ctx instanceof NextResponse) return ctx;
+  const configs = voiceService.getPhoneConfigs(ctx.tenantId);
+  return NextResponse.json({
+    success: true,
+    count: configs.length,
+    data: configs,
+  });
 }
 
 export async function POST(req: NextRequest) {
+  const ctx = await sessionContext(req);
+  if (ctx instanceof NextResponse) return ctx;
   try {
     const body = await req.json();
-    const { action, tenantId = "tenant_default", configId } = body;
+    const { action, configId } = body;
 
-    // 1. Provision New Voice Agent Connection via API
+    // 1. Save a new voice agent configuration
     if (action === "provision") {
       const provisioningReq: VoiceProvisioningRequest = {
-        tenantId,
+        tenantId: ctx.tenantId,
         employeeId: body.employeeId,
         provider: body.provider || "vapi",
         phoneNumber: body.phoneNumber,
@@ -57,19 +61,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(result);
     }
 
-    // 2. Re-Sync Remote Provider Configuration
-    if (action === "sync") {
+    if (action === "sync" || action === "update_permissions" || action === "update" || action === "delete") {
       if (!configId) {
         return NextResponse.json({ success: false, error: "configId is required" }, { status: 400 });
       }
-      const result = await voiceService.syncVoiceAgent(configId);
-      return NextResponse.json(result);
+      if (!ownsConfig(ctx.tenantId, configId)) return notFound();
+    }
+
+    // 2. Re-Sync Remote Provider Configuration
+    if (action === "sync") {
+      return NextResponse.json(await voiceService.syncVoiceAgent(configId));
     }
 
     // 3. Update Permissions Scope
     if (action === "update_permissions") {
-      if (!configId || !Array.isArray(body.permissionScopes)) {
-        return NextResponse.json({ success: false, error: "configId and permissionScopes array required" }, { status: 400 });
+      if (!Array.isArray(body.permissionScopes)) {
+        return NextResponse.json({ success: false, error: "permissionScopes array required" }, { status: 400 });
       }
       const result = voiceService.updatePermissions(configId, body.permissionScopes as VoicePermissionScope[]);
       return NextResponse.json({
@@ -81,20 +88,12 @@ export async function POST(req: NextRequest) {
 
     // 4. Update Voice Agent
     if (action === "update") {
-      if (!configId) {
-        return NextResponse.json({ success: false, error: "configId is required" }, { status: 400 });
-      }
-      const result = voiceService.updateVoiceAgent(configId, body.updates || body);
-      return NextResponse.json(result);
+      return NextResponse.json(voiceService.updateVoiceAgent(configId, body.updates || body));
     }
 
     // 5. Delete Voice Agent
     if (action === "delete") {
-      if (!configId) {
-        return NextResponse.json({ success: false, error: "configId is required" }, { status: 400 });
-      }
-      const result = voiceService.deleteVoiceAgent(configId);
-      return NextResponse.json(result);
+      return NextResponse.json(voiceService.deleteVoiceAgent(configId));
     }
 
     return NextResponse.json({ success: false, error: "Invalid action" }, { status: 400 });
@@ -107,14 +106,16 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
+  const ctx = await sessionContext(req);
+  if (ctx instanceof NextResponse) return ctx;
   try {
     const body = await req.json();
     const { configId, ...updates } = body;
     if (!configId) {
       return NextResponse.json({ success: false, error: "configId is required" }, { status: 400 });
     }
-    const result = voiceService.updateVoiceAgent(configId, updates);
-    return NextResponse.json(result);
+    if (!ownsConfig(ctx.tenantId, configId)) return notFound();
+    return NextResponse.json(voiceService.updateVoiceAgent(configId, updates));
   } catch (err: unknown) {
     return NextResponse.json(
       { success: false, error: err instanceof Error ? err.message : "Voice agent update failed" },
@@ -124,14 +125,16 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const ctx = await sessionContext(req);
+  if (ctx instanceof NextResponse) return ctx;
   try {
     const { searchParams } = new URL(req.url);
     const configId = searchParams.get("configId");
     if (!configId) {
       return NextResponse.json({ success: false, error: "configId is required" }, { status: 400 });
     }
-    const result = voiceService.deleteVoiceAgent(configId);
-    return NextResponse.json(result);
+    if (!ownsConfig(ctx.tenantId, configId)) return notFound();
+    return NextResponse.json(voiceService.deleteVoiceAgent(configId));
   } catch (err: unknown) {
     return NextResponse.json(
       { success: false, error: err instanceof Error ? err.message : "Voice agent deletion failed" },

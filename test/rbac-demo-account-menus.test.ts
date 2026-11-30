@@ -161,8 +161,8 @@ function getFilteredNavSections(role: AuthSession["role"]) {
     .filter((section) => section.items.length > 0);
 }
 
-describe("Demo Accounts RBAC Navigation & Menu Restrictions", () => {
-  it("1. Contractor Demo Account (dispatch@meridian.com) must only see Field Operations & Comms menus", () => {
+describe("Role RBAC Navigation & Menu Restrictions", () => {
+  it("1. Contractor lead must only see Field Operations & Comms menus", () => {
     const contractorSections = getFilteredNavSections("contractor_lead");
     const itemIds = contractorSections.flatMap((s) => s.items.map((i) => i.id));
 
@@ -186,7 +186,7 @@ describe("Demo Accounts RBAC Navigation & Menu Restrictions", () => {
     expect(itemIds).not.toContain("gov_members");
   });
 
-  it("2. Support Operator Demo Account (david.kim@acme.com) must see frontline triage but NO governance or marketplace", () => {
+  it("2. Support operator must see frontline triage but NO governance or marketplace", () => {
     const operatorSections = getFilteredNavSections("operator");
     const itemIds = operatorSections.flatMap((s) => s.items.map((i) => i.id));
 
@@ -216,7 +216,7 @@ describe("Demo Accounts RBAC Navigation & Menu Restrictions", () => {
     expect(itemIds).not.toContain("policies");
   });
 
-  it("3. CX Lead & Admin Demo Account (admin@acme.com, acme@servicev8.com) must see full menu suite", () => {
+  it("3. CX lead and admin must see full menu suite", () => {
     const cxLeadSections = getFilteredNavSections("cx_lead");
     const itemIds = cxLeadSections.flatMap((s) => s.items.map((i) => i.id));
 

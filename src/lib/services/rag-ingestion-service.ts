@@ -146,8 +146,8 @@ export class RagIngestionService {
       title: docTitle,
       url: `/knowledge#${articleId}`,
       category,
-      usageCount: 1,
-      csatScore: 98,
+      usageCount: 0,
+      csatScore: 0,
       status: "active",
       lastUpdated: new Date().toISOString(),
       summary: document.summary,
@@ -359,8 +359,8 @@ export class RagIngestionService {
       title: docTitle,
       url: `/knowledge#${articleId}`,
       category,
-      usageCount: 1,
-      csatScore: 98,
+      usageCount: 0,
+      csatScore: 0,
       status: "active",
       lastUpdated: new Date().toISOString(),
       summary: ticket.summary,
@@ -637,9 +637,8 @@ export class RagIngestionService {
           }));
         });
 
-        if (docs && docs.length > 0) {
-          return docs;
-        }
+        // A successful query is authoritative, including when it finds nothing.
+        return docs;
       } catch (err) {
         console.error("[RagIngestionService] Failed to load durable documents:", err);
       }
@@ -683,9 +682,7 @@ export class RagIngestionService {
           }));
         });
 
-        if (chunks && chunks.length > 0) {
-          return chunks;
-        }
+        return chunks;
       } catch (err) {
         console.error("[RagIngestionService] Failed to load durable chunks:", err);
       }
@@ -735,7 +732,7 @@ export class RagIngestionService {
             tags: [r.category],
           }));
         });
-        if (articles && articles.length > 0) return articles;
+        return articles;
       } catch (err) {
         console.error("[RagIngestionService] Failed to load durable articles:", err);
       }
@@ -761,7 +758,8 @@ export class RagIngestionService {
   ): Promise<KnowledgeDocumentChunk> {
     this.ensureInitialChunks();
     const hasTenant = typeof arg2 === "string";
-    const tenantId = hasTenant ? arg1 : "tenant_default";
+    if (!hasTenant) throw new Error("tenantId is required");
+    const tenantId = arg1;
     const chunkId = hasTenant ? (arg2 as string) : arg1;
     const updates = (hasTenant ? arg3 : arg2) as { content?: string; section?: string; weight?: number } || {};
     const canonicalTenantId = marketplaceService.resolveWorkspaceId(tenantId) || tenantIdFromSlug(tenantId);
@@ -822,7 +820,8 @@ export class RagIngestionService {
   ): Promise<KnowledgeDocumentChunk> {
     this.ensureInitialChunks();
     const hasTenant = typeof arg4 === "string" || (typeof arg3 === "string" && arg1.startsWith("tenant_"));
-    const tenantId = hasTenant ? arg1 : "tenant_default";
+    if (!hasTenant) throw new Error("tenantId is required");
+    const tenantId = arg1;
     const documentId = hasTenant ? arg2 : arg1;
     const content = hasTenant ? (arg3 as string) : arg2;
     const section = hasTenant ? arg4 : arg3;
@@ -894,7 +893,8 @@ export class RagIngestionService {
   public async deleteChunk(arg1: string, arg2?: string): Promise<boolean> {
     this.ensureInitialChunks();
     const hasTenant = typeof arg2 === "string";
-    const tenantId = hasTenant ? arg1 : "tenant_default";
+    if (!hasTenant) throw new Error("tenantId is required");
+    const tenantId = arg1;
     const chunkId = hasTenant ? arg2 : arg1;
     const canonicalTenantId = marketplaceService.resolveWorkspaceId(tenantId) || tenantIdFromSlug(tenantId);
 
@@ -942,7 +942,8 @@ export class RagIngestionService {
   ): Promise<KnowledgeDocument> {
     this.ensureInitialChunks();
     const hasTenant = typeof arg2 === "string";
-    const tenantId = hasTenant ? arg1 : "tenant_default";
+    if (!hasTenant) throw new Error("tenantId is required");
+    const tenantId = arg1;
     const documentId = hasTenant ? (arg2 as string) : arg1;
     const groups = (hasTenant ? arg3 : (arg2 as string[])) || [];
     const tags = (hasTenant ? arg4 : arg3) || [];
@@ -996,7 +997,8 @@ export class RagIngestionService {
   ): Promise<{ document: KnowledgeDocument; article: KnowledgeArticle }> {
     this.ensureInitialChunks();
     const hasTenant = typeof arg3 === "object";
-    const tenantId = hasTenant ? arg1 : "tenant_default";
+    if (!hasTenant) throw new Error("tenantId is required");
+    const tenantId = arg1;
     const documentId = hasTenant ? arg2 : arg1;
     const params = hasTenant ? arg3 : arg2;
     const canonicalTenantId = marketplaceService.resolveWorkspaceId(tenantId) || tenantIdFromSlug(tenantId);
@@ -1028,7 +1030,7 @@ export class RagIngestionService {
       url: `/knowledge#${articleId}`,
       category: params.category,
       usageCount: 0,
-      csatScore: 98,
+      csatScore: 0,
       status: "active",
       lastUpdated: new Date().toISOString(),
       summary: params.summary,
@@ -1110,38 +1112,11 @@ export class RagIngestionService {
   }
 
   // --- S3 Source Connector for Large Datasets & Bulk Storage Sync ---
-  private initialS3Sources: KnowledgeS3Source[] = [
-    {
-      id: "s3_src_01",
-      tenantId: "tenant_default",
-      bucketName: "supportv8-kb-documents",
-      prefix: "enterprise-runbooks/",
-      region: "us-east-1",
-      endpoint: "http://minio.default.svc.cluster.local:9000",
-      fileCount: 24,
-      totalSizeBytes: 345 * 1024 * 1024, // 345MB
-      status: "connected",
-      lastSyncedAt: new Date(Date.now() - 3600000).toISOString(),
-      targetCategory: "auth_sso",
-      groups: ["support-tier1", "infra-ops"],
-    },
-    {
-      id: "s3_src_02",
-      tenantId: "tenant_default",
-      bucketName: "acme-engineering-vault",
-      prefix: "postmortems/2026/",
-      region: "us-east-1",
-      fileCount: 88,
-      totalSizeBytes: 1240 * 1024 * 1024, // 1.24GB
-      status: "connected",
-      lastSyncedAt: new Date(Date.now() - 86400000).toISOString(),
-      targetCategory: "checkout_failure",
-      groups: ["support-tier1", "vip-escalations"],
-    },
-  ];
+  // Connected buckets per workspace. Empty until a workspace connects one.
+  private s3Sources: KnowledgeS3Source[] = [];
 
   public getS3Sources(tenantId: string): KnowledgeS3Source[] {
-    return this.initialS3Sources.filter((s) => s.tenantId === tenantId);
+    return this.s3Sources.filter((s) => s.tenantId === tenantId);
   }
 
   public connectS3Source(params: {
@@ -1160,49 +1135,30 @@ export class RagIngestionService {
       prefix: params.prefix || "",
       region: params.region || "us-east-1",
       endpoint: params.endpoint,
-      fileCount: 12,
-      totalSizeBytes: 156 * 1024 * 1024,
-      status: "connected",
-      lastSyncedAt: new Date().toISOString(),
+      // Nothing has been listed or synced from the bucket yet.
+      fileCount: 0,
+      totalSizeBytes: 0,
+      status: "idle",
+      lastSyncedAt: "",
       targetCategory: params.targetCategory || "general",
       groups: params.groups || ["support-tier1"],
     };
-    this.initialS3Sources.unshift(newSource);
+    this.s3Sources.unshift(newSource);
     return newSource;
   }
 
-  public async syncS3Source(sourceId: string): Promise<{ success: boolean; syncedCount: number; message: string }> {
-    const source = this.initialS3Sources.find((s) => s.id === sourceId);
+  /** Bucket listing is not implemented, so a sync reads nothing and says so. */
+  public async syncS3Source(
+    tenantId: string,
+    sourceId: string
+  ): Promise<{ success: boolean; syncedCount: number; message: string }> {
+    const source = this.getS3Sources(tenantId).find((s) => s.id === sourceId);
     if (!source) throw new Error(`S3 Source ${sourceId} not found`);
 
-    source.status = "syncing";
-    
-    // Simulate streaming ingestion of objects under S3 prefix without buffering full archive into pod heap
-    const simulatedFiles = [
-      { name: `s3_${source.bucketName}_arch_01.md`, size: 14 * 1024 * 1024, title: "Okta Federation & SAML IdP Failover Architecture" },
-      { name: `s3_${source.bucketName}_arch_02.pdf`, size: 48 * 1024 * 1024, title: "OrderV8 High Volume Transaction Reconciliation Runbook" },
-    ];
-
-    for (const f of simulatedFiles) {
-      await this.ingestDocument({
-        tenantId: source.tenantId,
-        filename: f.name,
-        content: `# ${f.title}\n\nIngested from S3 bucket ${source.bucketName}/${source.prefix}.\n\nContains architectural guidelines, disaster recovery procedures, and deep telemetry references.`,
-        category: source.targetCategory,
-        title: f.title,
-        groups: source.groups,
-        tags: [source.targetCategory, "s3_bulk_sync"],
-      });
-    }
-
-    source.status = "connected";
-    source.lastSyncedAt = new Date().toISOString();
-    source.fileCount += simulatedFiles.length;
-
     return {
-      success: true,
-      syncedCount: simulatedFiles.length,
-      message: `Successfully synced ${simulatedFiles.length} objects from s3://${source.bucketName}/${source.prefix} and indexed into pgvector chunks.`,
+      success: false,
+      syncedCount: 0,
+      message: `Sync is not available for s3://${source.bucketName}/${source.prefix}: bucket listing is not connected.`,
     };
   }
 
@@ -1304,7 +1260,7 @@ export class RagIngestionService {
     // In-memory fallback if no database results or running without PostgreSQL
     if (!results || results.length === 0) {
       const memoryChunks = (db.documentChunks || []).filter(
-        (c) => c.tenantId === canonicalTenantId || c.tenantId === "tenant_default" || c.tenantId === rawTenantId
+        (c) => c.tenantId === canonicalTenantId || c.tenantId === rawTenantId
       );
       const scored = memoryChunks.map((chunk) => {
         const doc = (db.documents || []).find((d) => d.id === chunk.documentId);

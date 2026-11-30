@@ -65,7 +65,7 @@ export function GovernanceAuditLogsView({
         const matchesOp = log.operation.toLowerCase().includes(q);
         const matchesTarget = log.targetEntityId.toLowerCase().includes(q);
         const matchesReason = log.reasoning.toLowerCase().includes(q);
-        const matchesHash = log.sha256Hash.toLowerCase().includes(q);
+        const matchesHash = (log.sha256Hash ?? "").toLowerCase().includes(q);
         return matchesActor || matchesOp || matchesTarget || matchesReason || matchesHash;
       }
       return true;
@@ -102,7 +102,7 @@ export function GovernanceAuditLogsView({
     const rows = filteredLogs
       .map(
         (l) =>
-          `"${l.id}","${l.timestamp}","${l.actorName}","${l.actorRole}","${l.actorType}","${l.operation}","${l.category}","${l.targetEntityId}","${l.riskLevel}","${l.status}",${l.durationMs},"${l.sha256Hash}"`
+          `"${l.id}","${l.timestamp}","${l.actorName}","${l.actorRole}","${l.actorType}","${l.operation}","${l.category}","${l.targetEntityId}","${l.riskLevel}","${l.status}",${l.durationMs},"${l.sha256Hash ?? ""}"`
       )
       .join("\n");
     const blob = new Blob([headers + rows], { type: "text/csv" });
@@ -462,9 +462,10 @@ export function GovernanceAuditLogsView({
 
                       {/* SHA-256 Hash */}
                       <td className="font-mono text-[11px] text-[#6B7C8D]" onClick={(e) => e.stopPropagation()}>
-                        <button
+                        {/* Entries without a computed hash show nothing here. */}
+                        {log.sha256Hash && <button
                           type="button"
-                          onClick={() => handleCopy(log.sha256Hash, log.id)}
+                          onClick={() => handleCopy(log.sha256Hash ?? "", log.id)}
                           className="flex items-center gap-1.5 hover:text-[#2ED8B6] transition-colors cursor-pointer group"
                         >
                           <Hash className="w-3 h-3 text-[#2ED8B6]" />
@@ -474,7 +475,7 @@ export function GovernanceAuditLogsView({
                           ) : (
                             <Copy className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                           )}
-                        </button>
+                        </button>}
                       </td>
 
                       {/* Action */}
@@ -666,13 +667,16 @@ export function GovernanceAuditLogsView({
 
               {/* Cryptographic Proof */}
               <div className="space-y-1.5 p-3.5 rounded-xl bg-[#121A24] border border-[var(--line)]">
-                <div className="flex items-center justify-between text-[10px] text-[#6B7C8D]">
-                  <span className="font-bold uppercase">SHA-256 Cryptographic Stamp</span>
-                  <span className="text-[#2ED8B6]">CHAIN VALID</span>
-                </div>
-                <div className="text-[11px] text-[#2ED8B6] break-all bg-[#0B1017] p-2 rounded-lg border border-[var(--line)] font-mono">
-                  {selectedLog.sha256Hash}
-                </div>
+                {selectedLog.sha256Hash && (
+                  <>
+                    <div className="flex items-center justify-between text-[10px] text-[#6B7C8D]">
+                      <span className="font-bold uppercase">SHA-256 Cryptographic Stamp</span>
+                    </div>
+                    <div className="text-[11px] text-[#2ED8B6] break-all bg-[#0B1017] p-2 rounded-lg border border-[var(--line)] font-mono">
+                      {selectedLog.sha256Hash}
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between text-[10px] text-[#6B7C8D] pt-1">
                   <span>Origin IP: <strong className="text-[#EAF1F8]">{selectedLog.ipAddress}</strong></span>
                   <span>Idempotency: <strong className="text-[#EAF1F8]">{selectedLog.idempotencyKey}</strong></span>

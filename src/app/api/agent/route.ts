@@ -1,20 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SupportAgenticEngine } from "@/lib/runtime/support-engine";
 import { globalActionGateway } from "@/lib/runtime/action-gateway-client";
-import { db } from "@/lib/db/mock-data";
 import { triageEngine } from "@/lib/services/triage-engine";
 import { contextEngine } from "@/lib/services/context-engine";
+import { policyEngine } from "@/lib/services/policy-engine";
+import { sessionContext } from "@/lib/api/session-tenant";
 import { defineTenantRef, evaluateAutonomy, parseAutonomyPolicy, type EngineContext } from "@servicev8/agentic-runtime";
 
 export async function POST(req: NextRequest) {
+  // The run acts on the signed-in workspace only.
+  const ctx = await sessionContext(req);
+  if (ctx instanceof NextResponse) return ctx;
+
   try {
     const body = await req.json();
-    const {
-      mode = "copilot",
-      message = "We are unable to login via Okta SAML since 9am.",
-      customer = { id: "C-1920", name: "Sarah Jenkins", tier: "enterprise" },
-      externalTicketId = "ZD-884233",
-    } = body;
+    const { mode = "copilot", message, customer, externalTicketId } = body;
+
+    if (typeof message !== "string" || !message.trim() || !customer?.id) {
+      return NextResponse.json(
+        { success: false, error: "'message' and 'customer.id' are required" },
+        { status: 400 }
+      );
+    }
 
     // 1. Triage & Context
     const triage = triageEngine.classify(message, customer.tier);
@@ -31,31 +38,32 @@ export async function POST(req: NextRequest) {
       sentiment: (triage.sentiment as any) || "neutral",
       intent: triage.intent,
       category: triage.category,
-      likelyProblemId: triage.category === "checkout_failure" ? "PRB-218" : triage.category === "auth_sso" ? "PRB-219" : undefined,
       confidence: triage.confidence,
     });
 
     const tenantRef = defineTenantRef({
-      tenantId: db.tenant.tenantId,
-      tenantDomain: "acme.servicev8.internal",
+      tenantId: ctx.tenantId,
+      tenantDomain: `${ctx.tenantSlug}.servicev8.internal`,
     });
 
-    // 3. Engine run context with mock narration
+    // 3. Engine run context. The narration is a fixed summary of the triage result, not model output.
     const engineCtx: EngineContext = {
       tenant: tenantRef,
-      instanceId: "hire_support_ai_01",
+      instanceId: `support_agent_${ctx.tenantSlug}`,
       tuning: {},
-      narrate: async (prompt: string) => {
-        return `supportV8 ${mode.toUpperCase()} assessment for ${customer.name}: Identified category '${triage.category}' with ${(triage.confidence * 100).toFixed(0)}% confidence. Recommended ${triage.routingRecommendation.toUpperCase()}.`;
+      narrate: async () => {
+        return `supportV8 ${mode.toUpperCase()} assessment for ${customer.name || customer.id}: Identified category '${triage.category}' with ${(triage.confidence * 100).toFixed(0)}% confidence. Recommended ${triage.routingRecommendation.toUpperCase()}.`;
       },
     };
 
     const resolution = await engine.run(engineCtx);
 
-    // 4. Autonomy Evaluation for each proposal
+    // 4. Autonomy Evaluation for each proposal, against this workspace's stored policy
+    // If the policy cannot be read, fall back to the most restrictive threshold.
+    const policy = await policyEngine.getPolicy(ctx.tenantId).catch(() => null);
     const autonomyPolicy =
-      parseAutonomyPolicy({ autoExecuteMaxRisk: db.policy.autonomyThreshold }, `tenant:${db.tenant.tenantId}`) ||
-      { autoExecuteMaxRisk: "medium" as const, source: "default:fallback" };
+      parseAutonomyPolicy({ autoExecuteMaxRisk: policy?.autonomyThreshold ?? "read" }, `tenant:${ctx.tenantId}`) ||
+      { autoExecuteMaxRisk: "read" as const, source: "default:fallback" };
     const registry = globalActionGateway.getRegistry();
 
     const evaluatedProposals = [];
@@ -73,7 +81,7 @@ export async function POST(req: NextRequest) {
       let dispatchResult = null;
       if (decision.outcome === "execute" && mode === "autonomous") {
         dispatchResult = await globalActionGateway.requestAction({
-          tenantId: db.tenant.tenantId,
+          tenantId: ctx.tenantId,
           actor: {
             id: "ai_employee_01",
             type: "ai_employee",

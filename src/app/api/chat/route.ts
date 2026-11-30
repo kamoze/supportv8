@@ -1,17 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as fs from "node:fs";
 import { workforceManager } from "@/lib/workforce";
+import { hireInstanceIdFor } from "@/lib/workforce/hire-instances";
 import { marketplaceService } from "@/lib/services/marketplace-service";
 import { RequestAuthError, resolveRequestTenant } from "@/lib/auth/request-tenant";
 import {
-  DemoRateLimitError,
-  DemoRateLimitUnavailableError,
-  demoRateLimiter,
-  requestClientIdentity,
-} from "@/lib/auth/demo-rate-limit";
-import {
   ChatIngressError,
-  isRestrictedDemoOperator,
   requireChatOperatorRole,
 } from "@/lib/chatbot/security/ingress-security";
 import {
@@ -30,10 +24,6 @@ import { ragIngestion } from "@/lib/services/rag-ingestion-service";
 import { admitAgenticTurn, completeAgenticTurn, markTurnInFlight, isValidClientTurnId } from "@/lib/platform/conversation";
 import { buildSupportIntelligenceContext } from "@/lib/chat/support-intelligence-context";
 
-const DEMO_HIRE_IDS: Record<string, string> = {
-  acme: "hi_supportv8_demo_acme",
-  meridian: "hi_supportv8_demo_meridian",
-};
 
 type Citation = {
   type: "problem" | "issue" | "metric" | "document_chunk";
@@ -227,18 +217,8 @@ export async function POST(request: NextRequest) {
         return { status: 200, body: pendingResponsePayload };
       }
 
-      if (isRestrictedDemoOperator(tenant)) {
-        await demoRateLimiter.enforce({
-          action: "ask",
-          tenantId: tenant.tenantId,
-          clientIdentity: requestClientIdentity(request),
-          perMinute: 6,
-          perHour: 20,
-        });
-      }
-
-      const instanceId = DEMO_HIRE_IDS[tenant.tenantSlug];
-      // If querying the RAG Copilot or workspace has no demo-metered instance:
+      const instanceId = hireInstanceIdFor(tenant.tenantSlug);
+      // If querying the RAG Copilot or the workspace has no metered hire instance:
       if (employeeId === "emp_rag_intelligence" || !instanceId) {
         if (admission.turnId) {
           markTurnInFlight(admission.turnId, { owner: "emp_rag_intelligence" });
@@ -376,7 +356,7 @@ export async function POST(request: NextRequest) {
       if (!hire || hire.vertical !== "supportv8" || hire.status !== "active") {
         return {
           status: 503,
-          body: { success: false, error: "The demo AI employee runtime is unavailable." },
+          body: { success: false, error: "The AI employee runtime is unavailable." },
         };
       }
 
@@ -407,7 +387,7 @@ export async function POST(request: NextRequest) {
       if (isBudgetExhausted(completion)) {
         return {
           status: 429,
-          body: { success: false, error: "The demo AI employee has reached its usage allowance." },
+          body: { success: false, error: "The AI employee has reached its usage allowance." },
         };
       }
       const answer = extractNarrative(completion).trim();
@@ -467,19 +447,8 @@ export async function POST(request: NextRequest) {
       }
     }
   } catch (error) {
-    if (
-      error instanceof RequestAuthError ||
-      error instanceof ChatIngressError ||
-      error instanceof DemoRateLimitError ||
-      error instanceof DemoRateLimitUnavailableError
-    ) {
-      const headers = error instanceof DemoRateLimitError
-        ? { "Retry-After": String(error.retryAfterSeconds) }
-        : undefined;
-      return NextResponse.json(
-        { success: false, error: error.message },
-        { status: error.status, ...(headers ? { headers } : {}) }
-      );
+    if (error instanceof RequestAuthError || error instanceof ChatIngressError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
     }
     return NextResponse.json(
       { success: false, error: "Ask failed safely before producing a response." },

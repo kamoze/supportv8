@@ -28,8 +28,8 @@ describe("Knowledge Suite - 25MB File Upload Limit & S3 Large Files Ingestion", 
 
   it("should connect an S3 bucket source for large dataset ingestion", () => {
     const newSource = ragIngestion.connectS3Source({
-      tenantId: "tenant_default",
-      bucketName: "acme-large-dataset-vault",
+      tenantId: "tenant_s3_limits",
+      bucketName: "large-dataset-vault",
       prefix: "manuals/2026/",
       region: "us-east-1",
       endpoint: "http://minio.default.svc.cluster.local:9000",
@@ -38,19 +38,29 @@ describe("Knowledge Suite - 25MB File Upload Limit & S3 Large Files Ingestion", 
     });
 
     expect(newSource.id).toBeDefined();
-    expect(newSource.bucketName).toBe("acme-large-dataset-vault");
+    expect(newSource.bucketName).toBe("large-dataset-vault");
     expect(newSource.prefix).toBe("manuals/2026/");
-    expect(newSource.status).toBe("connected");
+    // Nothing has been read from the bucket yet, so no file count or size is claimed.
+    expect(newSource.status).toBe("idle");
+    expect(newSource.fileCount).toBe(0);
+    expect(newSource.totalSizeBytes).toBe(0);
   });
 
-  it("should sync S3 bucket source objects directly into pgvector chunks without pod OOM", async () => {
-    const sources = ragIngestion.getS3Sources("tenant_default");
-    expect(sources.length).toBeGreaterThan(0);
-    const target = sources[0];
+  it("lists a workspace's own S3 sources and none for a workspace that connected nothing", () => {
+    expect(ragIngestion.getS3Sources("tenant_s3_limits")).toHaveLength(1);
+    expect(ragIngestion.getS3Sources("tenant_acme")).toEqual([]);
+    expect(ragIngestion.getS3Sources("tenant_default")).toEqual([]);
+  });
 
-    const syncResult = await ragIngestion.syncS3Source(target.id);
-    expect(syncResult.success).toBe(true);
-    expect(syncResult.syncedCount).toBeGreaterThan(0);
-    expect(syncResult.message).toContain("Successfully synced");
+  it("does not claim a sync or ingest made-up files when bucket listing is not connected", async () => {
+    const target = ragIngestion.getS3Sources("tenant_s3_limits")[0];
+    const documentsBefore = ragIngestion.getDocuments("tenant_s3_limits").length;
+
+    const syncResult = await ragIngestion.syncS3Source("tenant_s3_limits", target.id);
+    expect(syncResult.success).toBe(false);
+    expect(syncResult.syncedCount).toBe(0);
+    expect(ragIngestion.getDocuments("tenant_s3_limits")).toHaveLength(documentsBefore);
+
+    await expect(ragIngestion.syncS3Source("tenant_other", target.id)).rejects.toThrow(/not found/);
   });
 });

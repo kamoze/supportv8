@@ -13,7 +13,6 @@ function requireCustomerAccess(tenant: RequestTenantContext) {
     "support_contractor_lead",
     "support_contractor",
     "support_technician",
-    "support_demo_operator",
   ];
   if (!tenant.roles.some((r) => allowed.includes(r))) {
     throw new RequestAuthError("Insufficient permissions to access customer directory.", 403);

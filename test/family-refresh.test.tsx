@@ -20,7 +20,7 @@ describe("production support family refresh", () => {
     expect(groupSupportNavigation([{ title: "Filtered", items: [items[1]] }], true)).toEqual([{ title: "Field Operations", items: [items[1]] }]);
   });
   it("renders the approved support hub with real entry controls and illustrative paths", () => {
-    const html = renderToStaticMarkup(<GlobalLandingView onOpenSignIn={vi.fn()} onOpenTenantPortal={vi.fn()} onOpenSignup={vi.fn()} />);
+    const html = renderToStaticMarkup(<GlobalLandingView onOpenSignIn={vi.fn()} onOpenSignup={vi.fn()} />);
     expect(html).toContain("One desk.");
     expect(html).toContain("Every path to resolution.");
     for (const name of ["Customer chat", "Tickets", "Field work", "Support team", "Work orders", "Knowledge", "Pause flow"]) expect(html).toContain(name);

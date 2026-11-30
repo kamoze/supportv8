@@ -406,6 +406,9 @@ describe("SupportV8 Auth: Role Persona Removal, Password Recovery & Sign Up Regi
   it("6. Strict Credential Verification: should strictly reject generic fallback passwords ('admin', 'password', 'supportv8')", async () => {
     const fallbackAttempts = ["admin", "password", "supportv8", "123456"];
 
+    // The store ships no accounts, so the test registers the one it attacks.
+    credentialStore.registerUser({ email: "admin@acme.com", password: "A-Real-Password#2026", tenantSlug: "acme", role: "cx_lead" });
+
     for (const badPass of fallbackAttempts) {
       const res = await credentialStore.authenticate("admin@acme.com", badPass, "acme");
       expect(res.success).toBe(false);

@@ -1,6 +1,7 @@
 /**
  * supportV8 Stale Work Sweeper Service
  * Basis: EP16 (SV8-150 to SV8-154)
+ * Candidates are held per workspace and start empty.
  */
 
 import { db } from "../db/mock-data";
@@ -18,51 +19,52 @@ export interface SweepDryRunResult {
 }
 
 export class StaleWorkSweeper {
-  public getCandidates(tenantSlug?: string): StaleWorkCandidate[] {
-    const clean = (tenantSlug || "acme").toLowerCase().trim();
-    if (clean !== "acme" && clean !== "meridian") {
-      return [];
-    }
-    return [...db.staleWork];
+  private candidates: Map<string, StaleWorkCandidate[]> = new Map();
+
+  private forTenant(tenantSlug: string): StaleWorkCandidate[] {
+    return this.candidates.get(tenantSlug.toLowerCase().trim()) || [];
   }
 
-  public runDryRun(tenantSlug?: string): SweepDryRunResult {
-    const clean = (tenantSlug || "acme").toLowerCase().trim();
-    if (clean !== "acme" && clean !== "meridian") {
-      return {
-        totalScanned: 0,
-        candidatesFound: 0,
-        safeToCloseCount: 0,
-        remindCustomerCount: 0,
-        linkToProblemCount: 0,
-        candidates: [],
-      };
-    }
+  /** Record a candidate found by a real scan of this workspace's tickets. */
+  public addCandidate(tenantSlug: string, candidate: StaleWorkCandidate): void {
+    const key = tenantSlug.toLowerCase().trim();
+    this.candidates.set(key, [...this.forTenant(key).filter((c) => c.id !== candidate.id), candidate]);
+  }
 
-    const candidates = db.staleWork.filter((c) => c.status !== "executed" && c.status !== "dismissed");
-    const safeToClose = candidates.filter((c) => c.recommendedAction === "close").length;
-    const remind = candidates.filter((c) => c.recommendedAction === "remind_customer" || c.recommendedAction === "remind_agent").length;
-    const linkProblem = candidates.filter((c) => c.recommendedAction === "link_to_problem").length;
+  public getCandidates(tenantSlug: string): StaleWorkCandidate[] {
+    return [...this.forTenant(tenantSlug)];
+  }
+
+  public runDryRun(tenantSlug: string): SweepDryRunResult {
+    const candidates = this.forTenant(tenantSlug).filter((c) => c.status !== "executed" && c.status !== "dismissed");
 
     return {
-      totalScanned: 1420,
+      // No scanner runs yet, so nothing has been scanned.
+      totalScanned: 0,
       candidatesFound: candidates.length,
-      safeToCloseCount: safeToClose,
-      remindCustomerCount: remind,
-      linkToProblemCount: linkProblem,
+      safeToCloseCount: candidates.filter((c) => c.recommendedAction === "close").length,
+      remindCustomerCount: candidates.filter(
+        (c) => c.recommendedAction === "remind_customer" || c.recommendedAction === "remind_agent"
+      ).length,
+      linkToProblemCount: candidates.filter((c) => c.recommendedAction === "link_to_problem").length,
       candidates,
     };
   }
 
-  public async executeCandidateAction(candidateId: string, actorId = "sweeper_automation"): Promise<{ success: boolean; message: string; auditId?: string }> {
-    const candidate = db.staleWork.find((c) => c.id === candidateId);
+  public async executeCandidateAction(
+    tenantSlug: string,
+    candidateId: string,
+    actorId = "sweeper_automation"
+  ): Promise<{ success: boolean; message: string; auditId?: string }> {
+    const candidate = this.forTenant(tenantSlug).find((c) => c.id === candidateId);
     if (!candidate) {
       throw new Error(`Candidate ${candidateId} not found`);
     }
 
     if (candidate.recommendedAction === "close") {
+      const tenantData = db.getTenantData(tenantSlug);
       const result = await globalActionGateway.requestAction({
-        tenantId: db.tenant.tenantId,
+        tenantId: tenantData.tenant.tenantId,
         actor: {
           id: actorId,
           type: "automation",
@@ -76,7 +78,9 @@ export class StaleWorkSweeper {
 
       if (result.success) {
         candidate.status = "executed";
-        const issue = db.issues.find((i) => i.id === candidate.issueId || i.externalId === candidate.externalId);
+        const issue = tenantData.issues.find(
+          (i) => i.id === candidate.issueId || i.externalId === candidate.externalId
+        );
         if (issue) {
           issue.status = "resolved";
           issue.sourceStatus = "closed";
@@ -87,29 +91,32 @@ export class StaleWorkSweeper {
           message: `Closed stale ticket ${candidate.externalId} on ${candidate.source} via Action Gateway.`,
           auditId: result.auditId,
         };
-      } else {
-        return {
-          success: false,
-          message: `Failed to close ticket: ${result.error}`,
-          auditId: result.auditId,
-        };
       }
-    } else {
-      candidate.status = "executed";
       return {
-        success: true,
-        message: `Action '${candidate.recommendedAction}' performed for candidate ${candidate.id}.`,
+        success: false,
+        message: `Failed to close ticket: ${result.error}`,
+        auditId: result.auditId,
       };
     }
+
+    candidate.status = "executed";
+    return {
+      success: true,
+      message: `Action '${candidate.recommendedAction}' performed for candidate ${candidate.id}.`,
+    };
   }
 
-  public async executeAllSafeToClose(): Promise<{ executedCount: number; results: Array<{ id: string; success: boolean }> }> {
-    const candidates = db.staleWork.filter((c) => c.recommendedAction === "close" && c.status === "detected");
+  public async executeAllSafeToClose(
+    tenantSlug: string
+  ): Promise<{ executedCount: number; results: Array<{ id: string; success: boolean }> }> {
+    const candidates = this.forTenant(tenantSlug).filter(
+      (c) => c.recommendedAction === "close" && c.status === "detected"
+    );
     const results: Array<{ id: string; success: boolean }> = [];
     let count = 0;
 
     for (const c of candidates) {
-      const res = await this.executeCandidateAction(c.id);
+      const res = await this.executeCandidateAction(tenantSlug, c.id);
       results.push({ id: c.id, success: res.success });
       if (res.success) count++;
     }

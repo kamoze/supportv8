@@ -11,7 +11,7 @@ describe("Marketplace & Governance Suite", () => {
     expect(marketplaceService.getMembers(tenant)).toEqual([]);
   });
 
-  it("never treats the unresolved default tenant as a seeded demo workspace", () => {
+  it("starts the unresolved default tenant empty like any other workspace", () => {
     expect(marketplaceService.getCredits("default")).toBe(0);
     expect(marketplaceService.getPlans("default").some((plan) => plan.isCurrent)).toBe(false);
     expect(marketplaceService.getConnectors("default").some((connector) => connector.isSubscribed)).toBe(false);
@@ -38,7 +38,10 @@ describe("Marketplace & Governance Suite", () => {
 
     const zendesk = connectors.find((c) => c.id === "conn_zendesk");
     expect(zendesk).toBeDefined();
-    expect(zendesk?.isSubscribed).toBe(true);
+    expect(zendesk?.isSubscribed).toBe(false);
+    expect(zendesk?.status).toBe("available");
+    expect(zendesk?.eventsPerDay).toBe(0);
+    expect(zendesk?.endpointUrl).toBeUndefined();
 
     const salesforce = marketplaceService.toggleConnector("conn_salesforce", true);
     expect(salesforce.isSubscribed).toBe(true);

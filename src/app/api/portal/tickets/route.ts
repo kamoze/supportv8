@@ -40,11 +40,7 @@ function matchesTenant(issueTenantId?: string, tokenTenantSlug?: string): boolea
   const cleanIssueTenant = issueTenantId.toLowerCase().replace(/^tenant_/, "").trim();
   const cleanTokenTenant = tokenTenantSlug.toLowerCase().replace(/^tenant_/, "").trim();
 
-  if (cleanIssueTenant === cleanTokenTenant) return true;
-  if (cleanIssueTenant === "default" && cleanTokenTenant === "acme") return true;
-  if (cleanIssueTenant === "acme" && cleanTokenTenant === "default") return true;
-
-  return false;
+  return cleanIssueTenant === cleanTokenTenant;
 }
 
 function mapToClientSummary(issue: any): ClientTicketSummary {
@@ -84,7 +80,7 @@ function mapToClientSummary(issue: any): ClientTicketSummary {
     issue.public_notes ||
     issue.recommendedAction ||
     issue.recommended_action ||
-    "Your issue has been validated and the support team is reviewing the resolution.";
+    "";
 
   const ticket: ClientTicketSummary = {
     id: issue.id || issue.externalId || issue.external_id || "TCK-UNKNOWN",
@@ -158,28 +154,13 @@ export async function GET(req: NextRequest) {
       }
       pgExecuted = true;
     } catch (dbErr) {
-      console.warn("[PortalTickets] Postgres query failed, falling back to mock database:", dbErr);
+      console.warn("[PortalTickets] Postgres query failed, falling back to the in-memory store:", dbErr);
     }
   }
 
   if (!pgExecuted) {
-    const mockPool = [...db.issues];
-    if (typeof db.getTenantData === "function") {
-      try {
-        const tenantData = db.getTenantData(payload.tenantSlug);
-        if (tenantData?.issues && Array.isArray(tenantData.issues)) {
-          for (const iss of tenantData.issues) {
-            if (!mockPool.some((existing) => existing.id === iss.id)) {
-              mockPool.push(iss);
-            }
-          }
-        }
-      } catch {
-        // ignore tenant data resolution errors
-      }
-    }
-
-    rawIssues = mockPool.filter(
+    // Only tickets this workspace created in the in-memory store.
+    rawIssues = db.getTenantData(tokenTenant).issues.filter(
       (issue) => matchesEmail(issue, clientEmail) && matchesTenant(issue.tenantId, tokenTenant)
     );
   }

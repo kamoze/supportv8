@@ -19,22 +19,6 @@ describe("SupportV8 AuthService & Zero-Trust Session Management", () => {
     expect(session.expiresAt).toBeGreaterThan(Date.now());
   });
 
-  it("only accepts a server-authenticated demo session", async () => {
-    const session = AuthService.createSession("acme", "demo@acme.support.servicev8.com", "operator");
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ success: true, session }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      })
-    ));
-
-    const result = await AuthService.authenticateDemo("acme");
-    expect(result.success).toBe(true);
-    expect(result.session?.tenantSlug).toBe("acme");
-    expect(result.session?.email).toBe("demo@acme.support.servicev8.com");
-    expect(result.session?.role).toBe("operator");
-  });
-
   it("should clear session securely on logout", () => {
     AuthService.createSession("meridian", "tech@meridian.com");
     expect(AuthService.getActiveSession()).toBeDefined();

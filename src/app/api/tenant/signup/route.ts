@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanDomain = domain.trim().toLowerCase();
-    const reservedDomains = ["acme", "meridian", "default", "admin", "api", "support", "app", "global", "servicev8"];
+    const reservedDomains = ["default", "admin", "api", "support", "app", "global", "servicev8"];
 
     if (!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(cleanDomain)) {
       return NextResponse.json(

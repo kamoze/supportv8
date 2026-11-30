@@ -7,7 +7,6 @@ const CHAT_OPERATOR_ROLES = new Set([
   "support_superadmin",
   "support_cx_lead",
   "support_operator",
-  "support_demo_operator",
 ]);
 
 export class ChatIngressError extends Error {
@@ -80,7 +79,7 @@ export function requireBoundedContentLength(contentLength: string | null): void 
 }
 
 export function requireChatOperatorRole(tenant: RequestTenantContext): void {
-  // Local development uses the demo credential store rather than signed
+  // Local development uses the local credential store rather than signed
   // Keycloak tokens. Production always requires an authenticated token and an
   // explicit SupportV8 operator role.
   if (process.env.NODE_ENV !== "production" && !tenant.authenticated) return;
@@ -90,15 +89,8 @@ export function requireChatOperatorRole(tenant: RequestTenantContext): void {
   }
 }
 
-export function isRestrictedDemoOperator(tenant: RequestTenantContext): boolean {
-  return tenant.authenticated && tenant.roles.includes("support_demo_operator");
-}
-
 export function requirePersistentMutationRole(tenant: RequestTenantContext): void {
   requireChatOperatorRole(tenant);
-  if (isRestrictedDemoOperator(tenant)) {
-    throw new ChatIngressError("Demo operators cannot change shared workspace data", 403);
-  }
 }
 
 export async function selectServerOwnedSessionId(

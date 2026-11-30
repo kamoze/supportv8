@@ -1,13 +1,12 @@
 "use client";
 
 import React from "react";
-import { Activity, ArrowRight, Briefcase, CheckCircle2, Flame, Layers, Send, ShieldCheck, Target, Zap } from "@/components/ui/FlatIcon";
+import { Activity, ArrowRight, Briefcase, CheckCircle2, Layers, Send, ShieldCheck, Target, Zap } from "@/components/ui/FlatIcon";
 import type { Issue, Problem } from "@/lib/types";
 
 export interface ProblemsViewProps {
   currentTenantSlug: string;
   fetchData: (overrideTenant?: string) => Promise<void>;
-  handleSimulateProblems: () => Promise<void>;
   issues: Issue[];
   notify: (text: string, type?: "success" | "error" | "info") => void;
   openBroadcastModal: (problem: Problem) => void;
@@ -21,7 +20,6 @@ export interface ProblemsViewProps {
 export function ProblemsView({
   currentTenantSlug,
   fetchData,
-  handleSimulateProblems,
   issues,
   notify,
   openBroadcastModal,
@@ -51,15 +49,6 @@ export function ProblemsView({
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleSimulateProblems}
-                  className="btn btn-secondary text-xs cursor-pointer flex items-center gap-1.5 font-mono hover:text-[#2ED8B6] hover:border-[#2ED8B6]"
-                  title="Simulate or reload demo systemic incident clusters"
-                >
-                  <Flame className="w-3.5 h-3.5 text-[#FF6B6B]" />
-                  <span>{problems.length === 0 ? "Simulate Incident Cluster" : "Reload Demo Clusters"}</span>
-                </button>
                 <button
                   onClick={() => setActiveTab("workspace")}
                   className="btn btn-secondary text-xs cursor-pointer"
@@ -92,9 +81,7 @@ export function ProblemsView({
                       </span>
                     </div>
                     <p className="text-xs text-[#B4C2D0] max-w-2xl leading-relaxed">
-                      {currentTenantSlug === "meridian"
-                        ? "Meridian Logistics field dispatch and contractor pipelines are running normally. When 3+ contractors report matching lockbox or dispatch failures, SupportV8 correlates them here."
-                        : `All customer touchpoints for '${currentTenantSlug || "this workspace"}' are operating within normal parameters. Inbound customer tickets from web chat, Zendesk, Intercom, and voice are continuously vectorized (1536-dim embeddings) and evaluated for systemic patterns.`}
+                      {`All customer touchpoints for '${currentTenantSlug || "this workspace"}' are operating within normal parameters. Inbound customer tickets from web chat, Zendesk, Intercom, and voice are continuously vectorized (1536-dim embeddings) and evaluated for systemic patterns.`}
                     </p>
                   </div>
                 </div>
@@ -137,18 +124,7 @@ export function ProblemsView({
 
                 {/* Action Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[var(--line)]">
-                  <div className="text-xs text-[#6B7C8D] font-mono">
-                    Want to test incident clustering and resolution workflows?
-                  </div>
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={handleSimulateProblems}
-                      className="btn btn-primary text-xs flex items-center gap-2 cursor-pointer font-semibold shadow-md"
-                    >
-                      <Flame className="w-3.5 h-3.5 text-[#FF6B6B]" />
-                      <span>Simulate Incident Cluster (Load Demo Problems)</span>
-                    </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab("workspace")}

@@ -14,7 +14,6 @@ import {
   Brain,
   Briefcase,
   Building2,
-  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -137,13 +136,10 @@ import { GlobalLandingView } from "@/components/GlobalLandingView";
 import { TenantLandingView } from "@/components/TenantLandingView";
 import { SignupModal } from "@/components/SignupModal";
 import { SignInModal } from "@/components/SignInModal";
-import { DemoAccessModal } from "@/components/DemoAccessModal";
 import { WorkforceAvatar } from "@/components/WorkforceAvatar";
 import { runtimeTicketHref } from "@/lib/service-app/runtime-native-workdesk";
 import { RuntimeNativeWorkdesk } from "@/components/workspace/RuntimeNativeWorkdesk";
 import { AuthService, isRuntimeHandoffSession, runtimeShellUrl, type AuthSession } from "@/lib/auth-service";
-import { useSupportDemoEnabled } from "@/components/demo/useSupportDemoEnabled";
-import { demoPersonasFor } from "@/components/demo/demo-personas";
 import { canChangeOperatingMode, operatingModeLabel, tenantOperatingMode, type TenantOperatingMode } from "@/lib/operating-mode";
 import { supportRoleLabel } from "@/lib/auth/role-presentation";
 import {
@@ -151,7 +147,6 @@ import {
   resolveBrowserWorkspace,
 } from "@/lib/tenant-host";
 import { knowledgev8Connector } from "@/lib/connectors/knowledgev8-connector";
-import { db } from "@/lib/db/mock-data";
 
 export interface ChatMessage {
   id: string;
@@ -166,25 +161,10 @@ export interface ChatMessage {
   timestamp: string;
 }
 
-const EMPTY_CONNECTORS = INITIAL_CONNECTORS.map((connector) => ({
-  ...connector,
-  isSubscribed: false,
-  status: "available" as const,
-  eventsPerDay: 0,
-  endpointUrl: undefined,
-  configFields: connector.configFields.map(({ value: _value, ...field }) => field),
-}));
-const EMPTY_MARKETPLACE_WORKFORCE = INITIAL_WORKFORCE_CATALOG.map((employee) => ({
-  ...employee,
-  isHired: false,
-}));
-const EMPTY_PLANS = INITIAL_PLANS.map((plan) => ({
-  ...plan,
-  isCurrent: false,
-  badge: plan.badge === "CURRENT PLAN" ? undefined : plan.badge,
-  actionLabel: plan.id === "plan_starter" ? "CHOOSE PLAN" : plan.actionLabel,
-  actionNote: plan.id === "plan_starter" ? undefined : plan.actionNote,
-}));
+// The catalogues already ship with nothing subscribed, hired or selected.
+const EMPTY_CONNECTORS = INITIAL_CONNECTORS;
+const EMPTY_MARKETPLACE_WORKFORCE = INITIAL_WORKFORCE_CATALOG;
+const EMPTY_PLANS = INITIAL_PLANS;
 
 function EmptyAnalyticsState({
   onOpenWorkDesk,
@@ -259,8 +239,6 @@ const ForgeGwModal = dynamic(() => import("@/components/views/dashboard/ForgeGwM
 export default function SupportV8Dashboard() {
   // Global View Mode & Multi-Tenant Routing
   const [operatorSession, setOperatorSession] = useState<AuthSession | null>(() => AuthService.getActiveSession());
-  // Demo sandbox (personas, demo access modal) only when the deployment enables it.
-  const demoEnabled = useSupportDemoEnabled();
   const runtimeHandoff = isRuntimeHandoffSession(operatorSession);
   const [currentTenantSlug, setCurrentTenantSlug] = useState<string>(() => {
     if (typeof window !== "undefined") {
@@ -272,31 +250,17 @@ export default function SupportV8Dashboard() {
       const tenant = params.get("tenant") || params.get("slug");
       if (tenant) return tenant;
     }
-    return "acme";
+    return "";
   });
   const [viewMode, setViewMode] = useState<"cockpit" | "global_landing" | "tenant_landing">("global_landing");
   const [isSignupModalOpen, setIsSignupModalOpen] = useState<boolean>(false);
   const [isSignInModalOpen, setIsSignInModalOpen] = useState<boolean>(false);
   const [signInPrefillEmail, setSignInPrefillEmail] = useState<string>("");
-  const [isDemoModalOpen, setIsDemoModalOpen] = useState<boolean>(false);
-  const [targetDemoSlug, setTargetDemoSlug] = useState<string>("acme");
   const [isUserMenuOpen, setIsUserMenuOpen] = useState<boolean>(false);
   const [isProfileEditorOpen, setIsProfileEditorOpen] = useState(false);
   const loadedTenantSlugRef = useRef<string | null>(null);
   const tenantFetchGenerationRef = useRef(0);
   const pendingIssueUpdatesRef = useRef(new Set<string>());
-
-  // Gated Demo Access Handler
-  const handleRequestDemoAccess = (slug: string = "acme") => {
-    const isUnlocked = typeof window !== "undefined" && sessionStorage.getItem("sv8_demo_unlocked") === "true";
-    if (isUnlocked) {
-      setCurrentTenantSlug(slug);
-      setViewMode("tenant_landing");
-    } else {
-      setTargetDemoSlug(slug);
-      setIsDemoModalOpen(true);
-    }
-  };
 
   // Secure Logout Handler
   const handleLogout = () => {
@@ -337,7 +301,7 @@ export default function SupportV8Dashboard() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 
   // Web Crawler Form State
-  const [crawlUrl, setCrawlUrl] = useState<string>("https://docs.acme.com/identity/sso-saml");
+  const [crawlUrl, setCrawlUrl] = useState<string>("");
   const [crawlCategory, setCrawlCategory] = useState<string>("auth_sso");
   const [crawlLoading, setCrawlLoading] = useState<boolean>(false);
 
@@ -609,20 +573,21 @@ export default function SupportV8Dashboard() {
   };
 
   const handleAddCredits = async (amount: number, packTitle: string, price: number) => {
-    setForgeGwCredits((prev) => {
-      const next = prev + amount;
-      return next;
-    });
-    notify(`CHECKOUT successful! Added ${amount.toLocaleString()} ForgeGW Action Credits ($${price}).`, "success");
-
+    // Credits change only when the server confirms the purchase.
     try {
-      await fetch("/api/marketplace", {
+      const res = await fetch("/api/marketplace", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "add_credits", amount, reason: `Purchased ${packTitle} ($${price})` }),
-      });
-    } catch (err) {
-      console.error("Failed to persist credit addition to server:", err);
+      }).then((r) => r.json());
+      if (res.success && typeof res.data?.remaining === "number") {
+        setForgeGwCredits(res.data.remaining);
+        notify(res.message, "success");
+      } else {
+        notify(res.error || "Credit purchase failed", "error");
+      }
+    } catch {
+      notify("Credit purchase failed", "error");
     }
   };
 
@@ -634,7 +599,7 @@ export default function SupportV8Dashboard() {
         return;
       }
       setLoading(true);
-      const activeSlug = overrideTenant || currentTenantSlug || "acme";
+      const activeSlug = overrideTenant || currentTenantSlug;
       const fetchGeneration = ++tenantFetchGenerationRef.current;
       if (loadedTenantSlugRef.current !== activeSlug) {
         setOverview({
@@ -1074,7 +1039,7 @@ export default function SupportV8Dashboard() {
   useEffect(() => {
     if (viewMode !== "cockpit" || !operatorSession) return;
     const interval = setInterval(() => {
-      const activeSlug = currentTenantSlug || "acme";
+      const activeSlug = currentTenantSlug;
       AuthService.authenticatedFetch(`/api/issues?tenant=${encodeURIComponent(activeSlug)}`, {
         headers: { "x-tenant-slug": activeSlug },
       })
@@ -1216,7 +1181,7 @@ export default function SupportV8Dashboard() {
         body: JSON.stringify({
           mode: simMode,
           message: simMessage,
-          customer: { id: "C-1920", name: "Sarah Jenkins", tier: simTier },
+          customer: { id: "simulator", tier: simTier },
         }),
       }).then((r) => r.json());
 
@@ -1419,27 +1384,6 @@ export default function SupportV8Dashboard() {
     }
   };
 
-  const handleSimulateProblems = async () => {
-    try {
-      const activeSlug = currentTenantSlug || "acme";
-      const res = await AuthService.authenticatedFetch(`/api/problems?tenant=${encodeURIComponent(activeSlug)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-tenant-slug": activeSlug },
-        body: JSON.stringify({ action: "simulate" }),
-      }).then((r) => r.json());
-
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        setProblems(res.data);
-        notify("Clusters Loaded", "success");
-      } else {
-        setProblems([]);
-        notify("No Clusters", "info");
-      }
-    } catch {
-      notify("Query Failed", "error");
-    }
-  };
-
   const handleToggleConnector = async (connectorId: string, isSubscribed: boolean) => {
     try {
       const res = await fetch("/api/marketplace", {
@@ -1474,7 +1418,7 @@ export default function SupportV8Dashboard() {
       if (res.success) {
         setMarketplaceWorkforce((prev) =>
           prev.map((w) =>
-            w.id === agentId ? { ...w, isHired: true, hiredCount: w.hiredCount + 1 } : w
+            w.id === agentId ? { ...w, isHired: true } : w
           )
         );
         notify(res.message, "success");
@@ -1855,8 +1799,8 @@ export default function SupportV8Dashboard() {
       });
       const data = await res.json();
       if (data.success) {
-        const refId = data.result?.refundId || "re_gateway";
-        notify(`Refund of $${parsedAmount.toFixed(2)} processed via Stripe! (Ref: ${refId})`, "success");
+        const refId = data.result?.refundId;
+        notify(`Refund of $${parsedAmount.toFixed(2)} processed via Stripe${refId ? ` (Ref: ${refId})` : ""}.`, "success");
         setIssues((prev) =>
           prev.map((iss) =>
             iss.id === issueId
@@ -2154,29 +2098,8 @@ export default function SupportV8Dashboard() {
       <>
         <GlobalLandingView
           onOpenSignIn={() => setIsSignInModalOpen(true)}
-          onOpenTenantPortal={(slug) => {
-            setCurrentTenantSlug(slug || "acme");
-            setViewMode("tenant_landing");
-          }}
-          demoEnabled={demoEnabled}
-          onOpenDemoGate={(slug = "acme") => {
-            setTargetDemoSlug(slug);
-            setIsDemoModalOpen(true);
-          }}
           onOpenSignup={() => setIsSignupModalOpen(true)}
         />
-        {demoEnabled && <DemoAccessModal
-          isOpen={isDemoModalOpen}
-          initialTenantSlug={targetDemoSlug}
-          onClose={() => setIsDemoModalOpen(false)}
-          onSuccess={(session, email) => {
-            completeAuthentication(session, `Demo session unlocked for ${email || "Guest"}: Logged in as ${session.name} for ${session.tenantSlug}.support.servicev8.com`);
-          }}
-          onOpenSignIn={() => {
-            setIsDemoModalOpen(false);
-            setIsSignInModalOpen(true);
-          }}
-        />}
         <SignInModal
           isOpen={isSignInModalOpen}
           lockedTenantSlug={
@@ -2222,7 +2145,6 @@ export default function SupportV8Dashboard() {
       <>
         <TenantLandingView
           tenantSlug={currentTenantSlug}
-          demoEnabled={demoEnabled}
           onOpenSignIn={() => setIsSignInModalOpen(true)}
           onOpenGlobalLanding={() => setViewMode("global_landing")}
           onOpenSignup={() => setIsSignupModalOpen(true)}
@@ -2231,18 +2153,6 @@ export default function SupportV8Dashboard() {
             notify(`Switched active tenant preview to ${slug}.support.servicev8.com`, "info");
           }}
         />
-        {demoEnabled && <DemoAccessModal
-          isOpen={isDemoModalOpen}
-          initialTenantSlug={targetDemoSlug}
-          onClose={() => setIsDemoModalOpen(false)}
-          onSuccess={(session, email) => {
-            completeAuthentication(session, `Demo session unlocked for ${email || "Guest"}: Logged in as ${session.name} for ${session.tenantSlug}.support.servicev8.com`);
-          }}
-          onOpenSignIn={() => {
-            setIsDemoModalOpen(false);
-            setIsSignInModalOpen(true);
-          }}
-        />}
         <SignInModal
           isOpen={isSignInModalOpen}
           lockedTenantSlug={currentTenantSlug}
@@ -2551,43 +2461,6 @@ export default function SupportV8Dashboard() {
                     {isProfileEditorOpen && operatorSession && <OperatorProfileEditor
                       session={operatorSession} onSaved={setOperatorSession} onClose={() => setIsProfileEditorOpen(false)} />}
 
-                    {/* Persona switcher: demo sandbox only (explicit flag, fixture tenant, never a Runtime hand-off). */}
-                    {demoPersonasFor({ demoEnabled, tenantSlug: currentTenantSlug, runtimeHandoff }).length > 0 && (
-                      <div className="space-y-1">
-                        <div className="px-2 pt-1 text-[10px] font-bold text-[#6B7C8D] uppercase tracking-wider">
-                          Switch Demo Persona ({currentTenantSlug})
-                        </div>
-                        {demoPersonasFor({ demoEnabled, tenantSlug: currentTenantSlug, runtimeHandoff })
-                          .map((p) => {
-                            const isCurrent = currentRole === p.role;
-                            const PersonaIcon = ({ contractor_lead: HardHat, operator: Headphones, cx_lead: Award, observer: Eye } as Partial<Record<string, typeof Award>>)[p.role] ?? Award;
-                            return (
-                              <button
-                                key={p.role}
-                                type="button"
-                                onClick={() => {
-                                  const session = AuthService.createSession(p.slug, p.email, p.role as any);
-                                  setOperatorSession(session);
-                                  setIsUserMenuOpen(false);
-                                  notify(`Switched active persona to ${p.name} (${p.role.toUpperCase()})`, "info");
-                                }}
-                                className={`w-full flex items-center justify-between p-2 rounded-xl text-left transition-colors cursor-pointer ${
-                                  isCurrent
-                                    ? "bg-[#182635] text-[#2ED8B6] border border-[#2ED8B6]/30 font-bold"
-                                    : "text-[#B4C2D0] hover:bg-[#141C26] hover:text-[#EAF1F8]"
-                                }`}
-                              >
-                                <span className="flex items-center gap-2">
-                                  <PersonaIcon className="w-3.5 h-3.5 text-[#2ED8B6]" />
-                                  <span className="truncate">{p.label}</span>
-                                </span>
-                                {isCurrent && <Check className="w-3.5 h-3.5 text-[#2ED8B6]" />}
-                              </button>
-                            );
-                          })}
-                      </div>
-                    )}
-
                     {/* Divider */}
                     <div className="border-t border-[var(--line)] my-1" />
 
@@ -2726,7 +2599,7 @@ export default function SupportV8Dashboard() {
         {/* TAB: PROBLEMS (SYSTEMIC PROBLEM CORRELATION MATRIX - WORK DESK) */}
         {/* ========================================================================= */}
         {activeTab === "problems" && (
-          <ProblemsView {...{ currentTenantSlug, fetchData, handleSimulateProblems, issues, notify, openBroadcastModal, openWorkspaceTicket, problems, setActiveTab, setIsEscalateModalOpen, setSelectedTicketForEscalation }} />
+          <ProblemsView {...{ currentTenantSlug, fetchData, issues, notify, openBroadcastModal, openWorkspaceTicket, problems, setActiveTab, setIsEscalateModalOpen, setSelectedTicketForEscalation }} />
         )}
 
         {/* ========================================================================= */}
@@ -2782,7 +2655,7 @@ export default function SupportV8Dashboard() {
         {activeTab === "studio_marketplace" && (
           <StudioMarketplaceHubView
             tenantId={currentTenantSlug}
-            tenantName={currentTenantSlug === "acme" ? "Acme Corp" : currentTenantSlug}
+            tenantName={currentTenantSlug}
             onNotify={notify}
             onNavigateToStudio={(subTab) => {
               if (subTab) setStudioSubTab(subTab as any);

@@ -237,8 +237,8 @@ export class KnowledgeV8Connector {
           url: `https://knowledge.servicev8.com/workspaces/${targetWs}/concepts/${cpt.conceptId}`,
           status: cpt.status === "authoritative" ? "active" : "active",
           lastUpdated: new Date().toISOString(),
-          usageCount: 12,
-          csatScore: 96,
+          usageCount: 0,
+          csatScore: 0,
         };
         db.articles.unshift(article);
       }

@@ -15,7 +15,7 @@ export interface InterServiceResponse<T = unknown> {
 }
 
 function safeTenantSlug(tenantId: string): string {
-  if (!tenantId) return "acme";
+  if (!tenantId) return "default";
   if (tenantId.startsWith("tenant_")) {
     try {
       return tenantSlugFromId(tenantId);

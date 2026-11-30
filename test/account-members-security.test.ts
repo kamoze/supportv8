@@ -49,7 +49,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 describe("durable account permissions and profile", () => {
-  it.each([[], ["support_operator"], ["support_observer"], ["support_demo_operator", "support_superadmin"]].map(roles => ({ roles })))("rejects non-managers before calling Keycloak: %j", async ({ roles }) => {
+  it.each([[], ["support_operator"], ["support_observer"]].map(roles => ({ roles })))("rejects non-managers before calling Keycloak: %j", async ({ roles }) => {
     await expect(new AccountMembers().list({ ...ctx, roles })).rejects.toMatchObject({ status: 403 });
     expect(calls).toHaveLength(0);
   });

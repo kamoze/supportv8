@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { createAlignmentHarness, AlignmentHarness } from "./alignment-harness";
 import { marketplaceService } from "@/lib/services/marketplace-service";
+import { seedRuntimeTestTickets } from "../../../../test/fixtures/runtime-tickets";
 import {
   signRuntimeEmployeeToken,
   setRuntimeActorGrant,
@@ -15,6 +16,7 @@ describe("RUNTIME-API-01 to RUNTIME-API-06: Runtime Employee Record API Access",
 
   beforeEach(async () => {
     clearRuntimeRecordsStateForTesting();
+    seedRuntimeTestTickets();
     harness = await createAlignmentHarness();
   });
 

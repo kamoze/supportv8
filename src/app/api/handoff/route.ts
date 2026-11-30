@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verticalHandoff, type HandoffPayload } from "@/lib/verticals/handoff";
 import { marketplaceService } from "@/lib/services/marketplace-service";
-import { db } from "@/lib/db/mock-data";
 
 export async function POST(req: NextRequest) {
   try {
@@ -24,7 +23,7 @@ export async function POST(req: NextRequest) {
     const {
       sourceVertical = "supportv8",
       targetVertical = "orderv8",
-      customerRef = "C-1920",
+      customerRef,
       issueId,
       problemId,
       summary,
@@ -34,10 +33,14 @@ export async function POST(req: NextRequest) {
       planId,
     } = body;
 
+    if (!body.tenantId) {
+      return NextResponse.json({ success: false, error: "tenantId is required" }, { status: 400 });
+    }
+
     const payload: HandoffPayload = {
       sourceVertical,
       targetVertical,
-      tenantId: body.tenantId || db.tenant.tenantId,
+      tenantId: body.tenantId,
       accountId,
       boundApps,
       planId,
@@ -46,7 +49,7 @@ export async function POST(req: NextRequest) {
       problemId,
       summary: summary || `Customer issue transferred from ${sourceVertical}`,
       requestedAction,
-      authUserId: body.authUserId || "usr_agent_01",
+      authUserId: body.authUserId,
       timestamp: new Date().toISOString(),
     };
 

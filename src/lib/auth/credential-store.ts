@@ -1,6 +1,5 @@
 import fs from "fs";
 import path from "path";
-import { randomBytes } from "crypto";
 import { hashPassword, verifyPasswordHash } from "./password";
 import {
   verifyKeycloakPassword,
@@ -8,7 +7,6 @@ import {
   getKeycloakConfig,
   supportRolesFromClaims,
 } from "./keycloak";
-import { supportDemoEnabled } from "@/lib/demo-mode";
 
 export interface UserCredentialRecord {
   id: string;
@@ -22,70 +20,6 @@ export interface UserCredentialRecord {
   lastLoginAt?: string;
   passwordModified?: boolean;
 }
-
-// Seeded development accounts. Production sign-in goes through Keycloak (see
-// the login routes), whose seed-user passwords come from SSM via ESO in
-// servicev8-devops. Locally, set SUPPORTV8_DEV_SEED_PASSWORD to sign in as these
-// accounts; without it they get a random per-process password nobody knows.
-// No password is ever committed here.
-function seedPasswordHash(): string {
-  const configured = process.env.NODE_ENV === "production" ? undefined : process.env.SUPPORTV8_DEV_SEED_PASSWORD;
-  return hashPassword(configured && configured.length >= 12 ? configured : randomBytes(32).toString("base64url"));
-}
-const DEFAULT_DEMO_HASH = seedPasswordHash();
-
-export const INITIAL_USER_CREDENTIALS: UserCredentialRecord[] = [
-  {
-    id: "usr_acme_master",
-    email: "acme@servicev8.com",
-    passwordHash: DEFAULT_DEMO_HASH,
-    name: "Acme Master Admin",
-    tenantSlug: "acme",
-    role: "cx_lead",
-    status: "active",
-    createdAt: "2026-01-01T00:00:00.000Z",
-  },
-  {
-    id: "usr_acme_admin",
-    email: "admin@acme.com",
-    passwordHash: DEFAULT_DEMO_HASH,
-    name: "Sarah Chen",
-    tenantSlug: "acme",
-    role: "cx_lead",
-    status: "active",
-    createdAt: "2026-01-01T00:00:00.000Z",
-  },
-  {
-    id: "usr_acme_david",
-    email: "david.kim@acme.com",
-    passwordHash: DEFAULT_DEMO_HASH,
-    name: "David Kim",
-    tenantSlug: "acme",
-    role: "operator",
-    status: "active",
-    createdAt: "2026-01-15T00:00:00.000Z",
-  },
-  {
-    id: "usr_acme_sarah",
-    email: "sarah.chen@acme.com",
-    passwordHash: DEFAULT_DEMO_HASH,
-    name: "Sarah Chen",
-    tenantSlug: "acme",
-    role: "cx_lead",
-    status: "active",
-    createdAt: "2026-01-01T00:00:00.000Z",
-  },
-  {
-    id: "usr_meridian_lead",
-    email: "dispatch@meridian.com",
-    passwordHash: DEFAULT_DEMO_HASH,
-    name: "Meridian Field Dispatch",
-    tenantSlug: "meridian",
-    role: "contractor_lead",
-    status: "active",
-    createdAt: "2026-01-01T00:00:00.000Z",
-  },
-];
 
 function getStoragePath(): string | null {
   try {
@@ -133,14 +67,9 @@ export class UserCredentialStore {
     return `${cleanEmail}:${cleanSlug}`;
   }
 
-  /**
-   * The named demo personas are seeded only when the demo
-   * sandbox is explicitly enabled (SUPPORTV8_DEMO_MODE=true). Otherwise the
-   * store starts empty and holds only users who signed up or were persisted.
-   */
-  constructor(initialUsers?: UserCredentialRecord[]) {
-    const demo = supportDemoEnabled();
-    for (const u of initialUsers ?? (demo ? INITIAL_USER_CREDENTIALS : [])) {
+  /** Starts empty: it holds only users who signed up, were persisted, or were passed in. */
+  constructor(initialUsers: UserCredentialRecord[] = []) {
+    for (const u of initialUsers) {
       const key = this.getKey(u.email, u.tenantSlug);
       this.users.set(key, { ...u });
       if (!this.users.has(u.email.toLowerCase().trim())) {
@@ -203,7 +132,7 @@ export class UserCredentialStore {
       return { success: false, error: "Email and password are required." };
     }
 
-    const cleanSlug = (params.tenantSlug || cleanEmail.split("@")[1].split(".")[0] || "acme").toLowerCase().trim();
+    const cleanSlug = (params.tenantSlug || cleanEmail.split("@")[1].split(".")[0] || "default").toLowerCase().trim();
     const name = params.name?.trim() || cleanEmail.split("@")[0].replace(/[._-]/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
     const passwordHash = hashPassword(params.password);
     const key = this.getKey(cleanEmail, cleanSlug);
@@ -335,7 +264,7 @@ export class UserCredentialStore {
           return { success: false, error: "A SupportV8 role is required for this workspace." };
         }
         const tenantFromClaim = kcResult.decodedClaims?.attributes?.tenant_id?.[0] || kcResult.decodedClaims?.tenant_id;
-        const resolvedSlug = (tenantFromClaim || tenantSlug || cleanEmail.split("@")[1].split(".")[0] || "acme").toLowerCase().trim();
+        const resolvedSlug = (tenantFromClaim || tenantSlug || cleanEmail.split("@")[1].split(".")[0] || "default").toLowerCase().trim();
 
         const res = this.registerUser({
           email: cleanEmail,

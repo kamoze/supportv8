@@ -42,8 +42,8 @@ describe("ForgeGW Spendable Credits & Lifecycle Persistence", () => {
   });
 
   it("4. GET /api/marketplace should return live server-persisted credits", async () => {
-    marketplaceService.setCredits(4750);
-    const req = new NextRequest("http://localhost:3000/api/marketplace");
+    marketplaceService.setCredits(4750, "default");
+    const req = new NextRequest("http://localhost:3000/api/marketplace", { headers: { "x-tenant-id": "default" } });
     const res = await getMarketplace(req);
     const json = await res.json();
 
@@ -51,12 +51,12 @@ describe("ForgeGW Spendable Credits & Lifecycle Persistence", () => {
     expect(json.data.credits).toBe(4750);
   });
 
-  it("5. POST /api/marketplace should handle deduct_credits and add_credits actions", async () => {
-    marketplaceService.setCredits(4850);
+  it("5. POST /api/marketplace deducts credits and refuses every local credit grant", async () => {
+    marketplaceService.setCredits(4850, "default");
 
-    // Test deduct_credits
     const deductReq = new NextRequest("http://localhost:3000/api/marketplace", {
       method: "POST",
+      headers: { "x-tenant-id": "default" },
       body: JSON.stringify({ action: "deduct_credits", amount: 35, reason: "Autonomous resolution" }),
     });
     const deductRes = await postMarketplace(deductReq);
@@ -64,41 +64,51 @@ describe("ForgeGW Spendable Credits & Lifecycle Persistence", () => {
 
     expect(deductJson.success).toBe(true);
     expect(deductJson.data.remaining).toBe(4815);
-    expect(marketplaceService.getCredits()).toBe(4815);
+    expect(marketplaceService.getCredits("default")).toBe(4815);
 
-    // Test add_credits
-    const addReq = new NextRequest("http://localhost:3000/api/marketplace", {
-      method: "POST",
-      body: JSON.stringify({ action: "add_credits", amount: 6000, reason: "Purchased 6,000 Credits" }),
-    });
-    const addRes = await postMarketplace(addReq);
-    const addJson = await addRes.json();
-
-    expect(addJson.success).toBe(true);
-    expect(addJson.data.remaining).toBe(4815 + 6000);
-    expect(marketplaceService.getCredits()).toBe(10815);
+    for (const tenant of ["default", "acme", "meridian"]) {
+      const before = marketplaceService.getCredits(tenant);
+      for (const action of ["add_credits", "purchase_credits"]) {
+        const addRes = await postMarketplace(new NextRequest("http://localhost:3000/api/marketplace", {
+          method: "POST",
+          headers: { "x-tenant-id": tenant },
+          body: JSON.stringify({ action, amount: 6000, reason: "Purchased 6,000 Credits" }),
+        }));
+        expect(addRes.status).toBe(403);
+        expect((await addRes.json()).success).toBe(false);
+      }
+      expect(marketplaceService.getCredits(tenant)).toBe(before);
+    }
   });
 
-  it("6. GET and POST /api/credits dedicated endpoint should support direct balance sync", async () => {
-    marketplaceService.setCredits(5000);
+  it("6. GET and POST /api/credits reads and deducts, and refuses add, topup and set", async () => {
+    marketplaceService.setCredits(5000, "default");
+    const headers = { "x-tenant-id": "default" };
 
-    // GET /api/credits
-    const getReq = new NextRequest("http://localhost:3000/api/credits");
-    const getRes = await getCredits(getReq);
+    const getRes = await getCredits(new NextRequest("http://localhost:3000/api/credits", { headers }));
     const getJson = await getRes.json();
     expect(getJson.success).toBe(true);
     expect(getJson.data.credits).toBe(5000);
     expect(getJson.data.provider).toBe("forgegw");
 
-    // POST /api/credits deduct
-    const deductReq = new NextRequest("http://localhost:3000/api/credits", {
+    const deductRes = await postCredits(new NextRequest("http://localhost:3000/api/credits", {
       method: "POST",
+      headers,
       body: JSON.stringify({ action: "deduct", amount: 20, reason: "RAG index" }),
-    });
-    const deductRes = await postCredits(deductReq);
+    }));
     const deductJson = await deductRes.json();
     expect(deductJson.success).toBe(true);
     expect(deductJson.data.remaining).toBe(4980);
-    expect(marketplaceService.getCredits()).toBe(4980);
+    expect(marketplaceService.getCredits("default")).toBe(4980);
+
+    for (const action of ["add", "topup", "set"]) {
+      const res = await postCredits(new NextRequest("http://localhost:3000/api/credits", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ action, amount: 9000 }),
+      }));
+      expect(res.status).toBe(403);
+    }
+    expect(marketplaceService.getCredits("default")).toBe(4980);
   });
 });

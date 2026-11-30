@@ -493,8 +493,6 @@ describe.skipIf(!enabled)("MVP Intelligence Projections & PostgreSQL RLS Integra
       const nonExistentProblem = await problemService.getById("prb_nonexistent_xyz", tenantAlpha);
       expect(nonExistentProblem).toBeNull();
 
-      const demoProblems = await problemService.seedDemoProblems(tenantAlpha);
-      expect(demoProblems).toEqual([]);
     });
   });
 });

@@ -27,7 +27,7 @@ type User = {
 type Role = { id: string; name: string; composite?: boolean };
 
 export function requireAccountIdentity(ctx: RequestTenantContext) {
-  if (!ctx.authenticated || !ctx.userId || ctx.roles.includes("support_demo_operator")) {
+  if (!ctx.authenticated || !ctx.userId) {
     throw new AccountError("A signed-in staff account is required.", 403);
   }
 }

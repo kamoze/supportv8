@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
       });
 
       return NextResponse.json({
-        success: true,
+        success: result.success,
         data: result.data,
         latencyMs: result.latencyMs,
       });

@@ -138,7 +138,8 @@ export interface TenantAuditLog {
   confidence?: number;
   durationMs: number;
   ipAddress: string;
-  sha256Hash: string;
+  /** Set only when a real integrity hash was computed for the entry. */
+  sha256Hash?: string;
   idempotencyKey: string;
   reasoning: string;
   metadata: Record<string, unknown>;

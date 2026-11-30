@@ -1,9 +1,16 @@
+import { marketplaceService } from "@/lib/services/marketplace-service";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "../src/app/api/chat/route";
 
+vi.mock("@/lib/workforce/hire-instances", () => ({
+  hireInstanceIdFor: (slug: string) => ({ acme: "hi_test_workspace", meridian: "hi_test_workspace_2" } as Record<string, string>)[slug],
+}));
+
+
 describe("SupportV8 Chat Route with Central AgenticOS Runtime", () => {
   beforeEach(() => {
+    if (!marketplaceService.isAgentHired("emp_support_lead", "acme")) marketplaceService.hireWorkforceAgent("emp_support_lead", "acme");
     vi.stubEnv("SERVICEV8_RUNTIME_URL", "http://agentic-runtime.internal");
     vi.stubEnv("SERVICEV8_RUNTIME_TOKEN", "test-runtime-token");
     vi.stubEnv("FORGE_GATEWAY_URL", "http://forge.test");
@@ -105,7 +112,7 @@ describe("SupportV8 Chat Route with Central AgenticOS Runtime", () => {
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            instanceId: "hi_supportv8_demo_acme",
+            instanceId: "hi_test_workspace",
             tenantId: "tenant_acme",
             vertical: "supportv8",
             role: "support-intelligence-lead",
@@ -169,7 +176,7 @@ describe("SupportV8 Chat Route with Central AgenticOS Runtime", () => {
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            instanceId: "hi_supportv8_demo_acme",
+            instanceId: "hi_test_workspace",
             tenantId: "tenant_acme",
             vertical: "supportv8",
             status: "active",

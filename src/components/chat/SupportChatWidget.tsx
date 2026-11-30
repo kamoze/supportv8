@@ -141,7 +141,7 @@ function createClientChatSession(
 
 export function SupportChatWidget({
   tenantSlug,
-  tenantName = "Acme Corp",
+  tenantName = "",
   tenantDomain,
   defaultStream = "customers",
   // SupportV8 teal unless the tenant's portal branding supplies a colour.

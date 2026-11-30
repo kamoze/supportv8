@@ -2,6 +2,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { signRuntimeEmployeeToken, clearRuntimeRecordsStateForTesting } from '@/lib/platform/runtime-records';
+import { seedRuntimeTestTickets } from './fixtures/runtime-tickets';
 import { GET as readTickets, POST as writeTicket } from '@/app/api/runtime/tickets/route';
 import { POST as marketplace } from '@/app/api/marketplace/route';
 import { POST as signup } from '@/app/api/tenant/signup/route';
@@ -25,6 +26,7 @@ beforeEach(() => {
   vi.stubEnv('SUPPORTV8_RUNTIME_SESSION_SECRET', fixtureSecret);
   vi.stubGlobal('fetch', fetchSpy); fetchSpy.mockClear();
   clearRuntimeRecordsStateForTesting();
+  seedRuntimeTestTickets();
   clearConversationStoreForTesting();
   clearScenarioStoreForTesting();
   clearAcquisitionState();

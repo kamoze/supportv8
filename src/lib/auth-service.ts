@@ -69,7 +69,7 @@ export const AuthService = {
     role: AuthSession["role"] = "operator",
     displayName?: string,
   ): AuthSession {
-    const cleanSlug = tenantSlug.trim().toLowerCase().replace(/[^a-z0-9-]/g, "") || "acme";
+    const cleanSlug = tenantSlug.trim().toLowerCase().replace(/[^a-z0-9-]/g, "") || "default";
     const cleanEmail = email.trim().toLowerCase() || `operator@${cleanSlug}.com`;
     const name = displayName?.trim().replace(/\s+/g, " ").slice(0, 80) ||
       cleanEmail.split("@")[0].replace(/[._-]/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
@@ -154,32 +154,6 @@ export const AuthService = {
       return { success: false, error: res.error || "Invalid email or password." };
     } catch (err) {
       return { success: false, error: "Authentication service unavailable." };
-    }
-  },
-
-  /** Authenticate a restricted demo operator through the server-side Keycloak client. */
-  async authenticateDemo(
-    tenantSlug: "acme" | "meridian"
-  ): Promise<{ success: boolean; session?: AuthSession; error?: string }> {
-    try {
-      const response = await fetch("/api/auth/demo", {
-        method: "POST", redirect: "error",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tenantSlug }),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.success || !payload.session) {
-        return { success: false, error: payload.error || "Demo authentication failed." };
-      }
-      if (typeof window !== "undefined") {
-        try {
-          this.storeSession(payload.session);
-        } catch (_) {}
-      }
-      return { success: true, session: payload.session };
-    } catch {
-      return { success: false, error: "Demo authentication service unavailable." };
     }
   },
 

@@ -35,21 +35,12 @@ import { SupportV8Logo } from "@/components/SupportV8Logo";
 
 interface GlobalLandingViewProps {
   onOpenSignIn: () => void;
-  onOpenTenantPortal: (slug?: string) => void;
-  onOpenDemoGate?: (slug?: string) => void;
-  onOpenDemoLogin?: (slug?: string) => void;
   onOpenSignup: () => void;
-  /** The Acme/Meridian demo sandbox is shown only when the deployment enables it (SUPPORTV8_DEMO_MODE). */
-  demoEnabled?: boolean;
 }
 
 export function GlobalLandingView({
   onOpenSignIn,
-  onOpenTenantPortal,
-  onOpenDemoGate,
-  onOpenDemoLogin,
   onOpenSignup,
-  demoEnabled = false,
 }: GlobalLandingViewProps) {
 
   const [workspaceSlug, setWorkspaceSlug] = React.useState("");
@@ -84,16 +75,6 @@ export function GlobalLandingView({
       setLookupError("Temporarily unavailable");
     } finally {
       setIsLookingUp(false);
-    }
-  };
-
-  const handleLaunchDemo = (slug: string) => {
-    if (onOpenDemoGate) {
-      onOpenDemoGate(slug);
-    } else if (onOpenDemoLogin) {
-      onOpenDemoLogin(slug);
-    } else {
-      onOpenTenantPortal(slug);
     }
   };
 
@@ -134,7 +115,7 @@ export function GlobalLandingView({
               autoComplete="organization"
               value={workspaceSlug}
               onChange={(e) => setWorkspaceSlug(e.target.value)}
-              placeholder="e.g. acme"
+              placeholder="your-workspace"
               className="bg-[#18222E] border border-[var(--line)] rounded-lg px-2 py-1 text-xs text-[#EAF1F8] font-mono outline-none focus:border-[#2ED8B6] w-24 sm:w-28"
             />
             <button
@@ -150,27 +131,6 @@ export function GlobalLandingView({
               </span>
             )}
           </form>
-
-          {/* Demo Sandbox Quick Jump */}
-          {demoEnabled && <div className="hidden sm:flex items-center gap-1.5 bg-[#121A24] p-1 rounded-xl border border-[var(--line)] text-xs font-mono">
-            <button
-              onClick={() => handleLaunchDemo("acme")}
-              className="px-2.5 py-1 rounded-lg text-[var(--support-sec-text)] hover:bg-[#18222E] flex items-center gap-1 cursor-pointer"
-              title="Launch live seeded Acme Corp customer care demo session"
-            >
-              <Users className="w-3 h-3 text-[var(--support-sec-text)]" />
-              <span>Acme Demo</span>
-            </button>
-
-            <button
-              onClick={() => handleLaunchDemo("meridian")}
-              className="px-2.5 py-1 rounded-lg text-[#F5A623] hover:bg-[#18222E] flex items-center gap-1 cursor-pointer"
-              title="Launch live seeded Meridian Logistics contractor dispatch demo session"
-            >
-              <HardHat className="w-3 h-3 text-[#F5A623]" />
-              <span>Meridian Demo</span>
-            </button>
-          </div>}
 
           <button
             onClick={onOpenSignIn}
@@ -202,112 +162,12 @@ export function GlobalLandingView({
           <p>Bring customer issues, field work and recurring problems into a shared work desk. Keep human decisions, AI assistance and governed actions in context.</p>
           <div className="family-hero-actions">
             <button type="button" onClick={onOpenSignup} className="btn btn-primary">Get Started <ArrowRight size={16} /></button>
-            {demoEnabled && <button type="button" onClick={() => handleLaunchDemo("acme")} className="btn btn-secondary">Explore the work desk <ArrowRight size={16} /></button>}
             <a href="#capabilities">See how it works</a>
           </div>
         </div>
         <SupportFlow />
         <ol className="family-work-stages">{["Receive the issue", "Gather context", "Choose a safe action", "Verify resolution"].map(step => <li key={step}>{step}</li>)}</ol>
       </section>
-
-      {/* INSTANT DEMO SANDBOX OPERATOR ACCESS */}
-      {demoEnabled && <section className="py-12 px-6 lg:px-12 max-w-6xl mx-auto border-b border-[var(--line)]">
-        <div className="p-8 rounded-3xl bg-gradient-to-b from-[#121A24] to-[#0D1520] border border-[var(--line-2)] shadow-2xl relative overflow-hidden space-y-6">
-          {/* Subtle Ambient Background Glow */}
-          <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#2ED8B6]/5 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-[#F5A623]/5 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 relative z-10">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#18222E] border border-[var(--line)] text-[11px] font-mono text-[var(--support-sec-text)]">
-                <Zap className="w-3.5 h-3.5 text-[var(--support-sec-text)]" />
-                <span>INTERACTIVE LIVE SANDBOX DEMOS</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#EAF1F8] tracking-tight">
-                Instant Demo Sandbox Operator Access
-              </h2>
-              <p className="text-xs sm:text-sm text-[#8E9AA8] max-w-xl leading-relaxed">
-                Experience full operator access with live simulated telemetry, AI employees, and autonomous action gateways. Enter your work email to launch instantly.
-              </p>
-            </div>
-            <div className="text-[11px] font-mono text-[#6B7C8D]">
-              <span className="text-[var(--support-sec-text)] font-bold">2 Live Environments</span> Ready to Test
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 relative z-10">
-            {/* Acme Corp Demo Card */}
-            <button type="button"
-              onClick={() => handleLaunchDemo("acme")}
-              className="p-5 rounded-2xl bg-[#141C26] hover:bg-[#18222E] border border-[var(--line)] hover:border-[#2ED8B6] transition-all cursor-pointer group space-y-3 relative overflow-hidden shadow-lg"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-[#2ED8B6]/15 border border-[#2ED8B6]/40 flex items-center justify-center text-[var(--support-sec-text)]">
-                    <Users className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-[#EAF1F8] group-hover:text-[var(--support-sec-text)] transition-colors">
-                      Acme Corp Sandbox
-                    </h3>
-                    <p className="text-[10px] font-mono text-[#6B7C8D]">SaaS Customer Care &amp; Account Billing</p>
-                  </div>
-                </div>
-                <span className="pill ok text-[10px] font-mono">
-                  SOPHIA LEAD
-                </span>
-              </div>
-
-              <p className="text-xs text-[#8E9AA8] leading-relaxed">
-                Experience high-tier customer success, autonomous credit voucher adjustments, comprehensive account telemetry, and SLA breach auto-escalations.
-              </p>
-
-              <div className="flex items-center justify-between pt-2 border-t border-[var(--line)] text-xs font-mono">
-                <span className="text-[11px] text-[var(--support-sec-text)] flex items-center gap-1 group-hover:underline">
-                  <span>Launch Acme Operator Desk</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                </span>
-                <span className="text-[10px] text-[#6B7C8D]">acme.support.servicev8.com</span>
-              </div>
-            </button>
-
-            {/* Meridian Logistics Demo Card */}
-            <button type="button"
-              onClick={() => handleLaunchDemo("meridian")}
-              className="p-5 rounded-2xl bg-[#141C26] hover:bg-[#18222E] border border-[var(--line)] hover:border-[#F5A623] transition-all cursor-pointer group space-y-3 relative overflow-hidden shadow-lg"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-[#F5A623]/15 border border-[#F5A623]/40 flex items-center justify-center text-[#F5A623]">
-                    <HardHat className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-[#EAF1F8] group-hover:text-[#F5A623] transition-colors">
-                      Meridian Logistics Sandbox
-                    </h3>
-                    <p className="text-[10px] font-mono text-[#6B7C8D]">Field Dispatch &amp; Contractor Coordination</p>
-                  </div>
-                </div>
-                <span className="pill text-[10px] font-mono text-[#F5A623] bg-[#F5A623]/15 border border-[#F5A623]/30">
-                  ALEX LEAD
-                </span>
-              </div>
-
-              <p className="text-xs text-[#8E9AA8] leading-relaxed">
-                Test emergency digital access PIN generation (8492-X), field technician dispatch, and contractor compliance verification.
-              </p>
-
-              <div className="flex items-center justify-between pt-2 border-t border-[var(--line)] text-xs font-mono">
-                <span className="text-[11px] text-[#F5A623] flex items-center gap-1 group-hover:underline">
-                  <span>Launch Meridian Operator Desk</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                </span>
-                <span className="text-[10px] text-[#6B7C8D]">meridian.support.servicev8.com</span>
-              </div>
-            </button>
-          </div>
-        </div>
-      </section>}
 
       {/* SECTION 1: Capabilities & Omnichannel Architecture */}
       <section id="capabilities" className="py-20 px-6 lg:px-12 max-w-7xl mx-auto border-b border-[var(--line)]">
@@ -326,7 +186,7 @@ export function GlobalLandingView({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* 1. Customers & Clients */}
           <div
-            onClick={() => onOpenTenantPortal("acme")}
+            onClick={onOpenSignup}
             className="card p-6 rounded-3xl border-[var(--line)] bg-[#121A24] space-y-4 hover:border-[#2ED8B6] transition-all cursor-pointer group"
           >
             <div className="flex items-center justify-between">
@@ -358,7 +218,7 @@ export function GlobalLandingView({
 
           {/* 2. Operations, Field & Partners */}
           <div
-            onClick={() => onOpenTenantPortal("meridian")}
+            onClick={onOpenSignup}
             className="card p-6 rounded-3xl border-[var(--line)] bg-[#121A24] space-y-4 hover:border-[#F5A623] transition-all cursor-pointer group"
           >
             <div className="flex items-center justify-between">
@@ -390,7 +250,7 @@ export function GlobalLandingView({
 
           {/* 3. Inquiries & Pre-Sales */}
           <div
-            onClick={() => onOpenTenantPortal("acme")}
+            onClick={onOpenSignup}
             className="card p-6 rounded-3xl border-[var(--line)] bg-[#121A24] space-y-4 hover:border-[#4D9FFF] transition-all cursor-pointer group"
           >
             <div className="flex items-center justify-between">

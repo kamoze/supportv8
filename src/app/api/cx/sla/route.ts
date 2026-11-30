@@ -1,25 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { slaEngine } from "@/lib/services/sla-engine-service";
+import { sessionTenant } from "@/lib/api/session-tenant";
 
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const tenant = searchParams.get("tenant") || req.headers.get("x-tenant-slug") || "acme";
-  const overview = slaEngine.getSlaOverview(tenant);
+  const tenant = await sessionTenant(req);
+  if (typeof tenant !== "string") return tenant;
   return NextResponse.json({
     success: true,
-    data: overview,
+    data: slaEngine.getSlaOverview(tenant),
   });
 }
 
 export async function POST(req: NextRequest) {
+  const tenant = await sessionTenant(req);
+  if (typeof tenant !== "string") return tenant;
   try {
     const body = await req.json();
     const { ticketId, assignee, assigneeType, escalationReason, priority } = body;
-    if (!ticketId) {
-      return NextResponse.json({ success: false, error: "ticketId is required" }, { status: 400 });
+    if (!ticketId || !assignee) {
+      return NextResponse.json({ success: false, error: "ticketId and assignee are required" }, { status: 400 });
+    }
+    if (!slaEngine.getSlaOverview(tenant).tickets.some((t) => t.ticketId === ticketId || t.externalId === ticketId)) {
+      return NextResponse.json({ success: false, error: "No such open ticket in this workspace" }, { status: 404 });
     }
 
-    const result = slaEngine.escalateAtRiskTicket({
+    const result = slaEngine.escalateAtRiskTicket(tenant, {
       ticketId,
       assignee,
       assigneeType,

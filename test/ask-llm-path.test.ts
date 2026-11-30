@@ -3,8 +3,14 @@ import { NextRequest } from "next/server";
 import { POST } from "../src/app/api/chat/route";
 import { marketplaceService } from "../src/lib/services/marketplace-service";
 
+vi.mock("@/lib/workforce/hire-instances", () => ({
+  hireInstanceIdFor: (slug: string) => ({ acme: "hi_test_workspace", meridian: "hi_test_workspace_2" } as Record<string, string>)[slug],
+}));
+
+
 describe("Ask managed LLM path", () => {
   beforeEach(() => {
+    if (!marketplaceService.isAgentHired("emp_support_lead", "acme")) marketplaceService.hireWorkforceAgent("emp_support_lead", "acme");
     vi.stubEnv("FORGE_GATEWAY_URL", "http://forge.test");
     vi.stubEnv("FORGE_GATEWAY_MODEL_TOKEN", "model-token");
   });
@@ -14,21 +20,18 @@ describe("Ask managed LLM path", () => {
     vi.unstubAllGlobals();
   });
 
-  it("exposes exactly one hired employee in each demo workspace", () => {
-    for (const tenant of ["acme", "meridian"]) {
-      const hired = marketplaceService
-        .getWorkforceCatalog(tenant)
-        .filter((employee) => employee.isHired);
-      expect(hired.map((employee) => employee.id)).toEqual(["emp_support_lead"]);
+  it("starts every workspace with no hired employee, no current plan and no credits", () => {
+    for (const tenant of ["fresh-one", "fresh-two"]) {
+      expect(marketplaceService.getWorkforceCatalog(tenant).filter((employee) => employee.isHired)).toEqual([]);
       expect(marketplaceService.getPlans(tenant).some((plan) => plan.isCurrent)).toBe(false);
-      expect(marketplaceService.getCredits(tenant)).toBe(150);
+      expect(marketplaceService.getCredits(tenant)).toBe(0);
     }
   });
 
   it("calls the metered Forge completion with an Acme-only context", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({
-        instanceId: "hi_supportv8_demo_acme",
+        instanceId: "hi_test_workspace",
         tenantId: "tenant_acme",
         vertical: "supportv8",
         role: "support-intelligence-lead",
@@ -76,12 +79,13 @@ describe("Ask managed LLM path", () => {
     const completionBody = JSON.parse(String(completionInit.body));
     expect(completionUrl.pathname).toBe("/v1/model/complete");
     expect(completionBody.tenantId).toBe("tenant_acme");
-    expect(completionBody.instanceId).toBe("hi_supportv8_demo_acme");
-    expect(completionBody.request.messages[0].content).toContain('"name":"Acme Corp"');
+    expect(completionBody.instanceId).toBe("hi_test_workspace");
+    expect(completionBody.request.messages[0].content).toContain("acme");
+    expect(completionBody.request.messages[0].content).not.toContain("Acme Corp");
     expect(completionBody.request.messages[0].content).not.toContain("Meridian Logistics");
   });
 
-  it("rejects any non-hired demo employee before a model call", async () => {
+  it("rejects any non-hired employee before a model call", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const response = await POST(new NextRequest("http://localhost:3005/api/chat", {

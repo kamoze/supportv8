@@ -41,7 +41,7 @@ export function MarketplaceWorkforceView({
   onNavigateToStudio,
   onNavigateToMarketplace,
   onNavigateToWorkforce,
-  tenantId = "acme",
+  tenantId = "",
 }: MarketplaceWorkforceViewProps) {
   const [activeFilter, setActiveFilter] = useState<"all" | "employees" | "connectors">("all");
   const [searchQuery, setSearchQuery] = useState<string>("");

@@ -1,17 +1,26 @@
 import { describe, it, expect } from "vitest";
 import { voiceService } from "../src/lib/voice/voice-service";
 
-describe("Voice Telephony Bot Provisioning & Remote-to-Local Agent Matching (GrowthV8 Architecture)", () => {
-  it("should provision a Vapi voice bot matched to a local AI Employee", async () => {
+const TENANT = "tenant_voice_provisioning";
+
+describe("Voice agent configuration", () => {
+  it("starts with no phone configs or sessions for any workspace", () => {
+    expect(voiceService.getPhoneConfigs(TENANT)).toEqual([]);
+    expect(voiceService.getSessions(TENANT)).toEqual([]);
+    expect(voiceService.getPhoneConfigs("tenant_acme")).toEqual([]);
+    expect(voiceService.getSessions("tenant_acme")).toEqual([]);
+  });
+
+  it("saves a Vapi config as pending and invents no remote agent id", async () => {
     const result = await voiceService.provisionVoiceAgent({
-      tenantId: "tenant_default",
+      tenantId: TENANT,
       employeeId: "emp_voice_specialist",
       provider: "vapi",
       phoneNumber: "+1 (800) 882-9900",
       phoneMode: "vapi_managed",
       voiceId: "sophia-neural-v2",
-      systemPrompt: "You are Sophia, frontline conversational support specialist for Acme Cloud.",
-      firstMessage: "Hi there! I am Sophia from Acme Support. How can I help you today?",
+      systemPrompt: "You are a frontline conversational support specialist.",
+      firstMessage: "Hi there! How can I help you today?",
       minVerificationLevel: "phone_match",
       permissionScopes: [
         "support.problem.status",
@@ -24,110 +33,110 @@ describe("Voice Telephony Bot Provisioning & Remote-to-Local Agent Matching (Gro
     });
 
     expect(result.success).toBe(true);
-    expect(result.remoteAgentId).toContain("asst_vapi_voice_specialist");
+    expect(result.remoteAgentId).toBeUndefined();
+    expect(result.remotePhoneNumberId).toBeUndefined();
+    expect(result.config?.remoteAgentId).toBe("");
+    expect(result.config?.syncStatus).toBe("pending");
+    expect(result.config?.lastCallAt).toBeUndefined();
     expect(result.config?.phoneNumber).toBe("+1 (800) 882-9900");
     expect(result.config?.provider).toBe("vapi");
     expect(result.config?.employeeId).toBe("emp_voice_specialist");
-    expect(result.matchedLocalEmployee?.name).toContain("Sophia");
     expect(result.config?.permissionScopes).toHaveLength(6);
-    expect(result.config?.syncStatus).toBe("synced");
   });
 
-  it("should provision a Twilio voice bot matched to Maya Incident Analyst", async () => {
+  it("saves a Twilio config for the same workspace", async () => {
     const result = await voiceService.provisionVoiceAgent({
-      tenantId: "tenant_default",
+      tenantId: TENANT,
       employeeId: "emp_incident_analyst",
       provider: "twilio",
       phoneNumber: "+1 (888) 991-0022",
       phoneMode: "twilio_sip",
       voiceId: "maya-telephony-v2",
-      systemPrompt: "You are Maya, Incident Support Voice Assistant for Acme Enterprise customers.",
-      firstMessage: "Acme Incident Hotline. I am Maya, monitoring active systemic outages.",
       minVerificationLevel: "otp_verified",
-      permissionScopes: [
-        "support.problem.status",
-        "support.ticket.create",
-        "comms.broadcast",
-      ],
+      permissionScopes: ["support.problem.status", "support.ticket.create", "comms.broadcast"],
     });
 
     expect(result.success).toBe(true);
-    expect(result.remoteAgentId).toContain("flow_tw_incident_analyst");
     expect(result.config?.provider).toBe("twilio");
-    expect(result.config?.employeeId).toBe("emp_incident_analyst");
-    expect(result.matchedLocalEmployee?.name).toContain("Maya");
+    expect(result.config?.systemPrompt).not.toMatch(/acme/i);
+    expect(result.config?.firstMessage).not.toMatch(/acme/i);
+    expect(voiceService.getPhoneConfigs(TENANT)).toHaveLength(2);
+    expect(voiceService.getPhoneConfigs("tenant_other_workspace")).toEqual([]);
   });
 
-  it("should re-sync remote voice agent with local AI employee", async () => {
-    const configs = voiceService.getPhoneConfigs("tenant_default");
-    expect(configs.length).toBeGreaterThan(0);
-    const target = configs[0];
+  it("does not claim a provider sync when no provider is connected", async () => {
+    const target = voiceService.getPhoneConfigs(TENANT)[0];
 
     const syncRes = await voiceService.syncVoiceAgent(target.id);
-    expect(syncRes.success).toBe(true);
-    expect(syncRes.message).toContain("Re-synchronized remote");
-    expect(syncRes.config?.syncStatus).toBe("synced");
-    expect(syncRes.config?.lastSyncedAt).toBeDefined();
+    expect(syncRes.success).toBe(false);
+    expect(syncRes.message).toMatch(/Cannot sync/);
+    expect(syncRes.config?.syncStatus).toBe("pending");
+    expect(syncRes.config?.lastSyncedAt).toBeUndefined();
   });
 
-  it("should update granted permission scopes on an active voice connection", () => {
-    const configs = voiceService.getPhoneConfigs("tenant_default");
-    const target = configs[0];
+  it("should update granted permission scopes on a voice config", () => {
+    const target = voiceService.getPhoneConfigs(TENANT)[0];
 
-    const updateRes = voiceService.updatePermissions(target.id, [
-      "support.problem.status",
-      "knowledge.rag.search",
-    ]);
+    const updateRes = voiceService.updatePermissions(target.id, ["support.problem.status", "knowledge.rag.search"]);
 
     expect(updateRes.success).toBe(true);
-    expect(updateRes.config?.permissionScopes).toEqual([
-      "support.problem.status",
-      "knowledge.rag.search",
-    ]);
+    expect(updateRes.config?.permissionScopes).toEqual(["support.problem.status", "knowledge.rag.search"]);
   });
 
-  it("should execute authorized voice tools during a live phone session", async () => {
+  it("runs read tools against the session's workspace and reports unconnected tools as unavailable", async () => {
     const startRes = await voiceService.startSession({
-      tenantId: "tenant_default",
+      tenantId: TENANT,
       provider: "vapi",
       callerNumber: "+1 (415) 890-1234",
-      callerName: "Marcus Vance",
+      callerName: "Test Caller",
       verificationLevel: "authenticated",
-      customerTier: "enterprise",
     });
 
     expect(startRes.session.id).toBeDefined();
+    expect(startRes.session.transcript[0].text).not.toMatch(/acme/i);
     expect(startRes.contextToken).toBeDefined();
     expect(startRes.allowedTools.length).toBeGreaterThan(0);
 
-    // Execute authorized tool: support.problem.status
-    const toolExec = await voiceService.executeVoiceTool({
+    const status = await voiceService.executeVoiceTool({
       sessionId: startRes.session.id,
       toolName: "support.problem.status",
-      input: { service: "Okta SAML 2.0" },
+      input: {},
     });
+    expect(status.success).toBe(true);
+    expect(status.data).toEqual({ activeIncidentCount: 0, incidents: [] });
 
-    expect(toolExec.success).toBe(true);
-    expect(toolExec.data.activeIncidentCount).toBeDefined();
-
-    // Execute refund tool
-    const refundExec = await voiceService.executeVoiceTool({
+    const lookup = await voiceService.executeVoiceTool({
       sessionId: startRes.session.id,
-      toolName: "orderv8.refund",
-      input: { amountUsd: 250.0 },
+      toolName: "support.ticket.lookup",
+      input: {},
     });
+    expect(lookup.data).toEqual({ foundCount: 0, tickets: [] });
 
-    expect(refundExec.success).toBe(true);
-    expect(refundExec.data.refundIssued).toBe(true);
-    expect(refundExec.data.amountUsd).toBe(250.0);
+    for (const toolName of ["orderv8.refund", "support.ticket.create", "support.account.unlock_request"]) {
+      const res = await voiceService.executeVoiceTool({
+        sessionId: startRes.session.id,
+        toolName,
+        input: { amountUsd: 250.0 },
+      });
+      expect(res.success).toBe(false);
+      expect(res.data.available).toBe(false);
+      expect(res.data).not.toHaveProperty("refundIssued");
+      expect(res.data).not.toHaveProperty("ticketId");
+      expect(res.data).not.toHaveProperty("unlocked");
+    }
+  });
+
+  it("refuses a tool call for a session that does not exist", async () => {
+    await expect(
+      voiceService.executeVoiceTool({ sessionId: "vcall_101", toolName: "support.problem.status", input: {} })
+    ).rejects.toThrow(/not found/);
   });
 
   it("should update full voice agent configuration parameters", () => {
-    const configs = voiceService.getPhoneConfigs("tenant_default");
-    const target = configs[0];
+    const target = voiceService.getPhoneConfigs(TENANT)[0];
 
     const updateRes = voiceService.updateVoiceAgent(target.id, {
-      agentName: "Sophia — Senior Voice Director",
+      agentName: "Senior Voice Director",
       phoneNumber: "+1 (800) 999-1122",
       serviceMode: "official",
       systemPrompt: "Updated conversational guardrails for enterprise VIP queue.",
@@ -135,24 +144,20 @@ describe("Voice Telephony Bot Provisioning & Remote-to-Local Agent Matching (Gro
     });
 
     expect(updateRes.success).toBe(true);
-    expect(updateRes.config?.agentName).toBe("Sophia — Senior Voice Director");
+    expect(updateRes.config?.agentName).toBe("Senior Voice Director");
     expect(updateRes.config?.phoneNumber).toBe("+1 (800) 999-1122");
     expect(updateRes.config?.serviceMode).toBe("official");
     expect(updateRes.config?.systemPrompt).toContain("enterprise VIP queue");
     expect(updateRes.config?.isActive).toBe(false);
+    expect(updateRes.config?.syncStatus).toBe("pending");
   });
 
-  it("should delete a voice agent connection and remove it from active lines", () => {
-    // Provision a temporary agent to delete
-    const tempConfigId = "cfg_voice_to_delete";
-    const configsBefore = voiceService.getPhoneConfigs("tenant_default");
-    const initialCount = configsBefore.length;
+  it("should delete a voice config", () => {
+    const configsBefore = voiceService.getPhoneConfigs(TENANT);
 
     const deleteRes = voiceService.deleteVoiceAgent(configsBefore[0].id);
     expect(deleteRes.success).toBe(true);
-    expect(deleteRes.message).toContain("deleted and disconnected");
 
-    const configsAfter = voiceService.getPhoneConfigs("tenant_default");
-    expect(configsAfter.length).toBe(initialCount - 1);
+    expect(voiceService.getPhoneConfigs(TENANT).length).toBe(configsBefore.length - 1);
   });
 });

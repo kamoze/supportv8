@@ -45,7 +45,7 @@ export function AutonomousStudioView({
   initialEmployeeId,
   onNavigateToMarketplace,
   onNavigateToInstalled,
-  tenantId = "acme",
+  tenantId = "",
 }: AutonomousStudioViewProps) {
   const [activeSubTab, setActiveSubTab] = useState<"workflows" | "sweeps" | "fleet">(
     initialSubTab === "sweeps" ? "sweeps" : initialSubTab === "fleet" ? "fleet" : "workflows"

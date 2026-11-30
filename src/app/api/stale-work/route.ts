@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const tenant = (await resolveRequestTenant(req, { requireAuthentication: true })).tenantSlug;
-    // The sweep list exists only for the workspaces getCandidates serves; no other workspace may act on it.
+    // Candidates are held per workspace; a workspace can act only on its own.
     const own = new Set(staleWorkSweeper.getCandidates(tenant).map((c) => c.id));
     const body = await req.json();
     const { action, candidateId } = body;
@@ -43,10 +43,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "execute_single") {
-      const result = await staleWorkSweeper.executeCandidateAction(candidateId);
+      const result = await staleWorkSweeper.executeCandidateAction(tenant, candidateId);
       return NextResponse.json(result);
     } else if (action === "execute_all_safe") {
-      const result = await staleWorkSweeper.executeAllSafeToClose();
+      const result = await staleWorkSweeper.executeAllSafeToClose(tenant);
       return NextResponse.json({
         success: true,
         message: `Successfully executed batch close on ${result.executedCount} safe candidates via Action Gateway.`,

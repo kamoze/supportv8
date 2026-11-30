@@ -10,24 +10,16 @@ import {
   ChevronRight,
   Shield,
   Search,
-  CheckCircle2,
   X,
   Users,
   Phone,
   Trash2,
-  Zap,
-  Clock,
-  Lock,
-  Key,
-  AlertTriangle,
   Check,
   ShoppingBag,
-  ArrowRight,
   CornerDownLeft,
 } from "@/components/ui/FlatIcon";
 import { SoundAlertToggle } from "@/components/SoundAlertToggle";
 import type { ChatMessage } from "@/app/page";
-import type { GovernedActionItem } from "@/lib/types/marketplace-types";
 import { ChatMessage as ChatMessageView, PlainChatText } from "@/components/chat-ui/ChatMessage";
 import { ChatTranscript } from "@/components/chat-ui/ChatTranscript";
 import { EmployeeAvatar } from "@/components/chat-ui/EmployeeAvatar";
@@ -58,51 +50,6 @@ const DEFAULT_FALLBACK_ASSISTANT = {
   isHired: false,
 };
 
-// Sample AgenticOS Tiered Actions to showcase the 3 governance tiers
-const SAMPLE_TIERED_ACTIONS: Record<string, GovernedActionItem> = {
-  emp_support_lead: {
-    id: "act_t2_restock",
-    title: "Draft Restock Voucher & Customer Compensation",
-    capability: "customer.voucher.issue",
-    tier: "tier_2_moderate",
-    status: "approval_required",
-    employeeId: "emp_support_lead",
-    employeeName: "Alex — Support Lead",
-    amountCents: 2500,
-    recipient: "marcus.vance@techcorp.io",
-    approvers: [],
-    requiredSigners: 1,
-    createdAt: new Date().toISOString(),
-  },
-  emp_incident_analyst: {
-    id: "act_t3_refund",
-    title: "Execute Cross-Border Merchant Refund & Ledger Sync",
-    capability: "stripe.refund.execute",
-    tier: "tier_3_critical",
-    status: "approval_required",
-    employeeId: "emp_incident_analyst",
-    employeeName: "Sophia — Escalations Specialist",
-    amountCents: 85000,
-    recipient: "acct_global_enterprise_991",
-    timelockSecondsRemaining: 900,
-    approvers: [{ name: "Automated Fraud Sentry", signedAt: new Date().toISOString() }],
-    requiredSigners: 2,
-    createdAt: new Date().toISOString(),
-  },
-  intern_tagger: {
-    id: "act_t1_tag",
-    title: "Autonomous Ticket Categorization & Intent Vector Tag",
-    capability: "ticket.auto_tag",
-    tier: "tier_1_autonomous",
-    status: "executed",
-    employeeId: "intern_tagger",
-    employeeName: "Auto-Tagger Intern",
-    approvers: [],
-    requiredSigners: 0,
-    createdAt: new Date().toISOString(),
-  },
-};
-
 export function AskWorkspaceView({
   workforce,
   selectedEmployeeId,
@@ -125,19 +72,6 @@ export function AskWorkspaceView({
 
   // Clear Chat Modal State
   const [showClearModal, setShowClearModal] = useState<boolean>(false);
-
-  // Governed Actions State (Polymorphic Action Cards)
-  const [actionStates, setActionStates] = useState<Record<string, "approval_required" | "approved" | "rejected">>(
-    () => ({
-      act_t2_restock: "approval_required",
-      act_t3_refund: "approval_required",
-      act_t1_tag: "executed" as any,
-    })
-  );
-
-  // Step-Up Authorization Modal State (Dual TOTP for Tier 3)
-  const [stepUpAction, setStepUpAction] = useState<GovernedActionItem | null>(null);
-  const [stepUpTotpCode, setStepUpTotpCode] = useState<string>("");
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -192,26 +126,6 @@ export function AskWorkspaceView({
     setVoiceSeconds(0);
   };
 
-  const handleApproveAction = (act: GovernedActionItem) => {
-    if (act.tier === "tier_3_critical") {
-      setStepUpAction(act);
-      return;
-    }
-    setActionStates((prev) => ({ ...prev, [act.id]: "approved" }));
-  };
-
-  const handleRejectAction = (act: GovernedActionItem) => {
-    setActionStates((prev) => ({ ...prev, [act.id]: "rejected" }));
-  };
-
-  const handleConfirmStepUp = () => {
-    if (stepUpAction) {
-      setActionStates((prev) => ({ ...prev, [stepUpAction.id]: "approved" }));
-      setStepUpAction(null);
-      setStepUpTotpCode("");
-    }
-  };
-
   const PROMPT_SUGGESTIONS: Record<string, string[]> = {
     emp_rag_intelligence: [
       "Search knowledge base for: Want to check on your inventory",
@@ -258,8 +172,6 @@ export function AskWorkspaceView({
     const remaining = sec % 60;
     return `${mins.toString().padStart(2, "0")}:${remaining.toString().padStart(2, "0")}`;
   };
-
-  const relevantSampleAction = SAMPLE_TIERED_ACTIONS[activeEmployee.id] || SAMPLE_TIERED_ACTIONS.emp_support_lead;
 
   return (
     <div className="p-3 sm:p-5 md:p-6 h-full min-h-0 w-full flex flex-col overflow-hidden bg-[#0B1017]">
@@ -460,126 +372,6 @@ export function AskWorkspaceView({
               </ChatMessageView>
             );
           })}
-
-          {/* Embedded AgenticOS Polymorphic Action Card (Illustrates Tier 1/2/3 Governance) */}
-          {messages.length > 0 && (
-            <div className="my-4 max-w-xl mx-auto">
-              <div
-                className={`p-4 rounded-2xl border transition-all space-y-3 ${
-                  relevantSampleAction.tier === "tier_3_critical"
-                    ? "bg-[#1C1618] border-[#FF5252]/40"
-                    : relevantSampleAction.tier === "tier_2_moderate"
-                    ? "bg-[#151D2A] border-[#4D9FFF]/40"
-                    : "bg-[#121E1E] border-[#2ED8B6]/40"
-                }`}
-              >
-                <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
-                  <div className="flex items-center gap-2">
-                    <span className="p-1.5 rounded-lg bg-[#2ED8B6]/20 text-[#2ED8B6]">
-                      <Zap className="w-3.5 h-3.5" />
-                    </span>
-                    <div>
-                      <h4 className="text-xs font-bold text-[#EAF1F8]">{relevantSampleAction.title}</h4>
-                      <span className="text-[10px] font-mono text-[#6B7C8D]">
-                        Capability: <code>{relevantSampleAction.capability}</code>
-                      </span>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`pill text-[9px] font-mono uppercase font-bold ${
-                      relevantSampleAction.tier === "tier_3_critical"
-                        ? "err"
-                        : relevantSampleAction.tier === "tier_2_moderate"
-                        ? "warn"
-                        : "ok"
-                    }`}
-                  >
-                    {relevantSampleAction.tier === "tier_3_critical"
-                      ? "Critical (Tier 3)"
-                      : relevantSampleAction.tier === "tier_2_moderate"
-                      ? "Moderate (Tier 2)"
-                      : "Safe (Tier 1)"}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5 text-xs font-mono">
-                  {relevantSampleAction.amountCents && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-[#8E9AA8]">Amount:</span>
-                      <span className="font-bold text-[#2ED8B6]">
-                        ${(relevantSampleAction.amountCents / 100).toFixed(2)} USD
-                      </span>
-                    </div>
-                  )}
-                  {relevantSampleAction.recipient && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-[#8E9AA8]">Recipient:</span>
-                      <span className="text-[#EAF1F8]">{relevantSampleAction.recipient}</span>
-                    </div>
-                  )}
-                  {relevantSampleAction.tier === "tier_3_critical" && (
-                    <div className="flex items-center justify-between text-[#FFB020]">
-                      <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        <span>Timelock In Effect:</span>
-                      </span>
-                      <span>15m Timelock &bull; 2 Signers Required</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* State-Specific Action Controls */}
-                <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between">
-                  {actionStates[relevantSampleAction.id] === "approved" ? (
-                    <span className="text-xs font-mono text-[#2ED8B6] flex items-center gap-1.5 font-bold">
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Approved by Operator &bull; Action Executed via Gateway</span>
-                    </span>
-                  ) : actionStates[relevantSampleAction.id] === "rejected" ? (
-                    <span className="text-xs font-mono text-[#FF5252] flex items-center gap-1.5">
-                      <X className="w-3.5 h-3.5" />
-                      <span>Action Rejected by Operator</span>
-                    </span>
-                  ) : relevantSampleAction.tier === "tier_1_autonomous" ? (
-                    <span className="text-xs font-mono text-[#2ED8B6] flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Executed Autonomously &bull; Action Gateway Audit Logged</span>
-                    </span>
-                  ) : (
-                    <div className="flex items-center gap-2 w-full justify-end">
-                      <button
-                        type="button"
-                        onClick={() => handleRejectAction(relevantSampleAction)}
-                        className="btn btn-secondary text-xs py-1 px-3 cursor-pointer"
-                      >
-                        Reject
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleApproveAction(relevantSampleAction)}
-                        className="btn btn-primary text-xs py-1 px-3.5 font-bold flex items-center gap-1.5 cursor-pointer shadow-md"
-                      >
-                        {relevantSampleAction.tier === "tier_3_critical" ? (
-                          <>
-                            <Lock className="w-3 h-3" />
-                            <span>Authorize</span>
-                            <ArrowRight className="w-3 h-3" />
-                          </>
-                        ) : (
-                          <>
-                            <Check className="w-3 h-3" />
-                            <span>Approve</span>
-                            <ArrowRight className="w-3 h-3" />
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
 
           {pending && (
             <p className="chat-pending" role="status">Waiting for {recipientName}’s reply…</p>
@@ -782,78 +574,6 @@ export function AskWorkspaceView({
                 className="btn py-2 px-4 text-xs font-bold bg-[#FF5252] text-white hover:bg-[#FF5252]/90 cursor-pointer shadow-md"
               >
                 Clear Chat History
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* TIER 3 STEP-UP DUAL-TOTP AUTHORIZATION MODAL */}
-      {/* ========================================================================= */}
-      {stepUpAction && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-[#0E1520] border-2 border-[#FF5252] rounded-3xl p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-[#FF5252]/15 text-[#FF5252] border border-[#FF5252]/30">
-                <Lock className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-[#EAF1F8]">Dual Authorization</h3>
-                <p className="text-[11px] text-[#6B7C8D]">Tier 3 Critical Operation &bull; 15m Timelock</p>
-              </div>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-[#141C26] border border-[var(--line)] space-y-1.5 text-xs font-mono">
-              <div className="flex items-center justify-between">
-                <span className="text-[#8E9AA8]">Action:</span>
-                <span className="text-[#EAF1F8] font-bold">{stepUpAction.title}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#8E9AA8]">Amount:</span>
-                <span className="text-[#2ED8B6] font-bold">
-                  ${((stepUpAction.amountCents || 0) / 100).toFixed(2)} USD
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#8E9AA8]">Signer 1:</span>
-                <span className="text-[#2ED8B6]">Automated Fraud Sentry (Signed)</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#8E9AA8]">Signer 2:</span>
-                <span className="text-[#FFB020]">CX Lead / Superadmin (Pending)</span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-mono text-[#8E9AA8] block">
-                Enter Supervisor TOTP Security Token (6 Digits):
-              </label>
-              <input
-                type="text"
-                maxLength={6}
-                value={stepUpTotpCode}
-                onChange={(e) => setStepUpTotpCode(e.target.value.replace(/\D/g, ""))}
-                placeholder="000 000"
-                className="w-full bg-[#18222E] border border-[var(--line)] rounded-xl px-4 py-3 text-center text-lg font-mono font-bold tracking-widest text-[#EAF1F8] focus:border-[#2ED8B6] focus:outline-none"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--line)]">
-              <button
-                type="button"
-                onClick={() => setStepUpAction(null)}
-                className="btn btn-secondary text-xs py-2 px-4 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={stepUpTotpCode.length < 6}
-                onClick={handleConfirmStepUp}
-                className="btn btn-primary text-xs py-2 px-4 font-bold disabled:opacity-40 cursor-pointer shadow-md"
-              >
-                Authorize &amp; Sign Action
               </button>
             </div>
           </div>

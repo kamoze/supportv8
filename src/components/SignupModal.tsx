@@ -34,8 +34,6 @@ interface SignupModalProps {
 }
 
 const RESERVED_SLUGS = [
-  "acme",
-  "meridian",
   "default",
   "admin",
   "api",

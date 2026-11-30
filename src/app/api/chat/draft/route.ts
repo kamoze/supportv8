@@ -1,14 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { RequestAuthError, resolveRequestTenant } from "@/lib/auth/request-tenant";
-import {
-  DemoRateLimitError,
-  DemoRateLimitUnavailableError,
-  demoRateLimiter,
-  requestClientIdentity,
-} from "@/lib/auth/demo-rate-limit";
+import { hireInstanceIdFor } from "@/lib/workforce/hire-instances";
 import {
   ChatIngressError,
-  isRestrictedDemoOperator,
   requireBoundedContentLength,
   requireChatOperatorRole,
 } from "@/lib/chatbot/security/ingress-security";
@@ -33,10 +27,6 @@ import {
   type DraftTone,
 } from "@/lib/chat/draft-reply";
 
-const DEMO_HIRE_IDS: Record<string, string> = {
-  acme: "hi_supportv8_demo_acme",
-  meridian: "hi_supportv8_demo_meridian",
-};
 
 const SESSION_ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 
@@ -90,24 +80,7 @@ export async function POST(request: NextRequest) {
     }
     const session = page.session;
 
-    if (isRestrictedDemoOperator(tenant)) {
-      try {
-        await demoRateLimiter.enforce({
-          action: "draft",
-          tenantId: tenant.tenantId,
-          clientIdentity: requestClientIdentity(request),
-          perMinute: 6,
-          perHour: 20,
-        });
-      } catch (error) {
-        if (error instanceof DemoRateLimitError || error instanceof DemoRateLimitUnavailableError) {
-          return fallback(session.customerName, channel, "usage_limited");
-        }
-        throw error;
-      }
-    }
-
-    const instanceId = DEMO_HIRE_IDS[tenant.tenantSlug];
+    const instanceId = hireInstanceIdFor(tenant.tenantSlug);
     const forgeConfig = forgeGatewayConfigFromEnv();
     if (!instanceId || !forgeConfig) {
       return fallback(session.customerName, channel, "runtime_unavailable");

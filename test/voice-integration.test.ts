@@ -44,10 +44,10 @@ describe("supportV8 Voice Telephony & AI Integration (GrowthV8 Architecture)", (
 
   it("initiates inbound voice sessions and executes low-latency voice tools", async () => {
     const { session, contextToken, allowedTools } = await voiceService.startSession({
-      tenantId: "tenant_default",
+      tenantId: "tenant_voice_integration",
       provider: "vapi",
       callerNumber: "+1 (415) 999-0011",
-      callerName: "Sarah Connor",
+      callerName: "Test Caller",
       verificationLevel: "authenticated",
     });
 
@@ -64,9 +64,10 @@ describe("supportV8 Voice Telephony & AI Integration (GrowthV8 Architecture)", (
 
     expect(toolResult.success).toBe(true);
     expect(toolResult.latencyMs).toBeLessThan(1000);
-    expect(toolResult.data.activeIncidentCount).toBeGreaterThanOrEqual(1);
+    // A workspace with no problems on record has no incidents to report.
+    expect(toolResult.data.activeIncidentCount).toBe(0);
 
-    const updatedSession = voiceService.getSessions("tenant_default").find((s) => s.id === session.id);
+    const updatedSession = voiceService.getSessions("tenant_voice_integration").find((s) => s.id === session.id);
     expect(updatedSession?.toolsInvoked.length).toBe(1);
     expect(updatedSession?.transcript.some((t) => t.role === "system")).toBe(true);
   });

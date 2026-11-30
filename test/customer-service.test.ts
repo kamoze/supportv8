@@ -11,36 +11,33 @@ describe("CustomerService", () => {
     service = new CustomerService({} as PostgresClient);
   });
 
-  it("lists seeded demo customers for a fresh tenant", async () => {
-    const customers = await service.listCustomers(tenantId);
-    expect(customers.length).toBeGreaterThan(0);
-    const apex = customers.find((c) => c.email.includes("apexlogistics.com"));
-    expect(apex).toBeDefined();
-    expect(apex?.name).toBe("Elena Rostova");
-    expect(apex?.companyName).toBe("Apex Global Logistics");
-    expect(apex?.phone).toBe("+1 (555) 234-8901");
-    expect(apex?.customerTier).toBe("enterprise");
+  const elena = { name: "Elena Rostova", companyName: "Apex Global Logistics", email: "elena.rostova@apexlogistics.com", phone: "+1 (555) 234-8901", customerTier: "enterprise" as const, sourceSystem: "manual" as const };
+
+  it("starts a fresh workspace with no customers", async () => {
+    expect(await service.listCustomers(tenantId)).toEqual([]);
+    expect(await service.listCustomers("another_fresh_workspace", { search: "a" })).toEqual([]);
   });
 
   it("filters customers by search query across name, company, email, and phone", async () => {
+    await service.createCustomer(tenantId, elena);
+    await service.createCustomer(tenantId, { ...elena, name: "Marcus Vance", companyName: "Vance Retail", email: "marcus@vanceretail.example", phone: "+1 (555) 000-1111" });
     const byName = await service.listCustomers(tenantId, { search: "Elena" });
     expect(byName.length).toBe(1);
     expect(byName[0].name).toBe("Elena Rostova");
 
-    const byCompany = await service.listCustomers(tenantId, { search: "Vance Biotech" });
-    expect(byCompany.length).toBe(1);
-    expect(byCompany[0].name).toBe("Marcus Vance");
+    const byCompany = await service.listCustomers(tenantId, { search: "Vance Retail" });
+    expect(byCompany.map((c) => c.name)).toEqual(["Marcus Vance"]);
 
-    const byEmail = await service.listCustomers(tenantId, { search: "hyperioncloud.net" });
-    expect(byEmail.length).toBe(1);
-    expect(byEmail[0].name).toBe("David Chen");
+    const byEmail = await service.listCustomers(tenantId, { search: "vanceretail.example" });
+    expect(byEmail.map((c) => c.name)).toEqual(["Marcus Vance"]);
 
-    const byPhone = await service.listCustomers(tenantId, { search: "7946 0912" });
-    expect(byPhone.length).toBe(1);
-    expect(byPhone[0].name).toBe("Sarah Jenkins");
+    const byPhone = await service.listCustomers(tenantId, { search: "000-1111" });
+    expect(byPhone.map((c) => c.name)).toEqual(["Marcus Vance"]);
   });
 
   it("filters customers by exact company name", async () => {
+    await service.createCustomer(tenantId, elena);
+    await service.createCustomer(tenantId, { ...elena, name: "Marcus Vance", companyName: "Vance Retail", email: "marcus@vanceretail.example", phone: "+1 (555) 000-1111" });
     const apexCustomers = await service.listCustomers(tenantId, { company: "Apex Global Logistics" });
     expect(apexCustomers.length).toBe(1);
     expect(apexCustomers[0].name).toBe("Elena Rostova");
@@ -131,31 +128,12 @@ describe("CustomerService", () => {
     expect(lookup).toBeNull();
   });
 
-  it("syncs customer records from target systems and updates lastSyncedAt", async () => {
-    const initialList = await service.listCustomers(tenantId);
-    const initialCount = initialList.length;
-
-    // Sync from Stripe
-    const stripeSync = await service.syncFromTargetSystems(tenantId, { sourceSystem: "stripe" });
-    expect(stripeSync.success).toBe(true);
-    expect(stripeSync.sourceSystem).toBe("stripe");
-    expect(stripeSync.totalCount).toBeGreaterThanOrEqual(initialCount);
-
-    // Arthur Pendelton from Stripe should now exist
-    const arthur = await service.getCustomerByEmail(tenantId, "arthur@pendeltoncap.com");
-    expect(arthur).toBeDefined();
-    expect(arthur?.name).toBe("Arthur Pendelton");
-    expect(arthur?.companyName).toBe("Pendelton Capital Partners");
-    expect(arthur?.sourceSystem).toBe("stripe");
-    expect(arthur?.lastSyncedAt).toBeDefined();
-
-    // Elena Rostova should have been updated with lastSyncedAt
-    const elena = await service.getCustomerByEmail(tenantId, "elena.rostova@apexlogistics.com");
-    expect(elena?.lastSyncedAt).toBeDefined();
-
-    // Sync from All
-    const allSync = await service.syncFromTargetSystems(tenantId, { sourceSystem: "all" });
-    expect(allSync.success).toBe(true);
-    expect(allSync.createdCount + allSync.updatedCount).toBeGreaterThan(0);
+  it("sync creates nothing of its own and reports that no source is connected", async () => {
+    await service.createCustomer(tenantId, elena);
+    for (const sourceSystem of ["stripe", "all"]) {
+      const result = await service.syncFromTargetSystems(tenantId, { sourceSystem });
+      expect(result).toMatchObject({ success: false, sourceSystem, createdCount: 0, updatedCount: 0, totalCount: 1 });
+    }
+    expect((await service.listCustomers(tenantId)).map((c) => c.email)).toEqual([elena.email]);
   });
 });

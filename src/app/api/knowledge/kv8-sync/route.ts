@@ -19,22 +19,16 @@ export async function POST(req: NextRequest) {
       const result = await knowledgev8Connector.syncWorkspaceConcepts(workspaceId);
       return NextResponse.json({
         success: true,
-        message: `Successfully synchronized ${result.syncedCount} curated concepts from KnowledgeV8 workspace '${workspaceId || "ws_enterprise_core"}'!`,
+        message: `Successfully synchronized ${result.syncedCount} curated concepts from KnowledgeV8 workspace '${workspaceId || "default"}'!`,
         data: result,
       });
     }
 
     if (action === "submit_gap") {
-      const gap: import("@/lib/types").KnowledgeGap = db.gaps.find((g) => g.id === gapId) || {
-        id: gapId || "GAP-CUSTOM",
-        topic: "Hardware Security Keys",
-        recurringIssueCount: 86,
-        confidence: 0.92,
-        sampleQueries: ["How do I configure YubiKey hardware keys?"],
-        firstDetected: new Date().toISOString(),
-        suggestedAction: "Author guide",
-        status: "detected",
-      };
+      const gap = db.gaps.find((g) => g.id === gapId);
+      if (!gap) {
+        return NextResponse.json({ success: false, error: "Knowledge gap not found" }, { status: 404 });
+      }
 
       const result = await knowledgev8Connector.submitKnowledgeGapProposal(gap);
       return NextResponse.json({

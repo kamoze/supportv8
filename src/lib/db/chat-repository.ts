@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import { isSupportDemoTenant } from "@/lib/demo-mode";
 import type { QueryResultRow } from "pg";
 import type {
   ChatStreamType,
@@ -134,34 +133,8 @@ export interface ChatSessionListPage {
   hasMore: boolean;
 }
 
-const ASSIGNMENTS: Record<ChatStreamType, Assignment> = {
-  contractors: {
-    type: "ai",
-    id: "emp_support_lead",
-    name: "Alex — Contractor Dispatch",
-    avatar: "/avatars/beaver-manager.jpg",
-    groupId: "group_contractors",
-  },
-  enquiries: {
-    type: "ai",
-    id: "emp_kb_refresh",
-    name: "Barnaby — Solutions Lead",
-    avatar: "/avatars/beaver-curator.jpg",
-    groupId: "group_enquiries",
-  },
-  customers: {
-    type: "ai",
-    id: "emp_kb_refresh",
-    name: "Sophia — Customer Success",
-    avatar: "/avatars/beaver-sophia.jpg",
-    groupId: "group_support",
-  },
-};
-
-export function assignmentForTenant(tenantSlug: string, stream: ChatStreamType): Assignment {
-  if (isSupportDemoTenant(tenantSlug)) {
-    return ASSIGNMENTS[stream];
-  }
+/** New chats go to the workspace human queue; no AI employee is assumed. */
+export function assignmentForTenant(_tenantSlug: string, stream: ChatStreamType): Assignment {
   return {
     type: "human",
     id: "human_support_queue",

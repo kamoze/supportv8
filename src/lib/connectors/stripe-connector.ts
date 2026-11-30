@@ -59,6 +59,10 @@ export interface StripeCustomerProfile {
   }[];
 }
 
+export type StripeCustomerLookup =
+  | { found: true; customer: StripeCustomerProfile }
+  | { found: false; reason: "not_connected" | "not_found" | "lookup_failed"; message: string };
+
 export class StripeConnector {
   private secretKey: string;
   private publishableKey: string;
@@ -75,11 +79,16 @@ export class StripeConnector {
     this.webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || "";
   }
 
+  /** True only when a real Stripe secret key is configured. */
+  private hasKey(): boolean {
+    return this.secretKey.startsWith("sk_") && !this.secretKey.includes("mock");
+  }
+
   /**
    * Return connector operational status & connection health
    */
   public getStatus(): StripeConnectorStatus {
-    const isConfigured = Boolean(this.secretKey && !this.secretKey.includes("mock"));
+    const isConfigured = this.hasKey();
     const mode = this.secretKey.startsWith("sk_live")
       ? "live"
       : this.secretKey.startsWith("sk_test")
@@ -87,11 +96,11 @@ export class StripeConnector {
       : "sandbox";
 
     return {
-      connected: true,
+      connected: isConfigured,
       configured: isConfigured,
       mode,
-      publishableKeyMasked: this.maskKey(this.publishableKey, "pk"),
-      secretKeyMasked: this.maskKey(this.secretKey, "sk"),
+      publishableKeyMasked: this.maskKey(this.publishableKey),
+      secretKeyMasked: this.maskKey(this.secretKey),
       webhookEndpoint: "/api/webhooks/stripe",
       eventsProcessedToday: this.eventsProcessedToday,
       lastEventAt: this.lastEventAt,
@@ -105,8 +114,8 @@ export class StripeConnector {
     };
   }
 
-  private maskKey(key: string, prefix: string): string {
-    if (!key) return `${prefix}_test_••••••••••••••••`;
+  private maskKey(key: string): string {
+    if (!key) return "";
     if (key.length <= 8) return "••••••••";
     return `${key.slice(0, 7)}••••••••${key.slice(-4)}`;
   }
@@ -152,9 +161,14 @@ export class StripeConnector {
   }
 
   /**
-   * Ingest a live Stripe webhook event and create/update SupportV8 tickets
+   * Ingest a Stripe webhook event. A ticket is created only when the caller
+   * names the workspace the event belongs to; every ticket field comes from
+   * the event itself.
    */
-  public async processWebhookEvent(event: any): Promise<{
+  public async processWebhookEvent(
+    event: any,
+    tenantSlug?: string
+  ): Promise<{
     success: boolean;
     eventId: string;
     type: string;
@@ -162,305 +176,269 @@ export class StripeConnector {
     message: string;
   }> {
     const eventType = event.type || "unknown";
-    const eventId = event.id || `evt_${Date.now().toString().slice(-6)}`;
+    const eventId = event.id || "";
     const eventData = event.data?.object || {};
 
     this.eventsProcessedToday += 1;
     this.lastEventAt = new Date().toISOString();
 
-    // 1. Handle Payment Failures (charge.failed or payment_intent.payment_failed)
-    if (eventType === "charge.failed" || eventType === "payment_intent.payment_failed") {
-      const customerEmail =
-        eventData.billing_details?.email ||
-        eventData.receipt_email ||
-        eventData.customer_email ||
-        "customer@business.com";
-      const customerName =
-        eventData.billing_details?.name ||
-        eventData.customer_name ||
-        customerEmail.split("@")[0].replace(".", " ");
-      const failureMsg =
-        eventData.failure_message ||
-        eventData.last_payment_error?.message ||
-        "Card was declined by issuing bank.";
-      const failureCode =
-        eventData.failure_code ||
-        eventData.last_payment_error?.code ||
-        "card_declined";
-      const amount = eventData.amount ? (eventData.amount / 100).toFixed(2) : "49.00";
-      const currency = (eventData.currency || "usd").toUpperCase();
-
-      const createdIssue: Issue = {
-        id: `ISS-${Math.floor(1000 + Math.random() * 9000)}`,
-        tenantId: "tenant_default",
-        source: "stripe",
-        externalId: eventData.id || `ch_${Date.now()}`,
-        sourceUrl: `https://dashboard.stripe.com/payments/${eventData.id || ""}`,
-        customerRef: eventData.customer || `cus_${Date.now().toString().slice(-6)}`,
-        customerName,
-        customerTier: "pro",
-        summary: `Stripe Payment Declined: $${amount} ${currency} (${failureCode})`,
-        category: "checkout_failure",
-        product: "Stripe Billing Gateway",
-        version: "v1/charges",
-        sentiment: "frustrated",
-        sentimentScore: -0.65,
-        sentimentTrajectory: "stable",
-        priority: "urgent",
-        confidence: 0.94,
-        businessImpact: "high",
-        problemId: "PRB-218", // Correlate to checkout gateway problem
-        sourceStatus: "open",
-        resolutionRiskScore: 0.55,
-        assignedTo: "Sophia (AI Billing Specialist)",
-        recommendedAction: `Dispatched automated checkout retry email to ${customerEmail}. Verify Stripe card status.`,
-        tags: ["stripe", "payment_failure", "checkout", "autonomous_triage", failureCode],
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      if (typeof db.addIssue === "function") {
-        db.addIssue(createdIssue);
-      } else if (Array.isArray(db.issues)) {
-        db.issues.unshift(createdIssue);
-      }
-
+    const issue = tenantSlug ? this.issueFromEvent(eventType, eventData) : null;
+    if (!issue || !tenantSlug) {
       return {
         success: true,
         eventId,
         type: eventType,
-        issueId: createdIssue.id,
-        message: `Created support ticket ${createdIssue.id} for failed Stripe charge ($${amount} ${currency})`,
+        message: tenantSlug
+          ? `Received Stripe event ${eventType}`
+          : `Received Stripe event ${eventType}. No workspace is mapped to this Stripe account, so no ticket was created.`,
       };
     }
 
-    // 2. Handle Disputes (charge.dispute.created)
-    if (eventType === "charge.dispute.created") {
-      const amount = eventData.amount ? (eventData.amount / 100).toFixed(2) : "149.00";
-      const reason = eventData.reason || "unrecognized";
-      const evidenceDue = eventData.evidence_details?.due_by
-        ? new Date(eventData.evidence_details.due_by * 1000).toLocaleDateString()
-        : "in 7 days";
-
-      const disputeIssue: Issue = {
-        id: `ISS-${Math.floor(1000 + Math.random() * 9000)}`,
-        tenantId: "tenant_default",
-        source: "stripe",
-        externalId: eventData.id || `dp_${Date.now()}`,
-        sourceUrl: `https://dashboard.stripe.com/disputes/${eventData.id || ""}`,
-        customerRef: eventData.charge || `ch_${Date.now()}`,
-        customerName: "Stripe Dispute Ingress",
-        customerTier: "enterprise",
-        summary: `Stripe Dispute Filed: $${amount} USD (Reason: ${reason})`,
-        category: "billing_invoice",
-        product: "Stripe Dispute Ingress",
-        version: "v1/disputes",
-        sentiment: "angry",
-        sentimentScore: -0.9,
-        sentimentTrajectory: "deteriorating",
-        priority: "urgent",
-        confidence: 0.98,
-        businessImpact: "critical",
-        sourceStatus: "open",
-        resolutionRiskScore: 0.85,
-        assignedTo: "Sophia (AI Billing Specialist)",
-        recommendedAction: `Compile proof of service and submit dispute rebuttal before evidence deadline (${evidenceDue}).`,
-        tags: ["stripe", "dispute", "chargeback", "urgent_finance"],
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      if (typeof db.addIssue === "function") {
-        db.addIssue(disputeIssue);
-      } else if (Array.isArray(db.issues)) {
-        db.issues.unshift(disputeIssue);
-      }
-
-      return {
-        success: true,
-        eventId,
-        type: eventType,
-        issueId: disputeIssue.id,
-        message: `Ingested dispute ${eventData.id} ($${amount} USD) - Evidence due: ${evidenceDue}`,
-      };
-    }
-
-    // 3. Handle Subscription Cancellations (customer.subscription.deleted)
-    if (eventType === "customer.subscription.deleted") {
-      const customerId = eventData.customer || `cus_${Date.now()}`;
-      const subId = eventData.id || `sub_${Date.now()}`;
-
-      const subIssue: Issue = {
-        id: `ISS-${Math.floor(1000 + Math.random() * 9000)}`,
-        tenantId: "tenant_default",
-        source: "stripe",
-        externalId: subId,
-        sourceUrl: `https://dashboard.stripe.com/subscriptions/${subId}`,
-        customerRef: customerId,
-        customerName: `Customer ${customerId}`,
-        customerTier: "pro",
-        summary: `Subscription Canceled on Stripe: Plan ${eventData.plan?.id || "Pro Monthly"}`,
-        category: "billing_invoice",
-        product: "Stripe Subscriptions",
-        version: "v1/subscriptions",
-        sentiment: "frustrated",
-        sentimentScore: -0.5,
-        sentimentTrajectory: "stable",
-        priority: "high",
-        confidence: 0.91,
-        businessImpact: "medium",
-        sourceStatus: "open",
-        resolutionRiskScore: 0.45,
-        assignedTo: "Elena Rostova (Lead CSM)",
-        recommendedAction: "Trigger proactive VIP customer success outreach campaign to analyze cancellation feedback.",
-        tags: ["stripe", "subscription_deleted", "churn_risk"],
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      if (typeof db.addIssue === "function") {
-        db.addIssue(subIssue);
-      } else if (Array.isArray(db.issues)) {
-        db.issues.unshift(subIssue);
-      }
-
-      return {
-        success: true,
-        eventId,
-        type: eventType,
-        issueId: subIssue.id,
-        message: `Recorded subscription cancellation for ${customerId}`,
-      };
-    }
-
+    db.addIssue(issue, tenantSlug);
     return {
       success: true,
       eventId,
       type: eventType,
-      message: `Received and recorded Stripe event ${eventType}`,
+      issueId: issue.id,
+      message: `Created support ticket ${issue.id} for Stripe event ${eventType}`,
     };
   }
 
+  /** Build a ticket from a Stripe object, or null when the event type is not ticketed or has no id. */
+  private issueFromEvent(eventType: string, data: any): Issue | null {
+    if (!data.id) return null;
+    const now = new Date().toISOString();
+    const amount = typeof data.amount === "number" ? (data.amount / 100).toFixed(2) : null;
+    const currency = String(data.currency || "").toUpperCase();
+    const money = amount ? ` ${amount} ${currency}`.trimEnd() : "";
+
+    const base = {
+      id: `ISS-STRIPE-${data.id}`,
+      tenantId: "",
+      source: "stripe" as const,
+      externalId: String(data.id),
+      customerTier: "standard" as const,
+      sentiment: "neutral" as const,
+      sentimentScore: 0,
+      sentimentTrajectory: "stable" as const,
+      confidence: 0,
+      sourceStatus: "open" as const,
+      resolutionRiskScore: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    if (eventType === "charge.failed" || eventType === "payment_intent.payment_failed") {
+      const email = data.billing_details?.email || data.receipt_email || data.customer_email || "";
+      const failureCode = data.failure_code || data.last_payment_error?.code || "";
+      return {
+        ...base,
+        sourceUrl: `https://dashboard.stripe.com/payments/${data.id}`,
+        customerRef: String(data.customer || email),
+        customerName: data.billing_details?.name || data.customer_name || email,
+        summary: `Stripe payment declined:${money}${failureCode ? ` (${failureCode})` : ""}`,
+        category: "checkout_failure",
+        product: "Stripe",
+        version: "v1/charges",
+        priority: "urgent",
+        businessImpact: "high",
+        tags: ["stripe", "payment_failure", ...(failureCode ? [failureCode] : [])],
+      };
+    }
+
+    if (eventType === "charge.dispute.created") {
+      return {
+        ...base,
+        sourceUrl: `https://dashboard.stripe.com/disputes/${data.id}`,
+        customerRef: String(data.charge || ""),
+        customerName: "",
+        summary: `Stripe dispute filed:${money}${data.reason ? ` (reason: ${data.reason})` : ""}`,
+        category: "billing_invoice",
+        product: "Stripe",
+        version: "v1/disputes",
+        priority: "urgent",
+        businessImpact: "critical",
+        tags: ["stripe", "dispute"],
+      };
+    }
+
+    if (eventType === "customer.subscription.deleted") {
+      return {
+        ...base,
+        sourceUrl: `https://dashboard.stripe.com/subscriptions/${data.id}`,
+        customerRef: String(data.customer || ""),
+        customerName: "",
+        summary: `Subscription canceled on Stripe${data.plan?.id ? `: plan ${data.plan.id}` : ""}`,
+        category: "billing_invoice",
+        product: "Stripe",
+        version: "v1/subscriptions",
+        priority: "high",
+        businessImpact: "medium",
+        tags: ["stripe", "subscription_deleted"],
+      };
+    }
+
+    return null;
+  }
+
   /**
-   * Process a refund through Stripe API or Action Gateway
+   * Refund a charge through the Stripe API. Without a configured Stripe key
+   * nothing is refunded and the result says so.
    */
   public async processRefund(params: {
     chargeId?: string;
     paymentIntentId?: string;
-    orderId?: string;
     amount?: number;
     reason?: string;
     ticketId?: string;
+    tenantSlug?: string;
   }): Promise<StripeRefundResult> {
-    const amount = params.amount || 49.0;
-    const reason = params.reason || "Customer satisfaction resolution";
-    const chargeId = params.chargeId || params.paymentIntentId || "ch_3Mz9041284A";
-
-    // If live Stripe secret key is present, attempt live API call
-    if (this.secretKey && !this.secretKey.includes("mock") && this.secretKey.startsWith("sk_")) {
-      try {
-        const bodyParams = new URLSearchParams();
-        bodyParams.append("charge", chargeId);
-        bodyParams.append("amount", Math.round(amount * 100).toString());
-        bodyParams.append("reason", "requested_by_customer");
-
-        const res = await fetch("https://api.stripe.com/v1/refunds", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${this.secretKey}`,
-            "Content-Type": "application/x-www-form-urlencoded",
-          },
-          body: bodyParams.toString(),
-        });
-
-        if (res.ok) {
-          const liveRefund = await res.json();
-          this.recordTicketRefund(params.ticketId, amount, liveRefund.id);
-          return {
-            success: true,
-            refundId: liveRefund.id,
-            amount,
-            currency: (liveRefund.currency || "usd").toUpperCase(),
-            chargeId,
-            status: "succeeded",
-            reason,
-            gatewayReference: `stripe_${liveRefund.id}`,
-            executedAt: new Date().toISOString(),
-            message: `Live refund of $${amount.toFixed(2)} executed via Stripe API (${liveRefund.id})`,
-          };
-        }
-      } catch {
-        // Fallback to Action Gateway simulation if live call encounters network restriction
-      }
-    }
-
-    // High-fidelity Action Gateway execution
-    const mockRefundId = `re_${Date.now().toString(36)}${Math.random().toString(36).substring(2, 6)}`;
-    this.recordTicketRefund(params.ticketId, amount, mockRefundId);
-
-    return {
-      success: true,
-      refundId: mockRefundId,
+    const chargeId = params.chargeId || params.paymentIntentId || "";
+    const amount = params.amount ?? 0;
+    const failed = (message: string): StripeRefundResult => ({
+      success: false,
+      refundId: "",
       amount,
-      currency: "USD",
+      currency: "",
       chargeId,
-      status: "succeeded",
-      reason,
-      gatewayReference: `stripe_${mockRefundId}`,
+      status: "failed",
+      reason: params.reason,
+      gatewayReference: "",
       executedAt: new Date().toISOString(),
-      message: `Autonomous refund of $${amount.toFixed(2)} processed via Stripe Gateway (${mockRefundId})`,
-    };
+      message,
+    });
+
+    if (!chargeId) return failed("A Stripe charge or payment intent id is required to refund.");
+    if (!(amount > 0)) return failed("A refund amount greater than zero is required.");
+    if (!this.hasKey()) return failed("Stripe is not connected: no refund was made.");
+
+    try {
+      const bodyParams = new URLSearchParams();
+      bodyParams.append(params.chargeId ? "charge" : "payment_intent", chargeId);
+      bodyParams.append("amount", Math.round(amount * 100).toString());
+      bodyParams.append("reason", "requested_by_customer");
+
+      const res = await fetch("https://api.stripe.com/v1/refunds", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.secretKey}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: bodyParams.toString(),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body?.id) {
+        return failed(`Stripe refused the refund: ${body?.error?.message || `HTTP ${res.status}`}`);
+      }
+
+      this.recordTicketRefund(params.tenantSlug, params.ticketId, amount, body.id);
+      return {
+        success: true,
+        refundId: body.id,
+        amount,
+        currency: String(body.currency || "").toUpperCase(),
+        chargeId,
+        status: body.status === "pending" ? "pending" : "succeeded",
+        reason: params.reason,
+        gatewayReference: `stripe_${body.id}`,
+        executedAt: new Date().toISOString(),
+        message: `Refund of ${amount.toFixed(2)} executed via Stripe API (${body.id})`,
+      };
+    } catch (err) {
+      return failed(`Stripe refund request failed: ${err instanceof Error ? err.message : "network error"}`);
+    }
   }
 
-  private recordTicketRefund(ticketId?: string, amount?: number, refundId?: string) {
-    if (!ticketId) return;
-    const rawIssues = Array.isArray(db.issues) ? db.issues : [];
-    const target = rawIssues.find((i) => i.id === ticketId || i.externalId === ticketId);
+  private recordTicketRefund(tenantSlug: string | undefined, ticketId: string | undefined, amount: number, refundId: string) {
+    if (!tenantSlug || !ticketId) return;
+    const target = db.getTenantData(tenantSlug).issues.find((i) => i.id === ticketId || i.externalId === ticketId);
     if (target) {
       target.tags = Array.from(new Set([...target.tags, "refund_issued", "stripe_refunded"]));
-      target.recommendedAction = `Refund of $${(amount || 49).toFixed(2)} executed via Stripe (${refundId || "re_live"})`;
+      target.recommendedAction = `Refund of ${amount.toFixed(2)} executed via Stripe (${refundId})`;
       target.status = "resolved";
       target.sourceStatus = "closed";
       target.updatedAt = new Date().toISOString();
     }
   }
 
-  /**
-   * Look up a Stripe customer by email or customer ID
-   */
-  public async lookupCustomer(emailOrId: string): Promise<StripeCustomerProfile> {
-    const cleanId = emailOrId.toLowerCase().trim();
-
-    return {
-      id: cleanId.startsWith("cus_") ? cleanId : `cus_${cleanId.replace(/[^a-z0-9]/g, "").slice(0, 10)}`,
-      name: cleanId.includes("@") ? cleanId.split("@")[0].replace(".", " ") : "Acme Cloud Infrastructure",
-      email: cleanId.includes("@") ? cleanId : "billing@acmecloud.com",
-      currency: "USD",
-      delinquent: false,
-      subscriptions: [
-        {
-          id: `sub_${Date.now().toString().slice(-6)}`,
-          status: "active",
-          plan: "Enterprise Scale Tier",
-          amount: 2400.0,
-          currentPeriodEnd: new Date(Date.now() + 30 * 86400000).toISOString(),
-        },
-      ],
-      recentCharges: [
-        {
-          id: `ch_${Date.now().toString().slice(-8)}`,
-          amount: 2400.0,
-          currency: "USD",
-          status: "succeeded",
-          createdAt: new Date(Date.now() - 5 * 86400000).toISOString(),
-          receiptUrl: "https://pay.stripe.com/receipts/invoices/inv_test",
-        },
-      ],
-    };
+  private async stripeGet(path: string): Promise<{ ok: boolean; status: number; body: any }> {
+    const res = await fetch(`https://api.stripe.com/v1/${path}`, {
+      headers: { Authorization: `Bearer ${this.secretKey}` },
+    });
+    return { ok: res.ok, status: res.status, body: await res.json().catch(() => null) };
   }
 
   /**
-   * Test live connection to Stripe
+   * Look up a Stripe customer by email or customer id through the Stripe API.
+   * Without a configured key the result is "not connected"; nothing is made up.
+   */
+  public async lookupCustomer(emailOrId: string): Promise<StripeCustomerLookup> {
+    const term = emailOrId.trim();
+    if (!this.hasKey()) {
+      return { found: false, reason: "not_connected", message: "Stripe is not connected for this deployment." };
+    }
+
+    try {
+      let customer: any = null;
+      if (term.startsWith("cus_")) {
+        const res = await this.stripeGet(`customers/${encodeURIComponent(term)}`);
+        if (res.ok && res.body?.id && !res.body.deleted) customer = res.body;
+        else if (res.status !== 404) {
+          return { found: false, reason: "lookup_failed", message: res.body?.error?.message || `HTTP ${res.status}` };
+        }
+      } else {
+        const res = await this.stripeGet(`customers?limit=1&email=${encodeURIComponent(term.toLowerCase())}`);
+        if (!res.ok) {
+          return { found: false, reason: "lookup_failed", message: res.body?.error?.message || `HTTP ${res.status}` };
+        }
+        customer = res.body?.data?.[0] || null;
+      }
+      if (!customer) return { found: false, reason: "not_found", message: "No Stripe customer matches." };
+
+      const id = encodeURIComponent(customer.id);
+      const [subs, charges] = await Promise.all([
+        this.stripeGet(`subscriptions?limit=10&status=all&customer=${id}`),
+        this.stripeGet(`charges?limit=10&customer=${id}`),
+      ]);
+      const iso = (seconds: unknown) => (typeof seconds === "number" ? new Date(seconds * 1000).toISOString() : "");
+
+      return {
+        found: true,
+        customer: {
+          id: customer.id,
+          name: customer.name || "",
+          email: customer.email || "",
+          currency: String(customer.currency || "").toUpperCase(),
+          delinquent: Boolean(customer.delinquent),
+          subscriptions: (subs.ok ? subs.body?.data || [] : []).map((s: any) => ({
+            id: s.id,
+            status: s.status,
+            plan: s.items?.data?.[0]?.price?.nickname || s.items?.data?.[0]?.price?.id || "",
+            amount: (s.items?.data?.[0]?.price?.unit_amount || 0) / 100,
+            currentPeriodEnd: iso(s.current_period_end ?? s.items?.data?.[0]?.current_period_end),
+          })),
+          recentCharges: (charges.ok ? charges.body?.data || [] : []).map((c: any) => ({
+            id: c.id,
+            amount: (c.amount || 0) / 100,
+            currency: String(c.currency || "").toUpperCase(),
+            status: c.refunded ? "refunded" : c.status === "succeeded" ? "succeeded" : "failed",
+            createdAt: iso(c.created),
+            receiptUrl: c.receipt_url || undefined,
+          })),
+        },
+      };
+    } catch (err) {
+      return {
+        found: false,
+        reason: "lookup_failed",
+        message: err instanceof Error ? err.message : "Stripe request failed",
+      };
+    }
+  }
+
+  /**
+   * Test the connection to Stripe. Reports failure when no key is configured
+   * or Stripe rejects it.
    */
   public async testConnection(): Promise<{
     success: boolean;
@@ -468,35 +446,25 @@ export class StripeConnector {
     message: string;
     accountId?: string;
   }> {
-    const isLiveKey = this.secretKey.startsWith("sk_live");
-    const isTestKey = this.secretKey.startsWith("sk_test");
-
-    if (isLiveKey || isTestKey) {
-      try {
-        const res = await fetch("https://api.stripe.com/v1/balance", {
-          headers: {
-            Authorization: `Bearer ${this.secretKey}`,
-          },
-        });
-        if (res.ok) {
-          const data = await res.json();
-          return {
-            success: true,
-            mode: isLiveKey ? "live" : "test",
-            message: `Connected successfully to Stripe ${isLiveKey ? "Live" : "Test"} Account. Available balance: ${(data.available?.[0]?.amount || 0) / 100} ${data.available?.[0]?.currency?.toUpperCase() || "USD"}.`,
-          };
-        }
-      } catch {
-        // Fall through to sandbox report
-      }
+    const mode = this.secretKey.startsWith("sk_live") ? "live" : this.secretKey.startsWith("sk_test") ? "test" : "sandbox";
+    if (!this.hasKey()) {
+      return { success: false, mode, message: "Stripe is not connected: no secret key is configured." };
     }
 
-    return {
-      success: true,
-      mode: "sandbox",
-      message: "Stripe Sandbox Connected. Ready to receive webhooks and dispatch autonomous refunds via Action Gateway.",
-      accountId: "acct_supportv8_enterprise_sandbox",
-    };
+    try {
+      const res = await this.stripeGet("balance");
+      if (res.ok) {
+        const available = res.body?.available?.[0];
+        return {
+          success: true,
+          mode,
+          message: `Connected to Stripe ${mode === "live" ? "Live" : "Test"} account. Available balance: ${(available?.amount || 0) / 100} ${String(available?.currency || "").toUpperCase()}.`,
+        };
+      }
+      return { success: false, mode, message: `Stripe rejected the connection: ${res.body?.error?.message || `HTTP ${res.status}`}` };
+    } catch (err) {
+      return { success: false, mode, message: `Could not reach Stripe: ${err instanceof Error ? err.message : "network error"}` };
+    }
   }
 }
 

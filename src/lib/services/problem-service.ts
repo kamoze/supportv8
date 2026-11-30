@@ -319,9 +319,6 @@ export class ProblemService {
       return mapRowToProblem(rows[0]);
     });
   }
-  public seedDemoProblems(_tenantSlug?: string): Problem[] {
-    return [];
-  }
 }
 
 export const problemService = new ProblemService();

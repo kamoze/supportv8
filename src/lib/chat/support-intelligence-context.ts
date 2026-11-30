@@ -78,8 +78,6 @@ function normalizeTenantId(tenant: string): string {
 }
 
 function resolveWorkspaceName(tenantSlug: string): string {
-  if (tenantSlug === "acme") return "Acme Corp";
-  if (tenantSlug === "meridian") return "Meridian Logistics";
   return tenantSlug;
 }
 

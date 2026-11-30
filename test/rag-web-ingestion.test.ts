@@ -36,7 +36,7 @@ describe("supportV8 Website Crawler & RAG Ingestion", () => {
       url: "https://docs.acme.com/api/webhooks",
       title: "Acme Webhook Delivery Guide",
       category: "infrastructure",
-      mockHtmlContent: `
+      htmlContent: `
         <html>
           <head><title>Acme Webhook Delivery Guide</title></head>
           <body>
@@ -61,7 +61,7 @@ describe("supportV8 Website Crawler & RAG Ingestion", () => {
       url: "https://docs.acme.com/security/mfa-fido2",
       title: "FIDO2 Security Key Setup Documentation",
       category: "auth_mfa",
-      mockHtmlContent: `
+      htmlContent: `
         <html>
           <head><title>FIDO2 Hardware Key Documentation</title></head>
           <body>

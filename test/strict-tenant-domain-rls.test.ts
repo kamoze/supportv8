@@ -1,6 +1,6 @@
 import { TEST_SEED_PASSWORD } from "./fixtures/seed-password";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { credentialStore, INITIAL_USER_CREDENTIALS } from "@/lib/auth/credential-store";
+import { credentialStore, UserCredentialStore } from "@/lib/auth/credential-store";
 import { issueService } from "@/lib/services/issue-service";
 import { problemService } from "@/lib/services/problem-service";
 import { insightsService } from "@/lib/services/insights-service";
@@ -98,6 +98,12 @@ describe("Strict Tenant Domain Isolation & Row-Level Security (RLS)", () => {
     });
 
     it("should REJECT meridian contractor account logging into acme domain", async () => {
+      credentialStore.registerUser({
+        email: "dispatch@meridian.com",
+        password: TEST_SEED_PASSWORD,
+        tenantSlug: "meridian",
+        role: "contractor_lead",
+      });
       const email = "dispatch@meridian.com";
       const pass = TEST_SEED_PASSWORD;
       const targetTenant = "acme";
@@ -123,7 +129,13 @@ describe("Strict Tenant Domain Isolation & Row-Level Security (RLS)", () => {
     });
 
     it("should ALLOW same-tenant login for acme operator to acme domain", async () => {
-      const email = "david.kim@acme.com";
+      credentialStore.registerUser({
+        email: "operator@acme.com",
+        password: TEST_SEED_PASSWORD,
+        tenantSlug: "acme",
+        role: "operator",
+      });
+      const email = "operator@acme.com";
       const pass = TEST_SEED_PASSWORD;
       const targetTenant = "acme";
 
@@ -218,14 +230,8 @@ describe("Strict Tenant Domain Isolation & Row-Level Security (RLS)", () => {
       expect(brandNewTenantMetrics.aiWorkforce.length).toBe(0);
     });
 
-    it("should ensure customer tenant accounts are NOT pre-seeded in INITIAL_USER_CREDENTIALS", () => {
-      const acmeMoversUser = INITIAL_USER_CREDENTIALS.find((u) => u.tenantSlug === "acme-movers");
-      expect(acmeMoversUser).toBeUndefined();
-
-      // Only demo tenants (acme, meridian) have pre-seeded accounts
-      INITIAL_USER_CREDENTIALS.forEach((u) => {
-        expect(["acme", "meridian"]).toContain(u.tenantSlug);
-      });
+    it("should ensure no tenant has a pre-seeded account", () => {
+      expect(new UserCredentialStore().listUsers()).toEqual([]);
     });
 
     it("should isolate insights and sources for meridian without leaking acme data", () => {

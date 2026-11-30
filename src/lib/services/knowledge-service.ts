@@ -21,7 +21,11 @@ export class KnowledgeService {
     return [...db.proposals];
   }
 
-  public async publishProposal(proposalId: string, approverId = "admin_1"): Promise<{ success: boolean; message: string; auditId?: string }> {
+  public async publishProposal(
+    tenantId: string,
+    proposalId: string,
+    approverId: string
+  ): Promise<{ success: boolean; message: string; auditId?: string }> {
     const proposal = db.proposals.find((p) => p.id === proposalId);
     if (!proposal) {
       throw new Error(`Proposal ${proposalId} not found`);
@@ -29,7 +33,7 @@ export class KnowledgeService {
 
     // Execute publication through Action Gateway
     const result = await globalActionGateway.requestAction({
-      tenantId: db.tenant.tenantId,
+      tenantId,
       actor: {
         id: approverId,
         type: "human",
@@ -50,10 +54,10 @@ export class KnowledgeService {
         id: `KB-${100 + db.articles.length + 1}`,
         source: "zendesk_guide",
         title: proposal.title,
-        url: `https://support.acme.com/hc/articles/${proposal.id.toLowerCase()}`,
-        category: "Authentication & Security",
-        usageCount: 1,
-        csatScore: 5.0,
+        url: "",
+        category: "general",
+        usageCount: 0,
+        csatScore: 0,
         status: "active",
         lastUpdated: new Date().toISOString().split("T")[0],
         summary: proposal.rationale,

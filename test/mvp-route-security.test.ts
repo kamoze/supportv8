@@ -49,7 +49,6 @@ describe("MVP route security contracts", () => {
       const linkSpy = vi.spyOn(problemService, "linkIssue");
       const unlinkSpy = vi.spyOn(problemService, "unlinkIssue");
       const updateStatusSpy = vi.spyOn(problemService, "updateStatus");
-      const seedSpy = vi.spyOn(problemService, "seedDemoProblems");
 
       const req = new NextRequest("https://acme.support.servicev8.com/api/problems", {
         method: "POST",
@@ -67,7 +66,6 @@ describe("MVP route security contracts", () => {
       expect(linkSpy).not.toHaveBeenCalled();
       expect(unlinkSpy).not.toHaveBeenCalled();
       expect(updateStatusSpy).not.toHaveBeenCalled();
-      expect(seedSpy).not.toHaveBeenCalled();
     });
 
     it("rejects unauthenticated GET /api/policies with 401", async () => {
@@ -235,7 +233,7 @@ describe("MVP route security contracts", () => {
       expect(linkSpy).not.toHaveBeenCalledWith("meridian", expect.anything(), expect.anything());
     });
 
-    it("rejects simulation and seeding actions with 403 in production", async () => {
+    it("has no simulation or seeding action", async () => {
       vi.mocked(verifySupportAccessToken).mockResolvedValue(acmeClaims);
 
       const req = new NextRequest("https://acme.support.servicev8.com/api/problems", {
@@ -248,9 +246,9 @@ describe("MVP route security contracts", () => {
       });
 
       const res = await postProblems(req);
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(400);
       const json = await res.json();
-      expect(json.error).toMatch(/disabled in production/i);
+      expect(json.error).toBe("Invalid action");
     });
 
     it("executes GET /api/trends strictly in authenticated tenant_acme scope despite forged params", async () => {

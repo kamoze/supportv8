@@ -14,7 +14,8 @@ export async function GET(request: NextRequest) {
 
   try {
     const accepted = verticalHandoff.acceptHandoff(payload || token!);
-    const tenantSlug = accepted.payload.tenantId || "acme";
+    const tenantSlug = accepted.payload.tenantId;
+    if (!tenantSlug) throw new Error("handoff has no tenant");
     const sourceVertical = accepted.payload.sourceVertical || "runtime";
     return NextResponse.redirect(
       new URL(

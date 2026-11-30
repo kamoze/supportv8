@@ -73,7 +73,6 @@ describe("TR08 Served-Browser Tests: Workspace Entry & Sign-In Form Accessibilit
     const { container } = render(
       <GlobalLandingView
         onOpenSignIn={vi.fn()}
-        onOpenTenantPortal={vi.fn()}
         onOpenSignup={vi.fn()}
       />
     );
@@ -126,7 +125,6 @@ describe("TR08 Served-Browser Tests: Workspace Entry & Sign-In Form Accessibilit
     const { container } = render(
       <GlobalLandingView
         onOpenSignIn={vi.fn()}
-        onOpenTenantPortal={vi.fn()}
         onOpenSignup={vi.fn()}
       />
     );

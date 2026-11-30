@@ -14,7 +14,6 @@ function requireCustomerAccess(tenant: RequestTenantContext) {
     "support_contractor_lead",
     "support_contractor",
     "support_technician",
-    "support_demo_operator",
   ];
   if (!tenant.roles.some((r) => allowed.includes(r))) {
     throw new RequestAuthError("Insufficient permissions to sync customer directory.", 403);
@@ -38,6 +37,12 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await customerService.syncFromTargetSystems(tenant.tenantId, { sourceSystem });
+    if (!result.success) {
+      return NextResponse.json(
+        { success: false, error: "No customer source is connected to this workspace, so nothing was synced.", data: result },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json({
       success: true,

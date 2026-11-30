@@ -1,6 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { Pool } from "pg";
-import { INITIAL_ISSUES } from "@/lib/db/mock-data";
 
 export type RuntimeEmployeeId = "Arthur" | "Vivian" | "Sophia";
 
@@ -130,26 +129,6 @@ export function clearRuntimeRecordsStateForTesting(): void {
   tenantTicketsStore.clear();
   outageMode = false;
   auditLogs.length = 0;
-
-  // Initialize known test tenants with isolated domain records
-  const seedTenants = ["tenant-a", "tenant-b"];
-  for (const t of seedTenants) {
-    tenantTicketsStore.set(
-      t,
-      INITIAL_ISSUES.map((issue) => ({
-        id: `${t}-${issue.id}`,
-        ticketRef: `SV8-${t}-${issue.id}`,
-        customerRef: `${t}-${issue.customerRef}`,
-        customerName: issue.customerName,
-        status: issue.sourceStatus,
-        priority: issue.priority,
-        summary: issue.summary,
-        source: issue.source,
-        createdAt: issue.createdAt,
-        updatedAt: issue.updatedAt,
-      }))
-    );
-  }
 }
 
 export function logRuntimeRecordAccess(entry: Omit<RuntimeRecordAuditEntry, "id" | "timestamp">): void {
@@ -404,22 +383,6 @@ export function projectTicketForActor(
   return projected;
 }
 
-export function getTenantMockTickets(tenantDomain: string): Array<Record<string, unknown>> {
-  const cleanTenant = tenantDomain.replace(/^tenant_/, "").toLowerCase();
-  return INITIAL_ISSUES.map((issue) => ({
-    id: `${cleanTenant}-${issue.id}`,
-    ticketRef: `SV8-${cleanTenant}-${issue.id}`,
-    customerRef: `${cleanTenant}-${issue.customerRef}`,
-    customerName: issue.customerName,
-    status: issue.sourceStatus,
-    priority: issue.priority,
-    summary: issue.summary,
-    source: issue.source,
-    createdAt: issue.createdAt,
-    updatedAt: issue.updatedAt,
-  }));
-}
-
 async function checkDatabaseAvailable(): Promise<boolean> {
   if (!process.env.DATABASE_URL) return true;
   try {
@@ -540,7 +503,7 @@ export async function handleRuntimeEmployeeRecordRead(request: Request): Promise
 
   // Derive tenant from host or headers
   const host = request.headers.get("host") || "";
-  const hostDomain = host.split(".")[0]?.toLowerCase() || "tenant-a";
+  const hostDomain = host.split(".")[0]?.toLowerCase() || "";
   const expectedActor = request.headers.get("x-runtime-employee") || undefined;
 
   const verification = verifyRuntimeEmployeeToken(token, {
@@ -654,7 +617,7 @@ export async function handleRuntimeEmployeeRecordDetail(
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
 
   const host = request.headers.get("host") || "";
-  const hostDomain = host.split(".")[0]?.toLowerCase() || "tenant-a";
+  const hostDomain = host.split(".")[0]?.toLowerCase() || "";
   const expectedActor = request.headers.get("x-runtime-employee") || undefined;
 
   const verification = verifyRuntimeEmployeeToken(token, {

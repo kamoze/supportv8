@@ -49,7 +49,7 @@ export function MarketplaceConnectorsView({
   onNotify,
   onNavigateToStudio,
   onNavigateToInstalled,
-  tenantId = "acme",
+  tenantId = "",
 }: MarketplaceConnectorsViewProps) {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const studioHref = `${STUDIO_EXTERNAL_URL}/?tenant=${encodeURIComponent(tenantId)}&vertical=support&tab=integrations`;

@@ -1,18 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verticalClients, type VerticalTarget } from "@/lib/verticals/vertical-clients";
+import { sessionContext } from "@/lib/api/session-tenant";
 
 export async function GET(req: NextRequest) {
-  const searchParams = new URL(req.url).searchParams;
-  const tenant = searchParams.get("tenant") || req.headers.get("x-tenant-slug") || req.headers.get("x-tenant-id") || "acme";
-  const clean = tenant.toLowerCase().trim();
-
-  if (clean !== "acme" && clean !== "meridian") {
-    return NextResponse.json({
-      success: true,
-      count: 0,
-      data: [],
-    });
-  }
+  const ctx = await sessionContext(req);
+  if (ctx instanceof NextResponse) return ctx;
 
   const verticals = await verticalClients.getVerticalsStatus();
   return NextResponse.json({
@@ -23,6 +15,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const ctx = await sessionContext(req);
+  if (ctx instanceof NextResponse) return ctx;
+
   try {
     const body = await req.json();
     const { vertical, operation, payload } = body;
@@ -38,11 +33,16 @@ export async function POST(req: NextRequest) {
       vertical: vertical as VerticalTarget,
       operation,
       payload: payload || {},
+      tenantSlug: ctx.tenantSlug,
     });
+
+    if (!result.success) {
+      return NextResponse.json({ success: false, error: result.error, data: result }, { status: 503 });
+    }
 
     return NextResponse.json({
       success: true,
-      message: `Operation '${operation}' successfully dispatched to ${vertical.toUpperCase()} (${result.latencyMs}ms)`,
+      message: `Operation '${operation}' dispatched to ${String(vertical).toUpperCase()}`,
       data: result,
     });
   } catch (err: unknown) {

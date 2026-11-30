@@ -201,10 +201,7 @@ export function EscalationModal({
 
             {/* Modal Actions */}
             <div className="flex items-center justify-between pt-3 border-t border-[var(--line)]">
-              <span className="text-[10px] text-[#4CC38A] font-mono flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3" />
-                Auto-Extends SLA Target by 45 mins
-              </span>
+              <span />
 
               <div className="flex items-center gap-2">
                 <button

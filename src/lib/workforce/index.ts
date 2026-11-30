@@ -21,9 +21,11 @@ export interface WorkforceMember {
   status: "active" | "idle" | "reviewing" | "available";
   autonomyLevel: "read" | "low" | "medium" | "high";
   grants: string[];
+  /** Work assigned in this process. Starts at 0. */
   assignedCount: number;
-  csat: number;
-  varr: number;
+  /** Measured scores. Absent until a real measurement exists. */
+  csat?: number;
+  varr?: number;
   description: string;
 }
 
@@ -41,9 +43,7 @@ export const INITIAL_WORKFORCE: WorkforceMember[] = [
     status: "active",
     autonomyLevel: "high",
     grants: ["ticket:write", "comms:broadcast", "knowledge:write"],
-    assignedCount: 184,
-    csat: 95.8,
-    varr: 88.2,
+    assignedCount: 0,
     description: "Orchestrates multi-channel issue triage, correlates systemic problems, and oversees paired AI Interns.",
   },
   {
@@ -59,9 +59,7 @@ export const INITIAL_WORKFORCE: WorkforceMember[] = [
     status: "active",
     autonomyLevel: "high",
     grants: ["ticket:write", "comms:broadcast"],
-    assignedCount: 46,
-    csat: 96.4,
-    varr: 91.5,
+    assignedCount: 0,
     description: "Computes financial exposure, identifies affected customer populations, and drafts proactive broadcast communications.",
   },
   {
@@ -77,9 +75,7 @@ export const INITIAL_WORKFORCE: WorkforceMember[] = [
     status: "active",
     autonomyLevel: "medium",
     grants: ["knowledge:write"],
-    assignedCount: 32,
-    csat: 93.0,
-    varr: 81.0,
+    assignedCount: 0,
     description: "Mines successful resolutions for reusable procedures and authors Knowledge Base proposals in KnowledgeV8.",
   },
   {
@@ -96,8 +92,6 @@ export const INITIAL_WORKFORCE: WorkforceMember[] = [
     autonomyLevel: "high",
     grants: ["voice:sip", "ticket:write", "orderv8:refund"],
     assignedCount: 0,
-    csat: 97.2,
-    varr: 93.0,
     description: "Real-time telephony agent handling conversational SIP inbound calls, IVR flows, and warm voice transfers.",
   },
   {
@@ -114,8 +108,6 @@ export const INITIAL_WORKFORCE: WorkforceMember[] = [
     autonomyLevel: "high",
     grants: ["ticket:write", "orderv8:refund", "invoice:reconcile"],
     assignedCount: 0,
-    csat: 98.0,
-    varr: 94.5,
     description: "Specialized senior financial arbitrator managing multi-line refund disputes and high-value ARR reconciliation.",
   },
   {
@@ -131,9 +123,7 @@ export const INITIAL_WORKFORCE: WorkforceMember[] = [
     status: "active",
     autonomyLevel: "low",
     grants: ["ticket:write"],
-    assignedCount: 642,
-    csat: 91.2,
-    varr: 72.0,
+    assignedCount: 0,
     description: "Specialized intern paired to Alex for applying standard intent and sentiment tags to incoming external tickets.",
   },
   {
@@ -149,9 +139,7 @@ export const INITIAL_WORKFORCE: WorkforceMember[] = [
     status: "idle",
     autonomyLevel: "medium",
     grants: ["ticket:write"],
-    assignedCount: 310,
-    csat: 94.0,
-    varr: 85.0,
+    assignedCount: 0,
     description: "Specialized intern paired to Alex for running nightly sweeps across external helpdesks to close dormant cases.",
   },
   {
@@ -167,9 +155,7 @@ export const INITIAL_WORKFORCE: WorkforceMember[] = [
     status: "active",
     autonomyLevel: "read",
     grants: [],
-    assignedCount: 155,
-    csat: 92.5,
-    varr: 68.0,
+    assignedCount: 0,
     description: "Specialized intern paired to Maya for transcribing real-time voice streams and generating structured summaries.",
   },
 ];

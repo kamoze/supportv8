@@ -6,21 +6,22 @@ describe("Team Member Account & Profile Editing", () => {
     const initialGroups = ChatWorkflowService.listGroups();
     expect(initialGroups.length).toBeGreaterThan(0);
 
-    const testEmail = "elena.contractors@servicev8.com";
+    const testEmail = "member.one@example.com";
     const contractorGroup = initialGroups.find((g) => g.id === "group_contractors");
     expect(contractorGroup).toBeDefined();
-    expect(contractorGroup?.memberEmails).toContain(testEmail);
+    // Default groups ship with no members.
+    expect(contractorGroup?.memberEmails).toEqual([]);
 
     // Update member groups in ChatWorkflowService
     const updatedGroups = ChatWorkflowService.updateGroup("group_contractors", {
-      memberEmails: ["elena.contractors@servicev8.com", "inigodwin@redoo.solutions", "david.field@servicev8.com"],
+      memberEmails: ["member.one@example.com", "member.two@example.com"],
     });
 
     expect(updatedGroups.memberEmails).toContain(testEmail);
   });
 
   it("rejects unsigned browser-only presence toggles", () => {
-    const testEmail = "elena.contractors@servicev8.com";
+    const testEmail = "member.one@example.com";
     expect(() => ChatWorkflowService.toggleStaffOnline(testEmail, false)).toThrow("authenticated presence");
     expect(() => ChatWorkflowService.toggleStaffOnline(testEmail, true)).toThrow("authenticated presence");
     expect(ChatWorkflowService.listStaffPresence()).toEqual([]);

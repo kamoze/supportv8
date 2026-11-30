@@ -1,16 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ragIngestion, MAX_UPLOAD_BYTES } from "@/lib/services/rag-ingestion-service";
-import { db } from "@/lib/db/mock-data";
-import { resolveRequestTenant, tenantIdFromSlug } from "@/lib/auth/request-tenant";
+import { sessionContext } from "@/lib/api/session-tenant";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const tenantCtx = await resolveRequestTenant(req).catch(() => null);
-  const { searchParams } = new URL(req.url);
-  const tenantSlug = tenantCtx?.tenantSlug || searchParams.get("tenant") || req.headers.get("x-tenant-slug") || "acme";
-  const tenantId = tenantCtx?.tenantId || tenantIdFromSlug(tenantSlug);
+  const ctx = await sessionContext(req);
+  if (ctx instanceof NextResponse) return ctx;
+  const tenantId = ctx.tenantId;
 
   const documents = await ragIngestion.getDurableDocuments(tenantId);
   return NextResponse.json({
@@ -22,10 +20,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const tenantCtx = await resolveRequestTenant(req).catch(() => null);
-    const { searchParams } = new URL(req.url);
-    const tenantSlug = tenantCtx?.tenantSlug || searchParams.get("tenant") || req.headers.get("x-tenant-slug") || "acme";
-    const tenantId = tenantCtx?.tenantId || tenantIdFromSlug(tenantSlug);
+    const ctx = await sessionContext(req);
+    if (ctx instanceof NextResponse) return ctx;
+    const tenantId = ctx.tenantId;
 
     const contentType = req.headers.get("content-type") || "";
 

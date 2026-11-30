@@ -112,33 +112,8 @@ export function KnowledgeSuiteView({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // S3 Storage Source States (for Large Files & Bulk Repositories)
-  const [s3Sources, setS3Sources] = useState<any[]>([
-    {
-      id: "s3_src_01",
-      bucketName: "supportv8-kb-documents",
-      prefix: "enterprise-runbooks/",
-      region: "us-east-1",
-      endpoint: "http://minio.default.svc.cluster.local:9000",
-      fileCount: 24,
-      totalSizeBytes: 345 * 1024 * 1024,
-      status: "connected",
-      lastSyncedAt: "1 hour ago",
-      targetCategory: "auth_sso",
-      groups: ["support-tier1", "infra-ops"],
-    },
-    {
-      id: "s3_src_02",
-      bucketName: "acme-engineering-vault",
-      prefix: "postmortems/2026/",
-      region: "us-east-1",
-      fileCount: 88,
-      totalSizeBytes: 1240 * 1024 * 1024,
-      status: "connected",
-      lastSyncedAt: "Yesterday",
-      targetCategory: "checkout_failure",
-      groups: ["support-tier1", "vip-escalations"],
-    },
-  ]);
+  // No bucket is connected until the workspace connects one.
+  const [s3Sources, setS3Sources] = useState<any[]>([]);
   const [isS3ModalOpen, setIsS3ModalOpen] = useState<boolean>(false);
   const [s3BucketName, setS3BucketName] = useState<string>("supportv8-kb-documents");
   const [s3Prefix, setS3Prefix] = useState<string>("docs/");
@@ -150,7 +125,7 @@ export function KnowledgeSuiteView({
   const [isConnectingS3, setIsConnectingS3] = useState<boolean>(false);
 
   // Web Crawler States
-  const [crawlUrl, setCrawlUrl] = useState<string>("https://docs.acme.com/identity/sso-saml");
+  const [crawlUrl, setCrawlUrl] = useState<string>("");
   const [crawlCategory, setCrawlCategory] = useState<string>("auth_sso");
   const [crawlLoading, setCrawlLoading] = useState<boolean>(false);
 
@@ -917,6 +892,9 @@ export function KnowledgeSuiteView({
               </button>
             </div>
 
+            {s3Sources.length === 0 && (
+              <p className="text-[11px] text-[#6B7C8D]">No S3 bucket is connected yet.</p>
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {s3Sources.map((src) => (
                 <div
@@ -988,7 +966,7 @@ export function KnowledgeSuiteView({
                   type="url"
                   value={crawlUrl}
                   onChange={(e) => setCrawlUrl(e.target.value)}
-                  placeholder="https://docs.acme.com/guide"
+                  placeholder="https://docs.example.com/guide"
                   className="w-full bg-[#18222E] p-2.5 rounded-xl border border-[var(--line-2)] text-[#EAF1F8] font-mono text-[11px] focus:outline-none focus:border-[#2ED8B6]"
                 />
                 <div className="flex items-center justify-between gap-2">

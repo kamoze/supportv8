@@ -29,6 +29,8 @@ export interface RetrievalQueryOptions {
   minScore?: number;
   budgetChars?: number;
   includeBodies?: boolean;
+  /** Limits uploaded documents and crawled pages to this workspace. */
+  tenantId?: string;
 }
 
 export const STATUS_WEIGHT: Record<CurationStatus, number> = {
@@ -51,6 +53,7 @@ export class KnowledgeV8RetrievalEngine {
       minScore = 0.55,
       budgetChars = 12000,
       includeBodies = true,
+      tenantId,
     } = options;
 
     const queryTokens = question.toLowerCase().split(/\W+/).filter((t) => t.length > 1);
@@ -110,6 +113,7 @@ export class KnowledgeV8RetrievalEngine {
     if (kind === "document" || kind === "both") {
       if (db.documents) {
         for (const doc of db.documents) {
+          if (tenantId && doc.tenantId !== tenantId) continue;
           let matchScore = 0.5;
           const text = `${doc.title} ${doc.summary} ${doc.filename} ${doc.category}`.toLowerCase();
           for (const token of queryTokens) {
@@ -139,6 +143,7 @@ export class KnowledgeV8RetrievalEngine {
       // 3. Search Crawled Web Sources (kind: "document")
       if (db.webSources) {
         for (const web of db.webSources) {
+          if (tenantId && web.tenantId !== tenantId) continue;
           let matchScore = 0.5;
           const text = `${web.title} ${web.summary} ${web.url} ${web.category}`.toLowerCase();
           for (const token of queryTokens) {

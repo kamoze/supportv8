@@ -20,8 +20,6 @@ interface TenantLandingViewProps {
   onOpenGlobalLanding: () => void;
   onOpenSignup: () => void;
   onSwitchTenant?: (slug: string) => void;
-  /** Demo ticket lookups for the Acme/Meridian fixtures run only when the sandbox is enabled. */
-  demoEnabled?: boolean;
 }
 
 interface Citation {
@@ -71,15 +69,12 @@ function portalStyle(config: PortalConfig): CSSProperties & Record<string, strin
 }
 
 export function TenantLandingView({
-  tenantSlug = "acme",
+  tenantSlug = "",
   onOpenSignIn,
   onOpenGlobalLanding,
-  demoEnabled = false,
 }: TenantLandingViewProps) {
   const cleanSlug = tenantSlug.toLowerCase().trim();
   const formattedName = displayName(cleanSlug);
-  const isMeridian = cleanSlug === "meridian";
-  const isDemo = demoEnabled && (cleanSlug === "acme" || isMeridian);
   const [config, setConfig] = useState<PortalConfig>(() => emptyPortalConfig(formattedName));
   const [portalLoaded, setPortalLoaded] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -87,7 +82,7 @@ export function TenantLandingView({
   const [resultTitle, setResultTitle] = useState("");
   const [searchError, setSearchError] = useState("");
   const [searching, setSearching] = useState(false);
-  const [trackerTab, setTrackerTab] = useState<"ticket" | "dispatch">(isMeridian ? "dispatch" : "ticket");
+  const [trackerTab, setTrackerTab] = useState<"ticket" | "dispatch">("ticket");
   const [trackerSearchId, setTrackerSearchId] = useState("");
   const [trackedItem, setTrackedItem] = useState<null | {
     id: string;
@@ -199,27 +194,8 @@ export function TenantLandingView({
       setTrackerError("Enter a ticket or work-order reference.");
       return;
     }
-    if (isDemo && (query === "TCK-8821" || query.includes("8821"))) {
-      setTrackedItem({
-        id: "TCK-8821",
-        title: "OrderV8 token sync and refund confirmation",
-        status: "In progress",
-        updatedAt: "12 minutes ago",
-        assignedTo: "Customer Success",
-        publicNotes: "Your issue has been validated and the support team is reviewing the resolution.",
-      });
-    } else if (isDemo && (query === "WO-7741" || query.includes("7741"))) {
-      setTrackedItem({
-        id: "WO-7741",
-        title: "Field technician site dispatch",
-        status: "En route",
-        updatedAt: "5 minutes ago",
-        assignedTo: "Field Dispatch",
-        publicNotes: "The technician is en route. Site access has been verified.",
-      });
-    } else {
-      setTrackerError(`No public request matched “${trackerSearchId.trim()}”. Check the reference or start a chat.`);
-    }
+    // No public lookup is connected, so no reference can be matched here.
+    setTrackerError(`No public request matched “${trackerSearchId.trim()}”. Check the reference or start a chat.`);
   };
 
   return (
@@ -365,7 +341,7 @@ export function TenantLandingView({
       <SupportChatWidget
         key={tenantSlug}
         tenantName={config.supportName.replace(/\s+Support$/i, "")}
-        defaultStream={isMeridian ? "contractors" : "customers"}
+        defaultStream="customers"
         tenantDomain={tenantSlug}
         brandColor={config.branding.primaryColor}
       />

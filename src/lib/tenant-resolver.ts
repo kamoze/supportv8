@@ -25,8 +25,6 @@ export interface TenantWorkspaceRecord {
 }
 
 const KNOWN_DEV_TENANTS = new Set([
-  "acme",
-  "meridian",
   "fixture-scope-a",
   "fixture-scope-b",
   "runtime-acceptance",

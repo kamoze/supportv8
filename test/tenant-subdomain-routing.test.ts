@@ -19,6 +19,7 @@ import {
   resolveTenantBySlug,
 } from "@/lib/tenant-resolver";
 import { AuthService } from "@/lib/auth-service";
+import { credentialStore } from "@/lib/auth/credential-store";
 
 afterEach(() => {
   setCustomTenantResolver(null);
@@ -272,6 +273,9 @@ describe("Tenant Subdomain Routing & Workspace Discovery Standard (TR01-TR08)", 
   });
 
   it("TR06: return path survives login; logout clears session cookie", async () => {
+    // The store ships no accounts, so the test registers the one it signs in with.
+    credentialStore.registerUser({ email: "admin@acme.com", password: TEST_SEED_PASSWORD, tenantSlug: "acme", role: "cx_lead" });
+
     // 1. Allowed in-app path survives login
     const reqLogin = new NextRequest("https://acme.support.servicev8.com/login?next=%2Ftickets%2FTCK-8821", {
       method: "POST",

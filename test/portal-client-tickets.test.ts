@@ -6,8 +6,9 @@ import { db } from "@/lib/db/mock-data";
 import { pgClient } from "@/lib/db/pg-client";
 
 describe("Client Tickets API", () => {
-  const tenantSlug = "acme";
-  const email = "sarah.jenkins@acme-corp.com";
+  const tenantSlug = "portal-tickets-workspace";
+  const email = "portal.client@example.com";
+  const tenantIssues = () => db.getTenantData(tenantSlug).issues;
 
   it("returns 401 Unauthorized when no client token is provided", async () => {
     const req = new NextRequest("http://localhost:3000/api/portal/tickets");
@@ -25,18 +26,17 @@ describe("Client Tickets API", () => {
 
   it("returns tickets filtered by authenticated client email", async () => {
     // Ensure test customer issue exists
-    if (!db.issues.some((i) => (i as any).customerEmail === email)) {
-      db.issues.push({
+    if (!tenantIssues().some((i) => (i as any).customerEmail === email)) {
+      db.addIssue({
         id: "TCK-8821",
         title: "Order refund review and token credit",
         status: "in_progress",
         priority: "p2",
-        customerName: "Sarah Jenkins",
+        customerName: "Portal Client",
         customerEmail: email,
-        tenantId: "tenant_acme",
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-      } as any);
+      } as any, tenantSlug);
     }
 
     const token = signClientToken({ email, tenantSlug, customerId: "c1" });
@@ -67,20 +67,30 @@ describe("Client Tickets API", () => {
     expect(body.tickets.some((t: any) => t.id === "TCK-8821")).toBe(true);
   });
 
+  it("returns nothing for the same email in a workspace that holds no tickets", async () => {
+    for (const slug of ["acme", "some-new-workspace"]) {
+      const token = signClientToken({ email, tenantSlug: slug, customerId: "c1" });
+      const res = await ticketsHandler(
+        new NextRequest("http://localhost:3000/api/portal/tickets", { headers: { Authorization: `Bearer ${token}` } })
+      );
+      expect(res.status).toBe(200);
+      expect((await res.json()).tickets).toEqual([]);
+    }
+  });
+
   it("does not return tickets belonging to other clients or unrelated tenants", async () => {
     const otherEmail = "other.user@example.com";
-    if (!db.issues.some((i) => (i as any).customerEmail === otherEmail)) {
-      db.issues.push({
+    if (!tenantIssues().some((i) => (i as any).customerEmail === otherEmail)) {
+      db.addIssue({
         id: "TCK-9999",
         title: "Unrelated customer ticket",
         status: "open",
         priority: "p3",
         customerName: "Other User",
         customerEmail: otherEmail,
-        tenantId: "tenant_acme",
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-      } as any);
+      } as any, tenantSlug);
     }
 
     const token = signClientToken({ email, tenantSlug, customerId: "c1" });
@@ -113,7 +123,7 @@ describe("Client Tickets API", () => {
     expect(typeof ticket.publicNotes).toBe("string");
   });
 
-  it("does not fall back to mock data if Postgres executes successfully with 0 results", async () => {
+  it("does not fall back to the in-memory store if Postgres executes successfully with 0 results", async () => {
     const originalDbUrl = process.env.DATABASE_URL;
     process.env.DATABASE_URL = "postgres://fake:fake@localhost:5432/fake";
     const withTenantSessionSpy = vi.spyOn(pgClient, "withTenantSession").mockImplementation(async (_tenant, callback) => {
@@ -143,7 +153,7 @@ describe("Client Tickets API", () => {
     }
   });
 
-  it("falls back to mock data if Postgres query throws an error", async () => {
+  it("falls back to the in-memory store if Postgres query throws an error", async () => {
     const originalDbUrl = process.env.DATABASE_URL;
     process.env.DATABASE_URL = "postgres://fake:fake@localhost:5432/fake";
     const withTenantSessionSpy = vi.spyOn(pgClient, "withTenantSession").mockRejectedValue(new Error("Connection refused"));

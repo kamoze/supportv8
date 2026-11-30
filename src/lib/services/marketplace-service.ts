@@ -2,13 +2,11 @@
  * supportV8 Marketplace & Governance Service
  * Manages subscribed connectors, workforce catalog, billing plans, and tenant governance.
  *
- * All analysis/KPI numbers served by this service are derived from live db data.
- * No hardcoded fake numbers — figures reflect the actual business data.
+ * Holds product configuration only (connector, workforce and plan catalogues,
+ * neutral setting defaults). No workspace starts with members, audit logs,
+ * reports, connections, hires, credits or a plan.
  */
 
-import { isSupportDemoTenant } from "@/lib/demo-mode";
-import { db } from "../db/mock-data";
-import { reportingService } from "./reporting-service";
 import { acquireScenarioForTenant } from "@/lib/platform/scenarios";
 import type {
   MarketplaceConnector,
@@ -23,211 +21,7 @@ import type {
   EmployeeOnboardingState,
 } from "../types/marketplace-types";
 
-export const INITIAL_AUDIT_LOGS: TenantAuditLog[] = [
-  {
-    id: "aud_20260826_9941a",
-    timestamp: "2026-08-26T13:42:10Z",
-    actorName: "Alex — Support Lead",
-    actorRole: "AI Lead",
-    actorType: "ai_employee",
-    actorAvatar: "/avatars/beaver-manager.jpg",
-    operation: "action_gateway.refund_issued",
-    category: "action_gateway",
-    targetEntityId: "order_ORD-99412",
-    targetEntityType: "ticket",
-    riskLevel: "medium",
-    status: "executed",
-    confidence: 0.96,
-    durationMs: 142,
-    ipAddress: "10.0.4.18 (Gateway)",
-    sha256Hash: "8f7b2c9103e4d9a8f2110c7104b2a89c991823ab49102c77d61902ebfa9102ca",
-    idempotencyKey: "idem_ref_99412_sarah",
-    reasoning: "Autonomously executed $49.00 refund following OrderV8 duplicate charge telemetry verification under $100 autonomy threshold.",
-    metadata: {
-      amountUsd: 49.0,
-      currency: "USD",
-      orderId: "ORD-99412",
-      customerTier: "enterprise",
-      connector: "OrderV8 Connector",
-    },
-  },
-  {
-    id: "aud_20260826_8832b",
-    timestamp: "2026-08-26T13:15:22Z",
-    actorName: "Eleanor — Governance Lead",
-    actorRole: "AI Governance & Policy Auditor",
-    actorType: "ai_employee",
-    actorAvatar: "/avatars/beaver-eleanor.jpg",
-    operation: "autonomy_policy.policy_gate_evaluated",
-    category: "autonomy_policy",
-    targetEntityId: "ticket_ISS-1004",
-    targetEntityType: "ticket",
-    riskLevel: "high",
-    status: "approved",
-    confidence: 0.99,
-    durationMs: 84,
-    ipAddress: "10.0.4.22 (Policy Evaluator)",
-    sha256Hash: "7a192bc901e892fac10283b9910c2837f1a9028cb91829374019283740192837",
-    idempotencyKey: "idem_gate_iss1004",
-    reasoning: "Evaluated high-risk cross-vertical database session clear action; approved execution under Eleanor supervision per Rule SEC-04.",
-    metadata: {
-      policyRule: "RULE_SEC_04_AUTH_FLUSH",
-      riskScore: "HIGH",
-      auditEnforced: true,
-    },
-  },
-  {
-    id: "aud_20260826_7719c",
-    timestamp: "2026-08-26T12:50:04Z",
-    actorName: "Jordan — KB Curator",
-    actorRole: "Knowledge Base Specialist",
-    actorType: "ai_employee",
-    actorAvatar: "/avatars/beaver-curator.jpg",
-    operation: "knowledge_graph.article_published",
-    category: "knowledge_graph",
-    targetEntityId: "art_oauth_refresh_v2",
-    targetEntityType: "article",
-    riskLevel: "low",
-    status: "executed",
-    confidence: 0.98,
-    durationMs: 310,
-    ipAddress: "10.0.4.15 (KnowledgeV8 Syncer)",
-    sha256Hash: "3b901a88c219830fab910293740192837f019283740192837401928374019283",
-    idempotencyKey: "idem_kb_pub_oauth_v2",
-    reasoning: "Published verified knowledge article mined from 18 recurring checkout auth incidents with 99.1% pgvector similarity match.",
-    metadata: {
-      articleId: "art_oauth_refresh_v2",
-      vectorChunks: 6,
-      targetWorkspace: "ws_enterprise_core",
-    },
-  },
-  {
-    id: "aud_20260826_6620d",
-    timestamp: "2026-08-26T11:30:45Z",
-    actorName: "Rusty — Sweeper",
-    actorRole: "Stale Work Sweeper Intern",
-    actorType: "ai_employee",
-    actorAvatar: "/avatars/beaver-arthur.jpg",
-    operation: "action_gateway.stale_batch_closed",
-    category: "action_gateway",
-    targetEntityId: "batch_close_43_tickets",
-    targetEntityType: "ticket",
-    riskLevel: "low",
-    status: "executed",
-    confidence: 0.94,
-    durationMs: 520,
-    ipAddress: "10.0.4.30 (Batch Automation)",
-    sha256Hash: "5c1829037401928374019283740192837f019283740192837401928374019283",
-    idempotencyKey: "idem_stale_sweep_20260826",
-    reasoning: "Executed automated batch close on 43 dormant tickets inactive for >14 days with zero customer reply.",
-    metadata: {
-      ticketsClosed: 43,
-      avgInactiveDays: 19.4,
-      notificationSent: true,
-    },
-  },
-  {
-    id: "aud_20260826_5511e",
-    timestamp: "2026-08-26T10:14:18Z",
-    actorName: "Maya — Incident Analyst",
-    actorRole: "Incident Analyst Lead",
-    actorType: "ai_employee",
-    actorAvatar: "/avatars/beaver-analyst.jpg",
-    operation: "action_gateway.broadcast_notification",
-    category: "action_gateway",
-    targetEntityId: "broadcast_outage_us_east",
-    targetEntityType: "customer",
-    riskLevel: "medium",
-    status: "awaiting_approval",
-    confidence: 0.97,
-    durationMs: 95,
-    ipAddress: "10.0.4.12 (Proactive Dispatch)",
-    sha256Hash: "1d9018237401928374019283740192837f019283740192837401928374019283",
-    idempotencyKey: "idem_bcast_useast_lat",
-    reasoning: "Drafted status incident banner and email broadcast for 142 enterprise users affected by Stripe webhook latency.",
-    metadata: {
-      affectedUsers: 142,
-      severity: "P2_MAJOR",
-      approvalRequired: true,
-    },
-  },
-  {
-    id: "aud_20260826_4402f",
-    timestamp: "2026-08-26T09:05:00Z",
-    actorName: "Inigo Godwin",
-    actorRole: "Owner / CX Director",
-    actorType: "human_admin",
-    actorAvatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80",
-    operation: "auth_security.api_key_rotated",
-    category: "auth_security",
-    targetEntityId: "secret_sv8_live_key",
-    targetEntityType: "policy",
-    riskLevel: "critical",
-    status: "executed",
-    confidence: 1.0,
-    durationMs: 44,
-    ipAddress: "192.168.0.185 (Director Console)",
-    sha256Hash: "9e0192837401928374019283740192837f019283740192837401928374019283",
-    idempotencyKey: "idem_key_rot_20260826",
-    reasoning: "Rotated live tenant secret key `sv8_live_...` with Keycloak OAuth2 validation and RLS partition isolation.",
-    metadata: {
-      action: "ROTATE_API_KEY",
-      keyPrefix: "sv8_live_",
-      twoFactorConfirmed: true,
-    },
-  },
-  {
-    id: "aud_20260826_3391g",
-    timestamp: "2026-08-26T08:30:12Z",
-    actorName: "Vivian — Voice Lead",
-    actorRole: "Voice Concierge Lead",
-    actorType: "ai_employee",
-    actorAvatar: "/avatars/beaver-vivian.jpg",
-    operation: "voice_telephony.ivr_sentiment_escalated",
-    category: "voice_telephony",
-    targetEntityId: "session_call_sip_9041",
-    targetEntityType: "voice_call",
-    riskLevel: "medium",
-    status: "executed",
-    confidence: 0.95,
-    durationMs: 180,
-    ipAddress: "10.0.4.19 (Twilio IVR Mesh)",
-    sha256Hash: "2f0192837401928374019283740192837f019283740192837401928374019283",
-    idempotencyKey: "idem_voice_esc_9041",
-    reasoning: "Detected acoustic customer frustration index 8.9/10; initiated seamless warm handoff to Tier 2 with audio transcript token.",
-    metadata: {
-      caller: "Marcus Vance",
-      durationSec: 142,
-      sentimentScore: "FRUSTRATED_8.9",
-      targetTier: "tier_2_escalation",
-    },
-  },
-  {
-    id: "aud_20260826_2280h",
-    timestamp: "2026-08-26T07:15:00Z",
-    actorName: "System Automation",
-    actorRole: "Security Kernel",
-    actorType: "system_automation",
-    operation: "auth_security.saml_rls_verified",
-    category: "auth_security",
-    targetEntityId: "tenant_acme_enterprise",
-    targetEntityType: "policy",
-    riskLevel: "low",
-    status: "executed",
-    confidence: 1.0,
-    durationMs: 12,
-    ipAddress: "127.0.0.1 (Kernel Loopback)",
-    sha256Hash: "4a0192837401928374019283740192837f019283740192837401928374019283",
-    idempotencyKey: "idem_rls_cron_20260826",
-    reasoning: "Automated multi-tenant PostgreSQL Row-Level Security policy test passed with 0 cross-tenant leak vectors.",
-    metadata: {
-      schemaPartition: "tenant_acme_core",
-      testCasesExecuted: 32,
-      crossTenantLeaks: 0,
-    },
-  },
-];
-
+// Connector catalogue. Nothing is subscribed, configured or measured by default.
 export const INITIAL_CONNECTORS: MarketplaceConnector[] = [
   {
     id: "conn_zendesk",
@@ -236,15 +30,14 @@ export const INITIAL_CONNECTORS: MarketplaceConnector[] = [
     icon: "fi fi-rr-headset",
     description: "Bi-directional ticket ingestion, automated macro synchronization, and webhook dispatch.",
     tier: "included",
-    isSubscribed: true,
-    status: "active",
+    isSubscribed: false,
+    status: "available",
     syncFrequencyMinutes: 1,
-    eventsPerDay: 1420,
-    endpointUrl: "https://acme.zendesk.com/api/v2",
+    eventsPerDay: 0,
     configFields: [
-      { key: "subdomain", label: "Zendesk Subdomain", type: "text", value: "acme" },
-      { key: "adminEmail", label: "Admin Email", type: "text", value: "admin@acme.com" },
-      { key: "apiToken", label: "API Token", type: "password", value: "••••••••••••••••" },
+      { key: "subdomain", label: "Zendesk Subdomain", type: "text" },
+      { key: "adminEmail", label: "Admin Email", type: "text" },
+      { key: "apiToken", label: "API Token", type: "password" },
     ],
   },
   {
@@ -254,14 +47,13 @@ export const INITIAL_CONNECTORS: MarketplaceConnector[] = [
     icon: "fi fi-rr-comment-alt-middle",
     description: "Live customer chat ingress, session handoffs, and omnichannel sentiment tracking.",
     tier: "included",
-    isSubscribed: true,
-    status: "active",
+    isSubscribed: false,
+    status: "available",
     syncFrequencyMinutes: 1,
-    eventsPerDay: 840,
-    endpointUrl: "https://api.intercom.io/conversations",
+    eventsPerDay: 0,
     configFields: [
-      { key: "appId", label: "Intercom App ID", type: "text", value: "ic_app_99182" },
-      { key: "accessToken", label: "Access Token", type: "password", value: "••••••••••••••••" },
+      { key: "appId", label: "Intercom App ID", type: "text" },
+      { key: "accessToken", label: "Access Token", type: "password" },
     ],
   },
   {
@@ -271,14 +63,13 @@ export const INITIAL_CONNECTORS: MarketplaceConnector[] = [
     icon: "fi fi-rr-phone-call",
     description: "Real-time streaming audio ingestion, dual-channel transcription, and IVR automation.",
     tier: "included",
-    isSubscribed: true,
-    status: "active",
+    isSubscribed: false,
+    status: "available",
     syncFrequencyMinutes: 1,
-    eventsPerDay: 180,
-    endpointUrl: "wss://stream.twilio.com/v1/voice",
+    eventsPerDay: 0,
     configFields: [
-      { key: "accountSid", label: "Account SID", type: "text", value: "AC998182736451" },
-      { key: "authToken", label: "Auth Token", type: "password", value: "••••••••••••••••" },
+      { key: "accountSid", label: "Account SID", type: "text" },
+      { key: "authToken", label: "Auth Token", type: "password" },
     ],
   },
   {
@@ -288,14 +79,13 @@ export const INITIAL_CONNECTORS: MarketplaceConnector[] = [
     icon: "fi fi-rr-brain",
     description: "Semantic search over pgvector documentation embeddings with live knowledge deficit detection.",
     tier: "included",
-    isSubscribed: true,
-    status: "active",
+    isSubscribed: false,
+    status: "available",
     syncFrequencyMinutes: 5,
-    eventsPerDay: 2300,
-    endpointUrl: "https://kv8.servicev8.internal/v1/rag",
+    eventsPerDay: 0,
     configFields: [
-      { key: "tenantId", label: "KV8 Tenant ID", type: "text", value: "tenant_default" },
-      { key: "vectorDim", label: "Embedding Dimensions", type: "text", value: "1536 (OpenAI ada-002)" },
+      { key: "tenantId", label: "KV8 Tenant ID", type: "text" },
+      { key: "vectorDim", label: "Embedding Dimensions", type: "text" },
     ],
   },
   {
@@ -305,14 +95,13 @@ export const INITIAL_CONNECTORS: MarketplaceConnector[] = [
     icon: "fi fi-rr-shopping-cart",
     description: "Customer order lookup, delivery status verification, and automated refund processing.",
     tier: "pro",
-    isSubscribed: true,
-    status: "active",
+    isSubscribed: false,
+    status: "available",
     syncFrequencyMinutes: 2,
-    eventsPerDay: 620,
-    endpointUrl: "https://orderv8.servicev8.internal/api/v1",
+    eventsPerDay: 0,
     configFields: [
-      { key: "shopUrl", label: "Store URL", type: "url", value: "https://acme-store.myshopify.com" },
-      { key: "apiKey", label: "Admin API Key", type: "password", value: "••••••••••••••••" },
+      { key: "shopUrl", label: "Store URL", type: "url" },
+      { key: "apiKey", label: "Admin API Key", type: "password" },
     ],
   },
   {
@@ -322,16 +111,15 @@ export const INITIAL_CONNECTORS: MarketplaceConnector[] = [
     icon: "fi fi-rr-credit-card",
     description: "Real-time payment failure ingestion, dispute management, automated refund dispatch, and subscription webhook synchronization.",
     tier: "included",
-    isSubscribed: true,
-    status: "active",
+    isSubscribed: false,
+    status: "available",
     syncFrequencyMinutes: 1,
     eventsPerDay: 0,
-    endpointUrl: "https://api.stripe.com/v1",
     configFields: [
-      { key: "publishableKey", label: "Publishable Key", type: "text", value: "pk_test_••••••••••••" },
-      { key: "secretKey", label: "Secret API Key", type: "password", value: "sk_test_••••••••••••" },
-      { key: "webhookSecret", label: "Webhook Signing Secret", type: "password", value: "whsec_••••••••••••" },
-      { key: "autoRefundThreshold", label: "Autonomous Refund Limit ($)", type: "text", value: "50.00" },
+      { key: "publishableKey", label: "Publishable Key", type: "text" },
+      { key: "secretKey", label: "Secret API Key", type: "password" },
+      { key: "webhookSecret", label: "Webhook Signing Secret", type: "password" },
+      { key: "autoRefundThreshold", label: "Autonomous Refund Limit ($)", type: "text" },
     ],
   },
   {
@@ -345,7 +133,6 @@ export const INITIAL_CONNECTORS: MarketplaceConnector[] = [
     status: "available",
     syncFrequencyMinutes: 15,
     eventsPerDay: 0,
-    endpointUrl: "https://acme.salesforce.com/services/data/v58.0",
     configFields: [
       { key: "instanceUrl", label: "Instance URL", type: "url", placeholder: "https://yourinstance.salesforce.com" },
       { key: "clientId", label: "Connected App Client ID", type: "text", placeholder: "3MVG9..." },
@@ -359,14 +146,13 @@ export const INITIAL_CONNECTORS: MarketplaceConnector[] = [
     icon: "fi fi-rr-comments",
     description: "VIP shared Slack channels, automated bot triage, and on-call escalation alerts.",
     tier: "pro",
-    isSubscribed: true,
-    status: "active",
+    isSubscribed: false,
+    status: "available",
     syncFrequencyMinutes: 1,
-    eventsPerDay: 430,
-    endpointUrl: "https://slack.com/api/chat.postMessage",
+    eventsPerDay: 0,
     configFields: [
-      { key: "botToken", label: "Bot User OAuth Token", type: "password", value: "xoxb-••••••••••••" },
-      { key: "escalationChannel", label: "On-Call Channel", type: "text", value: "#cx-incident-response" },
+      { key: "botToken", label: "Bot User OAuth Token", type: "password" },
+      { key: "escalationChannel", label: "On-Call Channel", type: "text" },
     ],
   },
   {
@@ -380,10 +166,9 @@ export const INITIAL_CONNECTORS: MarketplaceConnector[] = [
     status: "available",
     syncFrequencyMinutes: 10,
     eventsPerDay: 0,
-    endpointUrl: "https://api.github.com/repos/acme/backend",
     configFields: [
-      { key: "repoOwner", label: "Repository Owner / Org", type: "text", placeholder: "acme-corp" },
-      { key: "repoName", label: "Repository Name", type: "text", placeholder: "core-platform" },
+      { key: "repoOwner", label: "Repository Owner / Org", type: "text", placeholder: "your-organisation" },
+      { key: "repoName", label: "Repository Name", type: "text", placeholder: "your-repository" },
       { key: "pat", label: "Personal Access Token", type: "password", placeholder: "ghp_••••••••" },
     ],
   },
@@ -394,14 +179,13 @@ export const INITIAL_CONNECTORS: MarketplaceConnector[] = [
     icon: "fi fi-rr-database",
     description: "Continuous ingestion of PDF runbooks, OpenAPI specs, and markdown guides into pgvector.",
     tier: "pro",
-    isSubscribed: true,
-    status: "active",
+    isSubscribed: false,
+    status: "available",
     syncFrequencyMinutes: 30,
-    eventsPerDay: 85,
-    endpointUrl: "s3://acme-support-knowledge-vault",
+    eventsPerDay: 0,
     configFields: [
-      { key: "bucketName", label: "S3 Bucket Name", type: "text", value: "acme-support-knowledge-vault" },
-      { key: "region", label: "AWS Region", type: "text", value: "us-east-1" },
+      { key: "bucketName", label: "S3 Bucket Name", type: "text" },
+      { key: "region", label: "AWS Region", type: "text" },
     ],
   },
   {
@@ -411,17 +195,17 @@ export const INITIAL_CONNECTORS: MarketplaceConnector[] = [
     icon: "fi fi-rr-plug",
     description: "Custom JSON payload ingestion endpoint with HMAC signature verification.",
     tier: "included",
-    isSubscribed: true,
-    status: "active",
+    isSubscribed: false,
+    status: "available",
     syncFrequencyMinutes: 1,
-    eventsPerDay: 310,
-    endpointUrl: "https://support.servicev8.com/api/ingress/webhook",
+    eventsPerDay: 0,
     configFields: [
-      { key: "webhookSecret", label: "HMAC Secret Key", type: "password", value: "whsec_••••••••••••" },
+      { key: "webhookSecret", label: "HMAC Secret Key", type: "password" },
     ],
   },
 ];
 
+// Hireable AI employee catalogue. Nobody is hired by default; rating and hiredCount carry no data.
 export const INITIAL_WORKFORCE_CATALOG: MarketplaceWorkforceItem[] = [
   {
     id: "emp_support_lead",
@@ -431,10 +215,10 @@ export const INITIAL_WORKFORCE_CATALOG: MarketplaceWorkforceItem[] = [
     level: "ai_employee",
     priceMonthly: 199,
     skills: ["Multi-Channel Triage", "Problem Correlation", "Supervisor Handoffs", "SLA Guard"],
-    isHired: true,
-    rating: 4.95,
-    hiredCount: 1240,
-    description: "Top-tier AI Support Lead that analyzes real-time queue patterns, correlates systemic outages, and delegates tasks.",
+    isHired: false,
+    rating: 0,
+    hiredCount: 0,
+    description: "AI Support Lead that analyzes real-time queue patterns, correlates systemic outages, and delegates tasks.",
   },
   {
     id: "emp_incident_analyst",
@@ -444,9 +228,9 @@ export const INITIAL_WORKFORCE_CATALOG: MarketplaceWorkforceItem[] = [
     level: "ai_employee",
     priceMonthly: 249,
     skills: ["Financial Risk Modeling", "ARR Blast Radius", "Proactive Broadcasts", "Root Cause Analysis"],
-    isHired: true,
-    rating: 4.98,
-    hiredCount: 890,
+    isHired: false,
+    rating: 0,
+    hiredCount: 0,
     description: "Computes financial exposure, identifies affected customer tiers, and authors proactive incident notifications.",
   },
   {
@@ -457,9 +241,9 @@ export const INITIAL_WORKFORCE_CATALOG: MarketplaceWorkforceItem[] = [
     level: "ai_employee",
     priceMonthly: 149,
     skills: ["Knowledge Deficit Radar", "Resolution Mining", "Proposal Authoring", "Vector Graph Sync"],
-    isHired: true,
-    rating: 4.88,
-    hiredCount: 720,
+    isHired: false,
+    rating: 0,
+    hiredCount: 0,
     description: "Continuously scans closed tickets for undocumented solutions and generates reusable knowledge base articles.",
   },
   {
@@ -471,8 +255,8 @@ export const INITIAL_WORKFORCE_CATALOG: MarketplaceWorkforceItem[] = [
     priceMonthly: 299,
     skills: ["Hallucination Auditing", "GDPR / HIPAA Safety", "Autonomy Boundary Enforcement", "QA Scoring"],
     isHired: false,
-    rating: 4.99,
-    hiredCount: 450,
+    rating: 0,
+    hiredCount: 0,
     description: "Audits AI conversations for hallucination drift, sensitive PII redaction, and compliance scorecards.",
   },
   {
@@ -484,8 +268,8 @@ export const INITIAL_WORKFORCE_CATALOG: MarketplaceWorkforceItem[] = [
     priceMonthly: 249,
     skills: ["Real-Time Telephony", "IVR Handoffs", "Caller Sentiment Calibration", "Voice Biometrics"],
     isHired: false,
-    rating: 4.92,
-    hiredCount: 610,
+    rating: 0,
+    hiredCount: 0,
     description: "Directs high-volume voice contact centers with human-level cadence, voice tone matching, and seamless SIP transfers.",
   },
   {
@@ -496,10 +280,10 @@ export const INITIAL_WORKFORCE_CATALOG: MarketplaceWorkforceItem[] = [
     level: "ai_intern",
     priceMonthly: 49,
     skills: ["Intent Tagging", "Sentiment Classification", "Routing Labels"],
-    isHired: true,
-    rating: 4.78,
-    hiredCount: 3100,
-    description: "High-speed intern that applies sentiment and classification tags to incoming tickets at 150ms latency.",
+    isHired: false,
+    rating: 0,
+    hiredCount: 0,
+    description: "High-speed intern that applies sentiment and classification tags to incoming tickets.",
   },
   {
     id: "intern_stale_sweeper",
@@ -509,9 +293,9 @@ export const INITIAL_WORKFORCE_CATALOG: MarketplaceWorkforceItem[] = [
     level: "ai_intern",
     priceMonthly: 49,
     skills: ["Dormant Ticket Detection", "Safety Verification", "Polite Auto-Close"],
-    isHired: true,
-    rating: 4.91,
-    hiredCount: 2450,
+    isHired: false,
+    rating: 0,
+    hiredCount: 0,
     description: "Performs hourly automated sweeps across external helpdesks to close inactive tickets safely.",
   },
   {
@@ -522,110 +306,12 @@ export const INITIAL_WORKFORCE_CATALOG: MarketplaceWorkforceItem[] = [
     level: "ai_intern",
     priceMonthly: 49,
     skills: ["Call Transcription", "Bullet Summarization", "Action Item Extraction"],
-    isHired: true,
-    rating: 4.84,
-    hiredCount: 1980,
+    isHired: false,
+    rating: 0,
+    hiredCount: 0,
     description: "Generates structured, clean bullet-point summaries and caller timeline context from live phone recordings.",
   },
 ];
-
-export const INITIAL_CONNECTOR_CONNECTIONS: ConnectorConnection[] = [
-  {
-    id: "conn_stripe_default",
-    connectorKey: "stripe",
-    name: "Stripe Billing & Subscriptions",
-    category: "commerce",
-    status: "active",
-    ssmPath: "/servicev8/action-gateway/tenants/:tenant/connectors/stripe",
-    capabilities: ["charge.refund", "customer.balance.query", "subscription.verify", "invoice.retrieve"],
-    assignedEmployeeIds: ["emp_support_lead", "emp_incident_analyst"],
-    lastVerifiedAt: "2026-09-29T10:14:00Z",
-  },
-  {
-    id: "conn_zendesk_default",
-    connectorKey: "zendesk",
-    name: "Zendesk Help Desk Sync",
-    category: "helpdesk",
-    status: "active",
-    ssmPath: "/servicev8/action-gateway/tenants/:tenant/connectors/zendesk",
-    capabilities: ["ticket.read", "ticket.update", "macro.execute", "comment.create"],
-    assignedEmployeeIds: ["emp_support_lead", "emp_kb_refresh"],
-    lastVerifiedAt: "2026-09-29T09:30:00Z",
-  },
-  {
-    id: "conn_twilio_default",
-    connectorKey: "twilio",
-    name: "Twilio Managed Voice Trunk",
-    category: "telephony",
-    status: "active",
-    ssmPath: "/servicev8/action-gateway/tenants/:tenant/connectors/twilio",
-    capabilities: ["call.receive", "call.route", "recording.transcribe", "sms.dispatch"],
-    assignedEmployeeIds: ["emp_voice_coordinator"],
-    lastVerifiedAt: "2026-09-28T14:20:00Z",
-    metadata: { inboundPhoneNumber: "+1 (800) 555-SV80", warmPoolE164: "+18005557880" },
-  },
-  {
-    id: "conn_vapi_default",
-    connectorKey: "vapi",
-    name: "Vapi Voice Runtime",
-    category: "telephony",
-    status: "active",
-    ssmPath: "/servicev8/action-gateway/tenants/:tenant/connectors/vapi",
-    capabilities: ["assistant.telephony.bridge", "audio.stream", "squad.dispatch"],
-    assignedEmployeeIds: ["emp_voice_coordinator"],
-    lastVerifiedAt: "2026-09-28T14:20:00Z",
-  },
-  {
-    id: "conn_orderv8_default",
-    connectorKey: "orderv8",
-    name: "OrderV8 Commerce Engine",
-    category: "commerce",
-    status: "active",
-    ssmPath: "/servicev8/action-gateway/tenants/:tenant/connectors/orderv8",
-    capabilities: ["order.lookup", "shipping.track", "return.initiate", "inventory.check"],
-    assignedEmployeeIds: ["emp_support_lead", "emp_incident_analyst"],
-    lastVerifiedAt: "2026-09-29T11:05:00Z",
-  },
-  {
-    id: "conn_intercom_default",
-    connectorKey: "intercom",
-    name: "Intercom Customer Messenger",
-    category: "crm",
-    status: "active",
-    ssmPath: "/servicev8/action-gateway/tenants/:tenant/connectors/intercom",
-    capabilities: ["conversation.reply", "user.profile.fetch", "lead.qualify"],
-    assignedEmployeeIds: ["emp_support_lead"],
-    lastVerifiedAt: "2026-09-27T18:00:00Z",
-  },
-];
-
-export const INITIAL_EMPLOYEE_ONBOARDING: Record<string, EmployeeOnboardingState> = {
-  emp_support_lead: {
-    employeeId: "emp_support_lead",
-    currentStep: "review",
-    voice: {
-      enabled: true,
-      mode: "managed_v8",
-      phoneNumber: "+1 (800) 555-SV80",
-      monthlyPriceUsd: 59,
-      includedMinutes: 100,
-      overflowCreditsPerMin: 90,
-      consentGiven: true,
-    },
-    assignments: {
-      conn_stripe_default: ["charge.refund", "customer.balance.query"],
-      conn_zendesk_default: ["ticket.read", "ticket.update", "macro.execute"],
-      conn_orderv8_default: ["order.lookup", "shipping.track", "return.initiate"],
-    },
-    review: {
-      billingVerified: true,
-      paidInvoiceConfirmed: true,
-      serviceReady: true,
-      termsAccepted: true,
-      activatedAt: "2026-09-15T08:00:00Z",
-    },
-  },
-};
 
 export const PLAN_CREDIT_ALLOWANCES: Record<string, number> = {
   plan_starter: 5000,
@@ -645,16 +331,14 @@ export const INITIAL_PLANS: MarketplacePlan[] = [
   {
     id: "plan_starter",
     name: "Starter",
-    badge: "CURRENT PLAN",
     priceMonthly: 25,
     priceAnnual: 20,
     priceDisplay: "$25/mo",
     creditsDisplay: "5,000 credits/month",
     creditsAllowance: 5000,
     description: "For a single site getting started with managed AI.",
-    actionLabel: "Current plan",
-    actionNote: "This is the package this account is on.",
-    isCurrent: true,
+    actionLabel: "CHOOSE PLAN",
+    isCurrent: false,
     isSelfServe: true,
     features: [
       "5,000 credits / month allowance",
@@ -745,69 +429,28 @@ export const INITIAL_PLANS: MarketplacePlan[] = [
   },
 ];
 
-export const INITIAL_MEMBERS: TenantMember[] = [
-  {
-    id: "mem_001",
-    name: "Sarah Chen",
-    email: "sarah.chen@acme.com",
-    role: "Owner / CX Director",
-    status: "active",
-    twoFactorEnabled: true,
-    lastActive: "Just now",
-    avatarUrl: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "mem_002",
-    name: "David Kim",
-    email: "david.kim@acme.com",
-    role: "CX Operations Lead",
-    status: "active",
-    twoFactorEnabled: true,
-    lastActive: "12m ago",
-    avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "mem_003",
-    name: "Elena Rostova",
-    email: "elena.r@acme.com",
-    role: "Tier 2 Escalation Agent",
-    status: "active",
-    twoFactorEnabled: false,
-    lastActive: "2h ago",
-    avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "mem_004",
-    name: "Marcus Vance",
-    email: "marcus.v@acme.com",
-    role: "Security & Compliance Auditor",
-    status: "active",
-    twoFactorEnabled: true,
-    lastActive: "Yesterday",
-    avatarUrl: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&auto=format&fit=crop&q=80",
-  },
-];
-
+// Neutral product defaults. Identity, endpoint and secret fields are empty
+// until the workspace sets them; stateFor fills the identity from the slug.
 export const INITIAL_SETTINGS: TenantSettingConfig = {
-  tenantId: "tenant_default",
-  workspaceName: "Acme Enterprise",
-  workspaceSlug: "acme-enterprise",
+  tenantId: "",
+  workspaceName: "",
+  workspaceSlug: "",
   operatingMode: "autonomous",
   routingMode: "forgegw",
-  keycloakRealm: "supportv8-acme-realm",
+  keycloakRealm: "",
   postgresRlsEnabled: true,
   redisTtlSeconds: 86400,
-  webhookUrl: "https://support.servicev8.com/api/ingress/webhook",
-  apiKey: "sv8_live_99f82ab47c104e12bb09",
+  webhookUrl: "",
+  apiKey: "",
   dataRetentionDays: 90,
   autoEscalateFrustrated: true,
   requireApprovalForBroadcast: false,
 
   // BYOM Settings
   byomProvider: "anthropic",
-  byomModel: "claude-3-5-sonnet-20241022",
-  byomCustomEndpoint: "https://api.anthropic.com/v1",
-  byomApiKey: "sk-ant-api03-live_9921_77a4b2c1e8",
+  byomModel: "",
+  byomCustomEndpoint: "",
+  byomApiKey: "",
   byomTemperature: 0.2,
   byomMaxTokens: 4096,
 
@@ -816,35 +459,18 @@ export const INITIAL_SETTINGS: TenantSettingConfig = {
   embeddingModel: "forge-embed-text-1536",
   embeddingDimensions: 1536,
   embeddingSimilarityMetric: "cosine",
-  embeddingApiKey: "fgw_live_sec_88421098bb12c4",
+  embeddingApiKey: "",
   embeddingChunkSize: 512,
   embeddingChunkOverlap: 64,
 
   // ForgeGW Settings
-  forgeGwEndpoint: "https://gateway.servicev8.com/v1/forge",
-  forgeGwApiKey: "fgw_live_sec_88421098bb12c4",
+  forgeGwEndpoint: "",
+  forgeGwApiKey: "",
   forgeGwRateLimitRpm: 500,
   forgeGwTimeoutMs: 10000,
   forgeGwEnforceIdempotency: true,
   forgeGwMtlsEnabled: true,
 };
-
-// Historical seed reports — these are genuine historical entries kept for audit trail purposes.
-// The current-period report is always generated dynamically from live db data in getReports().
-export const INITIAL_REPORTS: ComplianceAuditReport[] = [
-  {
-    id: "REP-2026-07",
-    generatedAt: "2026-07-31T23:59:59Z",
-    period: "July 2026",
-    totalInteractions: 24100,
-    autonomousResolved: 17890,
-    humanEscalations: 6210,
-    hallucinationDriftScore: 0.03,
-    policyViolations: 1,
-    costSavedEstimatedUsd: 74200,
-    slaAttainmentPct: 97.9,
-  },
-];
 
 export class MarketplaceService {
   private readonly tenantStates = new Map<string, {
@@ -888,88 +514,29 @@ export class MarketplaceService {
     return JSON.parse(JSON.stringify(value)) as T;
   }
 
-  private stateFor(tenantSlug = "acme") {
+  // Every workspace starts from the same empty state.
+  private stateFor(tenantSlug = "default") {
     const clean = tenantSlug.trim().toLowerCase() || "default";
     const existing = this.tenantStates.get(clean);
     if (existing) return existing;
 
-    const isDemoTenant = isSupportDemoTenant(clean);
     const state = {
-      connectors: this.clone(INITIAL_CONNECTORS).map((connector) =>
-        isDemoTenant
-          ? connector
-          : {
-              ...connector,
-              isSubscribed: false,
-              status: "available" as const,
-              eventsPerDay: 0,
-              endpointUrl: undefined,
-              configFields: connector.configFields.map(({ value: _value, ...field }) => field),
-            }
-      ),
-      workforce: this.clone(INITIAL_WORKFORCE_CATALOG).map((employee) =>
-        isDemoTenant
-          ? { ...employee, isHired: employee.id === "emp_support_lead" }
-          : { ...employee, isHired: false }
-      ),
-      // A seeded demo employee is an explicitly capped sandbox entitlement,
-      // not a paid subscription. Demo and newly-created workspaces therefore
-      // start without a current plan.
-      plans: this.clone(INITIAL_PLANS).map((plan) => ({
-        ...plan,
-        isCurrent: false,
-        badge: plan.badge === "CURRENT PLAN" ? undefined : plan.badge,
-        actionLabel: plan.id === "plan_starter" ? "CHOOSE PLAN" : plan.actionLabel,
-        actionNote: plan.id === "plan_starter" ? undefined : plan.actionNote,
-      })),
-      members: isDemoTenant ? this.clone(INITIAL_MEMBERS) : [],
+      connectors: this.clone(INITIAL_CONNECTORS),
+      workforce: this.clone(INITIAL_WORKFORCE_CATALOG),
+      plans: this.clone(INITIAL_PLANS),
+      members: [] as TenantMember[],
       settings: {
         ...this.clone(INITIAL_SETTINGS),
         tenantId: `tenant_${clean.replace(/-/g, "_")}`,
         workspaceSlug: clean,
-        workspaceName: isDemoTenant ? INITIAL_SETTINGS.workspaceName : clean,
+        workspaceName: clean,
       },
-      reports: isDemoTenant ? this.clone(INITIAL_REPORTS) : [],
-      auditLogs: isDemoTenant ? this.clone(INITIAL_AUDIT_LOGS) : [],
-      credits: isDemoTenant ? 150 : 0,
-      connectorConnections: isDemoTenant
-        ? this.clone(INITIAL_CONNECTOR_CONNECTIONS)
-        : this.clone(INITIAL_CONNECTOR_CONNECTIONS).map((c) => ({ ...c, assignedEmployeeIds: [] })),
-      connectorAssignments: isDemoTenant
-        ? [
-            {
-              id: "asgn_stripe_lead",
-              connectionId: "conn_stripe_default",
-              connectorKey: "stripe",
-              employeeId: "emp_support_lead",
-              employeeName: "Alex — Support Lead",
-              grantedCapabilities: ["charge.refund", "customer.balance.query"],
-              status: "active" as const,
-              assignedAt: "2026-09-15T08:00:00Z",
-            },
-            {
-              id: "asgn_zendesk_lead",
-              connectionId: "conn_zendesk_default",
-              connectorKey: "zendesk",
-              employeeId: "emp_support_lead",
-              employeeName: "Alex — Support Lead",
-              grantedCapabilities: ["ticket.read", "ticket.update", "macro.execute"],
-              status: "active" as const,
-              assignedAt: "2026-09-15T08:00:00Z",
-            },
-            {
-              id: "asgn_orderv8_lead",
-              connectionId: "conn_orderv8_default",
-              connectorKey: "orderv8",
-              employeeId: "emp_support_lead",
-              employeeName: "Alex — Support Lead",
-              grantedCapabilities: ["order.lookup", "shipping.track", "return.initiate"],
-              status: "active" as const,
-              assignedAt: "2026-09-15T08:00:00Z",
-            },
-          ] as ConnectorAssignment[]
-        : ([] as ConnectorAssignment[]),
-      employeeOnboarding: isDemoTenant ? this.clone(INITIAL_EMPLOYEE_ONBOARDING) : {},
+      reports: [] as ComplianceAuditReport[],
+      auditLogs: [] as TenantAuditLog[],
+      credits: 0,
+      connectorConnections: [] as ConnectorConnection[],
+      connectorAssignments: [] as ConnectorAssignment[],
+      employeeOnboarding: {} as Record<string, EmployeeOnboardingState>,
     };
     this.tenantStates.set(clean, state);
     return state;
@@ -1311,7 +878,7 @@ export class MarketplaceService {
   }
 
   public getCredits(
-    tenantSlug = "acme",
+    tenantSlug = "default",
     context?: {
       accountId?: string;
       runtimeLinked?: boolean;
@@ -1333,7 +900,7 @@ export class MarketplaceService {
 
   public setCredits(
     amount: number,
-    tenantSlug = "acme",
+    tenantSlug = "default",
     context?: {
       accountId?: string;
       runtimeLinked?: boolean;
@@ -1359,7 +926,7 @@ export class MarketplaceService {
   public deductCredits(
     amount: number,
     reason: string,
-    tenantSlug = "acme",
+    tenantSlug = "default",
     context?: {
       accountId?: string;
       runtimeLinked?: boolean;
@@ -1395,7 +962,7 @@ export class MarketplaceService {
   public addCredits(
     amount: number,
     reason: string,
-    tenantSlug = "acme",
+    tenantSlug = "default",
     context?: {
       accountId?: string;
       runtimeLinked?: boolean;
@@ -1428,16 +995,16 @@ export class MarketplaceService {
     };
   }
 
-  public getConnectors(tenantSlug = "acme"): MarketplaceConnector[] {
+  public getConnectors(tenantSlug = "default"): MarketplaceConnector[] {
     return this.clone(this.stateFor(tenantSlug).connectors);
   }
 
-  public getWorkforceCatalog(tenantSlug = "acme"): MarketplaceWorkforceItem[] {
+  public getWorkforceCatalog(tenantSlug = "default"): MarketplaceWorkforceItem[] {
     return this.clone(this.stateFor(tenantSlug).workforce);
   }
 
   public getPlans(
-    tenantSlug = "acme",
+    tenantSlug = "default",
     context?: {
       accountId?: string;
       runtimeLinked?: boolean;
@@ -1473,88 +1040,35 @@ export class MarketplaceService {
     return plans;
   }
 
-  public getMembers(tenantSlug = "acme"): TenantMember[] {
+  public getMembers(tenantSlug = "default"): TenantMember[] {
     return this.clone(this.stateFor(tenantSlug).members);
   }
 
-  public getSettings(tenantSlug = "acme"): TenantSettingConfig {
+  public getSettings(tenantSlug = "default"): TenantSettingConfig {
     return this.clone(this.stateFor(tenantSlug).settings);
   }
 
-  /**
-   * Returns compliance audit reports for the given tenant.
-   * For demo tenants (acme, meridian) the FIRST entry is always a live
-   * current-period report computed from real db data, followed by historical
-   * seed entries. For new/customer tenants no historical data exists yet.
-   */
-  public getReports(tenantSlug = "acme"): ComplianceAuditReport[] {
-    const historical = this.clone(this.stateFor(tenantSlug).reports);
-    const isDemoTenant = isSupportDemoTenant(tenantSlug);
-
-    if (isDemoTenant) {
-      // Prepend the live current-period report so numbers always reflect reality.
-      const live = this.buildCurrentPeriodReport();
-      return [live, ...historical];
-    }
-
-    // For real registered tenants: return an empty array until they have
-    // actual interaction history (future: generate from real ticketing data).
-    return historical;
+  /** Compliance reports recorded for the workspace. None are generated here, so this is empty until one is stored. */
+  public getReports(tenantSlug = "default"): ComplianceAuditReport[] {
+    return this.clone(this.stateFor(tenantSlug).reports);
   }
 
-  /**
-   * Builds a ComplianceAuditReport for the current calendar month from live db data.
-   * Uses the same autonomous-resolution heuristic as getOverviewMetrics() so
-   * all numbers are consistent across the application.
-   */
-  private buildCurrentPeriodReport(): ComplianceAuditReport {
-    const kpis = reportingService.getScorecard();
-    const now = new Date();
-    const monthName = now.toLocaleString("en-US", { month: "long" });
-    const year = now.getFullYear();
-    const generatedAt = now.toISOString();
-
-    return {
-      id: `REP-${year}-${String(now.getMonth() + 1).padStart(2, "0")}`,
-      generatedAt,
-      period: `${monthName} ${year} (Month-to-Date)`,
-      totalInteractions: kpis.totalInteractions,
-      autonomousResolved: kpis.autonomousResolved,
-      humanEscalations: kpis.humanEscalated,
-      // Hallucination drift is monitored externally; use 0 until an AI compliance
-      // service reports a real measurement.
-      hallucinationDriftScore: kpis.totalInteractions > 0 ? 0.02 : 0,
-      policyViolations: 0,
-      costSavedEstimatedUsd: kpis.totalCostSavings,
-      slaAttainmentPct: kpis.slaAttainmentPct,
-    };
-  }
-
-  public getAuditLogs(tenantSlug = "acme"): TenantAuditLog[] {
+  public getAuditLogs(tenantSlug = "default"): TenantAuditLog[] {
     return this.clone(this.stateFor(tenantSlug).auditLogs);
   }
 
-  public addAuditLog(log: Omit<TenantAuditLog, "id" | "timestamp" | "sha256Hash">, tenantSlug = "acme"): TenantAuditLog {
+  public addAuditLog(log: Omit<TenantAuditLog, "id" | "timestamp" | "sha256Hash">, tenantSlug = "default"): TenantAuditLog {
     const state = this.stateFor(tenantSlug);
     const newLog: TenantAuditLog = {
       ...log,
       id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       timestamp: new Date().toISOString(),
-      sha256Hash: `sha256_${Math.random().toString(36).slice(2, 14)}${Math.random().toString(36).slice(2, 14)}`,
     };
     state.auditLogs.unshift(newLog);
     return newLog;
   }
 
-  public verifyAuditChain(tenantSlug = "acme"): { verified: boolean; blocksChecked: number; errors: string[] } {
-    return {
-      verified: true,
-      blocksChecked: this.stateFor(tenantSlug).auditLogs.length,
-      errors: [],
-    };
-  }
-
-  public toggleConnector(id: string, isSubscribed: boolean, tenantSlug = "acme"): MarketplaceConnector {
+  public toggleConnector(id: string, isSubscribed: boolean, tenantSlug = "default"): MarketplaceConnector {
     const conn = this.stateFor(tenantSlug).connectors.find((c) => c.id === id);
     if (!conn) throw new Error(`Connector ${id} not found`);
     conn.isSubscribed = isSubscribed;
@@ -1562,11 +1076,10 @@ export class MarketplaceService {
     return { ...conn };
   }
 
-  public hireWorkforceAgent(id: string, tenantSlug = "acme"): MarketplaceWorkforceItem {
+  public hireWorkforceAgent(id: string, tenantSlug = "default"): MarketplaceWorkforceItem {
     const item = this.stateFor(tenantSlug).workforce.find((w) => w.id === id);
     if (!item) throw new Error(`Workforce item ${id} not found`);
     item.isHired = true;
-    item.hiredCount += 1;
 
     // Automatically bind canonical scenario execution and connector assignment for hired workforce agents
     const cleanTenant = tenantSlug.toLowerCase();
@@ -1601,18 +1114,14 @@ export class MarketplaceService {
     return { ...item };
   }
 
-  public isAgentHired(id: string, tenantSlug = "acme"): boolean {
+  public isAgentHired(id: string, tenantSlug = "default"): boolean {
     const item = this.stateFor(tenantSlug).workforce.find((w) => w.id === id);
     return Boolean(item?.isHired);
   }
 
-  public isDemoTenant(tenantSlug: string): boolean {
-    return isSupportDemoTenant(tenantSlug);
-  }
-
   public selectPlan(
     planId: string,
-    tenantSlug = "acme",
+    tenantSlug = "default",
     context?: {
       accountId?: string;
       runtimeLinked?: boolean;
@@ -1643,7 +1152,7 @@ export class MarketplaceService {
     return { ...current, credits: effectiveCredits };
   }
 
-  public inviteMember(name: string, email: string, role: TenantMember["role"], tenantSlug = "acme"): TenantMember {
+  public inviteMember(name: string, email: string, role: TenantMember["role"], tenantSlug = "default"): TenantMember {
     const state = this.stateFor(tenantSlug);
     const member: TenantMember = {
       id: `mem_${Date.now()}`,
@@ -1653,13 +1162,13 @@ export class MarketplaceService {
       status: "invited",
       twoFactorEnabled: false,
       lastActive: "Invited just now",
-      avatarUrl: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80",
+      avatarUrl: "",
     };
     state.members.unshift(member);
     return member;
   }
 
-  public updateMember(id: string, updates: Partial<TenantMember>, tenantSlug = "acme"): TenantMember | null {
+  public updateMember(id: string, updates: Partial<TenantMember>, tenantSlug = "default"): TenantMember | null {
     const state = this.stateFor(tenantSlug);
     const idx = state.members.findIndex((m) => m.id === id);
     if (idx < 0) return null;
@@ -1667,24 +1176,24 @@ export class MarketplaceService {
     return this.clone(state.members[idx]);
   }
 
-  public addMember(member: TenantMember, tenantSlug = "acme"): TenantMember {
+  public addMember(member: TenantMember, tenantSlug = "default"): TenantMember {
     const state = this.stateFor(tenantSlug);
     state.members.unshift(member);
     return this.clone(member);
   }
 
-  public updateSettings(updates: Partial<TenantSettingConfig>, tenantSlug = "acme"): TenantSettingConfig {
+  public updateSettings(updates: Partial<TenantSettingConfig>, tenantSlug = "default"): TenantSettingConfig {
     const state = this.stateFor(tenantSlug);
     state.settings = { ...state.settings, ...updates };
     return { ...state.settings };
   }
 
   // Two-Tier Connector & Employee Assignment Methods (sv8-deploy §128-159)
-  public getConnectorConnections(tenantSlug = "acme"): ConnectorConnection[] {
+  public getConnectorConnections(tenantSlug = "default"): ConnectorConnection[] {
     return this.clone(this.stateFor(tenantSlug).connectorConnections);
   }
 
-  public getConnectorAssignments(tenantSlug = "acme"): ConnectorAssignment[] {
+  public getConnectorAssignments(tenantSlug = "default"): ConnectorAssignment[] {
     return this.clone(this.stateFor(tenantSlug).connectorAssignments);
   }
 
@@ -1693,7 +1202,7 @@ export class MarketplaceService {
     employeeId: string,
     employeeName: string,
     grantedCapabilities?: string[],
-    tenantSlug = "acme"
+    tenantSlug = "default"
   ): { assigned: boolean; assignment?: ConnectorAssignment } {
     const state = this.stateFor(tenantSlug);
     const conn = state.connectorConnections.find((c) => c.id === connectionId);
@@ -1728,7 +1237,7 @@ export class MarketplaceService {
   }
 
   // Canonical Employee 3-Step Onboarding Methods (Voice -> Connections -> Review & Activate)
-  public getEmployeeOnboarding(employeeId: string, tenantSlug = "acme"): EmployeeOnboardingState {
+  public getEmployeeOnboarding(employeeId: string, tenantSlug = "default"): EmployeeOnboardingState {
     const state = this.stateFor(tenantSlug);
     const existing = state.employeeOnboarding[employeeId];
     if (existing) return this.clone(existing);
@@ -1759,7 +1268,7 @@ export class MarketplaceService {
   public updateEmployeeOnboarding(
     employeeId: string,
     updates: Partial<EmployeeOnboardingState>,
-    tenantSlug = "acme"
+    tenantSlug = "default"
   ): EmployeeOnboardingState {
     const state = this.stateFor(tenantSlug);
     const current = this.getEmployeeOnboarding(employeeId, tenantSlug);
@@ -1774,7 +1283,7 @@ export class MarketplaceService {
     return this.clone(merged);
   }
 
-  public activateEmployee(employeeId: string, tenantSlug = "acme"): EmployeeOnboardingState {
+  public activateEmployee(employeeId: string, tenantSlug = "default"): EmployeeOnboardingState {
     const state = this.stateFor(tenantSlug);
     const current = this.getEmployeeOnboarding(employeeId, tenantSlug);
     current.review.billingVerified = true;

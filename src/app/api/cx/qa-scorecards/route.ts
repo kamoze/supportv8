@@ -1,33 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { qaSynthesizer } from "@/lib/services/qa-scorecard-service";
+import { sessionTenant } from "@/lib/api/session-tenant";
 
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const tenant = searchParams.get("tenant") || req.headers.get("x-tenant-slug") || "acme";
-  const metrics = qaSynthesizer.getQaMetrics(tenant);
+  const tenant = await sessionTenant(req);
+  if (typeof tenant !== "string") return tenant;
   return NextResponse.json({
     success: true,
-    data: metrics,
+    data: qaSynthesizer.getQaMetrics(tenant),
   });
 }
 
+// No QA evaluator is connected, so an audit cannot produce real scores.
 export async function POST(req: NextRequest) {
-  try {
-    const { conversationId, notes } = await req.json();
-    if (!conversationId) {
-      return NextResponse.json({ success: false, error: "conversationId is required" }, { status: 400 });
-    }
-
-    const scorecard = qaSynthesizer.auditConversation(conversationId, notes);
-    return NextResponse.json({
-      success: true,
-      message: `Conversation ${conversationId} audited. Overall QA Score: ${scorecard.overallScore}%`,
-      data: scorecard,
-    });
-  } catch (err: unknown) {
-    return NextResponse.json(
-      { success: false, error: err instanceof Error ? err.message : "QA audit failed" },
-      { status: 500 }
-    );
-  }
+  const tenant = await sessionTenant(req);
+  if (typeof tenant !== "string") return tenant;
+  return NextResponse.json(
+    { success: false, error: "QA auditing is not available: no evaluator is connected for this workspace." },
+    { status: 501 }
+  );
 }

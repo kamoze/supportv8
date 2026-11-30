@@ -53,7 +53,7 @@ export class ProactiveCommsService {
     }
 
     const result = await globalActionGateway.requestAction({
-      tenantId: db.tenant.tenantId,
+      tenantId: problem.tenantId,
       actor: {
         id: actorId,
         type: "human",

@@ -43,7 +43,7 @@ export function SignInModal({
   onOpenSignup,
 }: SignInModalProps) {
   const [modalView, setModalView] = useState<ModalView>("signin");
-  const [tenantSlug, setTenantSlug] = useState(lockedTenantSlug || initialTenantSlug || "acme");
+  const [tenantSlug, setTenantSlug] = useState(lockedTenantSlug || initialTenantSlug || "");
   const [email, setEmail] = useState(initialEmail || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -347,7 +347,7 @@ export function SignInModal({
                     autoComplete="organization"
                     value={tenantSlug}
                     onChange={(e) => setTenantSlug(e.target.value)}
-                    placeholder="e.g. acme or meridian"
+                    placeholder="your-workspace"
                     required
                     className="w-full bg-[#141C26] border border-[var(--line)] rounded-2xl px-4 py-3 text-sm font-mono text-[#EAF1F8] focus:outline-none focus:border-[#2ED8B6]"
                   />

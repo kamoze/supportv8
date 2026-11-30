@@ -160,9 +160,7 @@ export function IssuesExplorerView({
                             <div className="space-y-1">
                               <h4 className="text-sm font-bold text-[#EAF1F8]">No Issues</h4>
                               <p className="text-xs text-[#6B7C8D] max-w-md mx-auto">
-                                {currentTenantSlug === "acme"
-                                  ? "All issues have been resolved or filtered out."
-                                  : `Workspace '${currentTenantSlug}' is clean and operational. Inbound customer tickets from live chat, webhooks, or email will appear here in real-time.`}
+                                {`Workspace '${currentTenantSlug}' is clean and operational. Inbound customer tickets from live chat, webhooks, or email will appear here in real-time.`}
                               </p>
                             </div>
                           </div>

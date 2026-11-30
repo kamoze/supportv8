@@ -127,7 +127,7 @@ export function resolveBrowserWorkspace(input: {
 }): { tenantSlug: string; viewMode: BrowserWorkspaceView } {
   const hostedTenant = browserTenantSlugFromHostname(input.hostname);
   const tenantSlug =
-    hostedTenant || input.tenantParam || input.activeTenant || input.fallbackTenant || "acme";
+    hostedTenant || input.tenantParam || input.activeTenant || input.fallbackTenant || "";
 
   if (input.forceCockpit || input.viewParam === "cockpit") {
     return { tenantSlug, viewMode: "cockpit" };
@@ -138,7 +138,7 @@ export function resolveBrowserWorkspace(input: {
   if (input.activeTenant && (!hostedTenant || input.activeTenant === hostedTenant)) {
     return { tenantSlug, viewMode: "cockpit" };
   }
-  if (input.tenantParam || input.viewParam === "tenant" || hostedTenant || tenantSlug !== "acme") {
+  if (input.tenantParam || input.viewParam === "tenant" || hostedTenant || tenantSlug !== "") {
     return { tenantSlug, viewMode: "tenant_landing" };
   }
   return { tenantSlug, viewMode: "global_landing" };

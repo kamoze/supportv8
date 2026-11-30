@@ -22,10 +22,17 @@ describe("Customers API Routes", () => {
     const data = await res.json();
     expect(data.success).toBe(true);
     expect(Array.isArray(data.data)).toBe(true);
-    expect(data.count).toBeGreaterThan(0);
+    expect(data.count).toBe(0);
+    expect(data.data).toEqual([]);
   });
 
   it("GET /api/customers?search=Elena filters customers", async () => {
+    for (const [name, email] of [["Elena Rostova", "elena.rostova@apexlogistics.example"], ["Marcus Vance", "marcus@vanceretail.example"]]) {
+      const created = await postCustomers(new NextRequest("https://acme.support.servicev8.com/api/customers", {
+        method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ name, email }),
+      }));
+      expect(created.status).toBeLessThan(300);
+    }
     const req = new NextRequest("https://acme.support.servicev8.com/api/customers?search=Elena", { headers });
     const res = await getCustomers(req);
     expect(res.status).toBe(200);
@@ -108,17 +115,18 @@ describe("Customers API Routes", () => {
     expect(resBadEmail.status).toBe(400);
   });
 
-  it("POST /api/customers/sync triggers target system synchronization", async () => {
+  it("POST /api/customers/sync creates nothing and says no source is connected", async () => {
+    const before = (await (await getCustomers(new NextRequest("https://acme.support.servicev8.com/api/customers", { headers }))).json()).count;
     const req = new NextRequest("https://acme.support.servicev8.com/api/customers/sync", {
       method: "POST",
       headers: { ...headers, "content-type": "application/json" },
       body: JSON.stringify({ sourceSystem: "stripe" }),
     });
     const res = await syncCustomers(req);
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(409);
     const data = await res.json();
-    expect(data.success).toBe(true);
-    expect(data.data.sourceSystem).toBe("stripe");
-    expect(data.data.totalCount).toBeGreaterThan(0);
+    expect(data.success).toBe(false);
+    expect(data.error).toContain("No customer source is connected");
+    expect(data.data).toMatchObject({ createdCount: 0, updatedCount: 0, totalCount: before });
   });
 });

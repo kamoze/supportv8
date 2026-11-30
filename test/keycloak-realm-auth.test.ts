@@ -42,31 +42,24 @@ describe("SupportV8 Keycloak Realm & Password Auth Architecture", () => {
   });
 
   describe("User Credential Store & Keycloak Role Mapping", () => {
-    it("should authenticate seeded core accounts with default credentials", async () => {
+    it("starts with no accounts and authenticates only users it registered", async () => {
       const store = new UserCredentialStore();
+      expect(store.listUsers()).toEqual([]);
+      for (const email of ["acme@servicev8.com", "admin@acme.com", "dispatch@meridian.com"]) {
+        expect((await store.authenticate(email, TEST_SEED_PASSWORD)).success).toBe(false);
+      }
 
-      // 1. Acme Master Admin
-      const acmeMaster = await store.authenticate("acme@servicev8.com", TEST_SEED_PASSWORD);
-      expect(acmeMaster.success).toBe(true);
-      expect(acmeMaster.user?.tenantSlug).toBe("acme");
-      expect(acmeMaster.user?.role).toBe("cx_lead");
-
-      // 2. Acme Admin
-      const acmeAdmin = await store.authenticate("admin@acme.com", TEST_SEED_PASSWORD);
-      expect(acmeAdmin.success).toBe(true);
-      expect(acmeAdmin.user?.tenantSlug).toBe("acme");
-      expect(acmeAdmin.user?.name).toBe("Sarah Chen");
-
-      // 3. Meridian Field Dispatch
-      const meridianDispatch = await store.authenticate("dispatch@meridian.com", TEST_SEED_PASSWORD);
-      expect(meridianDispatch.success).toBe(true);
-      expect(meridianDispatch.user?.tenantSlug).toBe("meridian");
-      expect(meridianDispatch.user?.role).toBe("contractor_lead");
+      store.registerUser({ email: "lead@example-workspace.com", password: TEST_SEED_PASSWORD, name: "Test Lead", tenantSlug: "example-workspace", role: "cx_lead" });
+      const lead = await store.authenticate("lead@example-workspace.com", TEST_SEED_PASSWORD);
+      expect(lead.success).toBe(true);
+      expect(lead.user?.tenantSlug).toBe("example-workspace");
+      expect(lead.user?.role).toBe("cx_lead");
     });
 
     it("should reject incorrect passwords", async () => {
       const store = new UserCredentialStore();
-      const res = await store.authenticate("acme@servicev8.com", "InvalidPassword123!");
+      store.registerUser({ email: "lead@example-workspace.com", password: TEST_SEED_PASSWORD, name: "Test Lead", tenantSlug: "example-workspace", role: "cx_lead" });
+      const res = await store.authenticate("lead@example-workspace.com", "InvalidPassword123!");
       expect(res.success).toBe(false);
       expect(res.error).toBe("Incorrect password. Please try again.");
     });
@@ -106,20 +99,21 @@ describe("SupportV8 Keycloak Realm & Password Auth Architecture", () => {
 
     it("should allow users to change passwords securely", async () => {
       const store = new UserCredentialStore();
+      store.registerUser({ email: "operator@example-workspace.com", password: TEST_SEED_PASSWORD, name: "Test Operator", tenantSlug: "example-workspace", role: "operator" });
 
       // Wrong current password
-      const badChange = store.changePassword("david.kim@acme.com", "WrongCurrent", "BrandNewPassword#2026");
+      const badChange = store.changePassword("operator@example-workspace.com", "WrongCurrent", "BrandNewPassword#2026");
       expect(badChange.success).toBe(false);
 
       // Correct current password
-      const goodChange = store.changePassword("david.kim@acme.com", TEST_SEED_PASSWORD, "BrandNewPassword#2026");
+      const goodChange = store.changePassword("operator@example-workspace.com", TEST_SEED_PASSWORD, "BrandNewPassword#2026");
       expect(goodChange.success).toBe(true);
 
       // Old password fails, new password succeeds
-      const oldAuth = await store.authenticate("david.kim@acme.com", TEST_SEED_PASSWORD);
+      const oldAuth = await store.authenticate("operator@example-workspace.com", TEST_SEED_PASSWORD);
       expect(oldAuth.success).toBe(false);
 
-      const newAuth = await store.authenticate("david.kim@acme.com", "BrandNewPassword#2026");
+      const newAuth = await store.authenticate("operator@example-workspace.com", "BrandNewPassword#2026");
       expect(newAuth.success).toBe(true);
     });
 
@@ -130,7 +124,7 @@ describe("SupportV8 Keycloak Realm & Password Auth Architecture", () => {
       expect(mapRealmRolesToSupportRole(["support_contractor_lead"])).toBe("contractor_lead");
       expect(mapRealmRolesToSupportRole(["support_technician"])).toBe("technician");
       expect(mapRealmRolesToSupportRole(["support_observer"])).toBe("observer");
-      expect(mapRealmRolesToSupportRole(["support_demo_operator"])).toBe("operator");
+      expect(mapRealmRolesToSupportRole(["support_demo_operator"])).toBeNull();
       expect(mapRealmRolesToSupportRole([])).toBeNull();
       expect(mapRealmRolesToSupportRole(["admin", "operator", "viewer"])).toBeNull();
     });
@@ -162,9 +156,6 @@ describe("SupportV8 Keycloak Realm & Password Auth Architecture", () => {
       expect(supportOperatorDisplayName({
         preferred_username: "david.kim@acme.com",
       }, "acme")).toBe("David");
-      expect(supportOperatorDisplayName({
-        preferred_username: "service-account-supportv8-demo-acme",
-      }, "acme")).toBe("Acme Demo Operator");
     });
 
     it("assigns the requested namespaced realm role to a newly created user", async () => {

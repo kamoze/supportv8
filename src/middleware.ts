@@ -34,52 +34,6 @@ function extractTenantFromToken(token: string): string | null {
 }
 
 const SAFE_HTTP_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-const DEMO_MUTATION_PATHS = new Set([
-  "/api/auth/demo",
-  "/api/auth/logout",
-  "/auth/runtime/logout",
-  "/api/chat",
-  "/api/chat/draft",
-  "/api/chat/message",
-  "/api/chat/session",
-  "/api/leads/demo-access",
-]);
-
-/**
- * This is a deny-only edge check. Route handlers still verify the JWT
- * signature and tenant claims before granting access. A forged token can only
- * avoid this early denial; it cannot gain access to a protected route.
- */
-function tokenHasDemoOperatorRole(token: string | undefined): boolean {
-  if (!token) return false;
-
-  try {
-    const payloadSegment = token.split(".")[1];
-    if (!payloadSegment) return false;
-    const base64 = payloadSegment.replace(/-/g, "+").replace(/_/g, "/");
-    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
-    const claims = JSON.parse(atob(padded)) as {
-      realm_access?: { roles?: unknown };
-      resource_access?: Record<string, { roles?: unknown }>;
-    };
-    const realmRoles = claims.realm_access?.roles;
-    if (
-      Array.isArray(realmRoles) &&
-      realmRoles.includes("support_demo_operator")
-    ) {
-      return true;
-    }
-
-    return Object.values(claims.resource_access || {}).some(
-      (access) =>
-        Array.isArray(access?.roles) &&
-        access.roles.includes("support_demo_operator"),
-    );
-  } catch {
-    return false;
-  }
-}
-
 export function middleware(request: NextRequest) {
   const url = request.nextUrl;
 
@@ -137,7 +91,7 @@ export function middleware(request: NextRequest) {
     : undefined;
   const hasRuntimeSession = request.cookies.has("__Host-sv8_runtime_support");
   // Deny-only migration boundary: these native mutations already revalidate the
-  // handoff through resolveRequestTenant. Older global/demo stores cannot write
+  // handoff through resolveRequestTenant. Older global stores cannot write
   // on behalf of a linked workspace until their tenant storage is integrated.
   const scopedRuntimeMutations = new Set([
     "/api/issues", "/api/presence", "/api/auth/profile", "/api/auth/logout",
@@ -160,18 +114,6 @@ export function middleware(request: NextRequest) {
   }
   const presentedAccessToken =
     bearer || request.cookies.get("sv8_access_token")?.value;
-
-  if (
-    !SAFE_HTTP_METHODS.has(request.method) &&
-    !hasRuntimeSession &&
-    tokenHasDemoOperatorRole(presentedAccessToken) &&
-    !DEMO_MUTATION_PATHS.has(url.pathname)
-  ) {
-    return NextResponse.json(
-      { error: "Demo operators cannot change shared workspace data" },
-      { status: 403 },
-    );
-  }
 
   const hostedTenant = browserTenantSlugFromHostname(trustedHostname);
   const inboundTenant = (request.headers.get("x-servicev8-tenant-domain") || url.searchParams.get("tenant") || "").trim().toLowerCase();

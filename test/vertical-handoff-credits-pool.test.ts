@@ -94,7 +94,7 @@ describe("Cross-Vertical Source Handoff & Bound Apps Shared Credit Pool", () => 
     expect(marketplaceService.getCredits("supportv8")).toBe(4500);
     expect(marketplaceService.getCredits(tenantDomain)).toBe(4500);
 
-    // 3. carev8 executes a cross-vertical dispatch costing 300 credits
+    // 3. A cross-vertical dispatch that cannot run charges nothing
     const careResult = await verticalClients.dispatch({
       vertical: "carev8",
       operation: "appointment.list",
@@ -102,8 +102,12 @@ describe("Cross-Vertical Source Handoff & Bound Apps Shared Credit Pool", () => 
       accountId,
       creditsCost: 300,
     });
-    expect(careResult.success).toBe(true);
-    expect(careResult.creditsRemaining).toBe(4200);
+    expect(careResult.success).toBe(false);
+    expect(careResult.creditsRemaining).toBeUndefined();
+    expect(marketplaceService.getCredits("carev8")).toBe(4500);
+
+    // carev8 then spends 300 credits on work that did run
+    expect(marketplaceService.deductCredits(300, "Care appointment inference", "carev8").remaining).toBe(4200);
 
     // 4. dominion and servicev8-runtime reflect 4,200 remaining credits
     expect(marketplaceService.getCredits("dominion")).toBe(4200);

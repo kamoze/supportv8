@@ -70,14 +70,15 @@ export class WebCrawlerService {
     category?: string;
     title?: string;
     crawlDepth?: number;
-    mockHtmlContent?: string;
+    /** Page HTML already fetched by the caller; skips the network request. */
+    htmlContent?: string;
   }): Promise<CrawlResult> {
-    const { tenantId, url, category = "web_portal", crawlDepth = 1, mockHtmlContent } = params;
+    const { tenantId, url, category = "web_portal", crawlDepth = 1, htmlContent } = params;
 
     let rawHtml = "";
 
-    if (mockHtmlContent) {
-      rawHtml = mockHtmlContent;
+    if (htmlContent) {
+      rawHtml = htmlContent;
     } else {
       try {
         const response = await fetch(url, {
@@ -87,28 +88,16 @@ export class WebCrawlerService {
           },
           signal: AbortSignal.timeout(10000),
         });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         rawHtml = await response.text();
       } catch (err) {
-        // Fallback for simulated or internal sandbox URLs
-        rawHtml = `
-          <html>
-            <head><title>${params.title || new URL(url).hostname} Documentation</title></head>
-            <body>
-              <h1>Support Documentation: ${new URL(url).hostname}</h1>
-              <p>Comprehensive customer guide and technical reference for ${url}.</p>
-              <h2>Key Configuration Details</h2>
-              <p>Authentication requires OAuth2 Bearer token with TLS 1.3 encryption.</p>
-              <h2>Troubleshooting Common Errors</h2>
-              <p>If HTTP 504 occurs, verify upstream gateway timeout settings and proxy pool capacity.</p>
-            </body>
-          </html>
-        `;
+        // A page that cannot be fetched is reported, never replaced with made-up content.
+        throw new Error(`Could not fetch ${url}: ${err instanceof Error ? err.message : "request failed"}`);
       }
     }
 
     const { title: extractedTitle, markdown } = this.cleanHtmlToMarkdown(rawHtml, url);
     const finalTitle = params.title || extractedTitle;
-
     // 1. Ingest via RAG Ingestion (Uploads markdown to S3 & chunks into pgvector)
     const hostname = new URL(url).hostname.replace(/[^a-zA-Z0-9.-]/g, "_");
     const filename = `web_${hostname}_${Date.now()}.md`;
@@ -137,9 +126,6 @@ export class WebCrawlerService {
       summary: markdown.slice(0, 240) + "...",
     };
 
-    if (!db.webSources) {
-      db.webSources = [];
-    }
     db.webSources.unshift(webSource);
 
     return {
@@ -151,7 +137,6 @@ export class WebCrawlerService {
   }
 
   public getWebSources(tenantId: string): KnowledgeWebSource[] {
-    if (!db.webSources) return [];
     return db.webSources.filter((s) => s.tenantId === tenantId);
   }
 }

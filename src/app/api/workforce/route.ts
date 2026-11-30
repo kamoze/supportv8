@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { workforceManager } from "@/lib/workforce";
 import { marketplaceService } from "@/lib/services/marketplace-service";
 import { RequestAuthError, resolveRequestTenant } from "@/lib/auth/request-tenant";
-import { isRestrictedDemoOperator } from "@/lib/chatbot/security/ingress-security";
-import { isDemoTenant, canExecuteWorkforceAction } from "@/lib/platform/workforce";
+import { canExecuteWorkforceAction } from "@/lib/platform/workforce";
 
 export async function GET(req: NextRequest) {
   try {
@@ -30,24 +29,13 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const tenant = await resolveRequestTenant(req, { requireAuthentication: true });
-    if (isRestrictedDemoOperator(tenant)) {
-      return NextResponse.json(
-        { success: false, error: "Demo operators cannot change the shared AI workforce." },
-        { status: 403 }
-      );
-    }
     const { action, memberId, task, employeeId, issueDescription } = await req.json();
 
     if (action === "hire") {
-      if (!isDemoTenant(tenant.tenantSlug)) {
-        return NextResponse.json(
-          { success: false, error: "Hiring requires canonical Marketplace acquisition." },
-          { status: 403 }
-        );
-      }
-      const hired = marketplaceService.hireWorkforceAgent(employeeId || memberId, tenant.tenantSlug);
-      const member = workforceManager.getById(hired.id);
-      return NextResponse.json({ success: true, message: `${hired.name} hired for this workspace.`, data: member });
+      return NextResponse.json(
+        { success: false, error: "Hiring requires canonical Marketplace acquisition." },
+        { status: 403 }
+      );
     }
 
     if (action === "assign_work") {

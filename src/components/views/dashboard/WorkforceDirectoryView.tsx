@@ -186,11 +186,11 @@ export function WorkforceDirectoryView({
                             <div className="grid grid-cols-3 gap-2 text-center text-xs font-mono bg-[#18222E] p-2.5 rounded-xl border border-[var(--line)]">
                               <div>
                                 <span className="text-[9px] text-[#6B7C8D] block">VARR</span>
-                                <span className="font-bold text-[#2ED8B6]">{emp.varr}%</span>
+                                <span className="font-bold text-[#2ED8B6]">{emp.varr != null ? `${emp.varr}%` : "–"}</span>
                               </div>
                               <div>
                                 <span className="text-[9px] text-[#6B7C8D] block">CSAT</span>
-                                <span className="font-bold text-[#EAF1F8]">{emp.csat}%</span>
+                                <span className="font-bold text-[#EAF1F8]">{emp.csat != null ? `${emp.csat}%` : "–"}</span>
                               </div>
                               <div>
                                 <span className="text-[9px] text-[#6B7C8D] block">ASSIGNED</span>

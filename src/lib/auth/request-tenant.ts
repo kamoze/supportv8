@@ -42,21 +42,6 @@ export interface RequestTenantContext {
   boundApps?: string[];
 }
 
-const RESTRICTED_DEMO_MUTATION_PATHS = new Set([
-  "/api/chat",
-  "/api/chat/draft",
-  "/api/chat/message",
-  "/api/chat/session",
-]);
-
-function enforceRestrictedDemoMutation(request: NextRequest | Request, roles: string[]): void {
-  if (!roles.includes("support_demo_operator")) return;
-  if (["GET", "HEAD", "OPTIONS"].includes(request.method.toUpperCase())) return;
-  const pathname = new URL(request.url).pathname;
-  if (RESTRICTED_DEMO_MUTATION_PATHS.has(pathname)) return;
-  throw new RequestAuthError("Demo operators cannot change shared workspace data", 403);
-}
-
 export function normalizeTenantSlug(value: string): string {
   const normalized = value
     .trim()
@@ -229,7 +214,6 @@ export async function resolveRequestTenant(
     }
 
     const roles = supportRolesFromClaims(claims);
-    enforceRestrictedDemoMutation(request, roles);
     return {
       tenantId,
       tenantSlug,

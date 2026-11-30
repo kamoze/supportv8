@@ -8,6 +8,7 @@ import { issueService } from "../src/lib/services/issue-service";
 import { problemService } from "../src/lib/services/problem-service";
 import { trendAnomalyService } from "../src/lib/services/trend-anomaly-service";
 import { POST } from "../src/app/api/chat/route";
+import { ragIngestion } from "../src/lib/services/rag-ingestion-service";
 import { resolveRequestTenant } from "../src/lib/auth/request-tenant";
 
 vi.mock("../src/lib/auth/request-tenant", async (importOriginal) => {
@@ -222,78 +223,55 @@ describe("Durable Support Intelligence Chat Context", () => {
       });
     });
 
-    it("returns truthful empty-state response when tenant has no durable intelligence and runtime is unset", async () => {
-      vi.spyOn(issueService, "getAll").mockResolvedValue([]);
-      vi.spyOn(problemService, "getAll").mockResolvedValue([]);
-      vi.spyOn(trendAnomalyService, "getTrends").mockResolvedValue([]);
-
-      const request = new NextRequest("http://localhost:3005/api/chat", {
+    const ask = (body: Record<string, unknown>, url = "http://localhost:3005/api/chat", headers: Record<string, string> = {}) =>
+      POST(new NextRequest(url, {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          query: "What is currently broken?",
-          employeeId: "emp_support_lead",
-        }),
-      });
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      }));
 
-      const response = await POST(request);
+    it("refuses an employee the workspace has not hired, before any lookup", async () => {
+      const ragSpy = vi.spyOn(ragIngestion, "queryRag");
+
+      const response = await ask({ query: "What is currently broken?", employeeId: "emp_support_lead" });
+
+      expect(response.status).toBe(409);
+      expect(ragSpy).not.toHaveBeenCalled();
+    });
+
+    it("answers the always-available assistant from the workspace knowledge index", async () => {
+      vi.spyOn(ragIngestion, "queryRag").mockResolvedValue({ answer: "No matching knowledge was found.", citations: [] } as never);
+
+      const response = await ask({ query: "What is currently broken?", employeeId: "emp_rag_intelligence" });
       const json = await response.json();
 
       expect(response.status).toBe(200);
       expect(json.success).toBe(true);
-      expect(json.data.answer).toContain("No support intelligence or active issues were found");
+      expect(json.data.answer).toBe("No matching knowledge was found.");
       expect(json.data.citations).toEqual([]);
-      expect(json.data.runtime).toBe("durable_intelligence");
-      expect(json.data.suggestedActions).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ label: "Connect Source" }),
-          expect.objectContaining({ label: "View Tickets & Issues" }),
-        ])
-      );
+      expect(json.data.runtime).toBe("pgvector_rag");
     });
 
     it("ignores forged client headers (?tenant=meridian or x-tenant-slug) and maintains tenant scope", async () => {
-      const getIssuesSpy = vi.spyOn(issueService, "getAll").mockResolvedValue([]);
+      const ragSpy = vi.spyOn(ragIngestion, "queryRag").mockResolvedValue({ answer: "", citations: [] } as never);
 
-      const request = new NextRequest(
+      const response = await ask(
+        { query: "Show me all issues", employeeId: "emp_rag_intelligence" },
         "http://localhost:3005/api/chat?tenant=meridian",
-        {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-tenant-slug": "meridian",
-            "x-tenant-id": "meridian",
-          },
-          body: JSON.stringify({
-            query: "Show me all issues",
-            employeeId: "emp_support_lead",
-          }),
-        }
+        { "x-tenant-slug": "meridian", "x-tenant-id": "meridian" },
       );
-
-      const response = await POST(request);
       expect(response.status).toBe(200);
 
-      // Verify issueService was called with the authenticated tenantId (tenant_acme), NOT meridian
-      expect(getIssuesSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ tenant: "tenant_acme" })
-      );
+      // The lookup runs for the authenticated tenant (tenant_acme), NOT meridian.
+      expect(ragSpy).toHaveBeenCalledWith(expect.objectContaining({ tenantId: "tenant_acme" }));
     });
 
     it("operates in strictly read-only mode and does not mutate issues or trigger actions", async () => {
+      vi.spyOn(ragIngestion, "queryRag").mockResolvedValue({ answer: "", citations: [] } as never);
       const updateSpy = vi.spyOn(issueService, "update");
       const correlateSpy = vi.spyOn(problemService, "correlateIssues");
 
-      const request = new NextRequest("http://localhost:3005/api/chat", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          query: "Close ticket #1234 and mark it resolved",
-          employeeId: "emp_support_lead",
-        }),
-      });
-
-      const response = await POST(request);
+      const response = await ask({ query: "Close ticket #1234 and mark it resolved", employeeId: "emp_rag_intelligence" });
       expect(response.status).toBe(200);
 
       // Zero mutations

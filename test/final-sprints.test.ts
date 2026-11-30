@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import { AuthService } from "../src/lib/auth-service";
 import { InMemoryOtpBackend, OtpStore } from "../src/lib/auth/otp-store";
 import { db } from "../src/lib/db/mock-data";
-import { ChatWorkflowService } from "../src/lib/services/chat-workflow-service";
 import { ResendService } from "../src/lib/services/resend-service";
 
 describe("Final Sprints Features & Architecture Validation", () => {
@@ -63,31 +62,13 @@ describe("Final Sprints Features & Architecture Validation", () => {
       expect(cleanData.tenant.featureFlags.autonomousMode).toBe(false);
     });
 
-    it("should return seeded simulation data for demo sandboxes (acme and meridian)", () => {
-      const acmeData = db.getTenantData("acme");
-      expect(acmeData.isClean).toBe(false);
-      expect(acmeData.issues.length).toBeGreaterThan(0);
-
-      const meridianData = db.getTenantData("meridian");
-      expect(meridianData.isClean).toBe(false);
-      expect(meridianData.issues.some((i) => i.entityType === "contractor" || i.category.includes("contractor"))).toBe(true);
-    });
-  });
-
-  describe("3. Omnichannel Ingest & Unique Sequence Numbers", () => {
-    it("should generate unique sequence IDs (SV8-CHAT-XXXX) on chat session intake", () => {
-      const session = ChatWorkflowService.startSession({
-        tenantDomain: "acme-movers",
-        stream: "customers",
-        customerName: "Alice Walker",
-        customerEmail: "alice@example.com",
-        intakeData: {
-          details: "Need assistance with order tracking",
-        },
-      });
-
-      expect(session.id).toContain("chat_sess_");
-      expect(session.messages[1].content).toContain("SV8-CHAT-");
+    it("should return the same clean workspace for the former sample slugs (acme and meridian)", () => {
+      for (const slug of ["acme", "meridian"]) {
+        const data = db.getTenantData(slug);
+        expect(data.isClean).toBe(true);
+        expect(data.issues).toEqual([]);
+        expect(data.problems).toEqual([]);
+      }
     });
   });
 
@@ -96,28 +77,6 @@ describe("Final Sprints Features & Architecture Validation", () => {
       const ticketId = `iss_${Date.now()}`;
       const extId = `SV8-TK-${Math.floor(1000 + Math.random() * 9000)}`;
       expect(extId).toMatch(/^SV8-TK-\d{4}$/);
-    });
-  });
-
-  describe("5. Mobile Phone Optimization for Field Contractors & Chatbot", () => {
-    it("should support instant contractor chat session intake without requiring a native mobile app", () => {
-      const contractorSession = ChatWorkflowService.startSession({
-        tenantDomain: "acme",
-        stream: "contractors",
-        customerName: "Dave Miller (Apex Facilities)",
-        customerEmail: "dave@apex.com",
-        intakeData: {
-          issueType: "Work Order Dispatch & Site Access",
-          urgency: "High (Active On-Site)",
-          details: "Need lockbox PIN for telecom closet B",
-        },
-      });
-
-      expect(contractorSession.stream).toBe("contractors");
-      expect(contractorSession.status).toBe("active");
-      expect(contractorSession.customerName).toContain("Dave Miller");
-      expect(contractorSession.messages.length).toBeGreaterThan(0);
-      expect(contractorSession.messages[0].content).toContain("Need lockbox PIN");
     });
   });
 });

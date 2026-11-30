@@ -14,6 +14,11 @@ import { resolveRequestTenant } from "../src/lib/auth/request-tenant";
 import { chatRepository } from "../src/lib/db/chat-repository";
 import { POST } from "../src/app/api/chat/draft/route";
 
+vi.mock("@/lib/workforce/hire-instances", () => ({
+  hireInstanceIdFor: (slug: string) => ({ acme: "hi_test_workspace", meridian: "hi_test_workspace_2" } as Record<string, string>)[slug],
+}));
+
+
 const session = {
   id: "chat_acme_1",
   tenantDomain: "acme",
@@ -77,7 +82,7 @@ describe("tenant-scoped live chat draft generation", () => {
   it("uses the server-loaded tenant transcript for a metered Forge draft", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({
-        instanceId: "hi_supportv8_demo_acme",
+        instanceId: "hi_test_workspace",
         tenantId: "tenant_acme",
         vertical: "supportv8",
         role: "support-intelligence-lead",
@@ -115,14 +120,14 @@ describe("tenant-scoped live chat draft generation", () => {
     expect(payload.data.creditsUsed).toBe(4);
     expect(chatRepository.getSessionPage).toHaveBeenCalledWith("tenant_acme", "chat_acme_1", { limit: 30 });
     const completionBody = JSON.parse(String((fetchMock.mock.calls[1]?.[1] as RequestInit).body));
-    expect(completionBody.instanceId).toBe("hi_supportv8_demo_acme");
+    expect(completionBody.instanceId).toBe("hi_test_workspace");
     expect(completionBody.request.messages[0].content).toContain("duplicate charge");
     expect(completionBody.request.messages[0].content).not.toContain("MERIDIAN SECRET");
   });
 
   it("returns a safe standard draft without completing when allowance is zero", async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({
-      instanceId: "hi_supportv8_demo_acme",
+      instanceId: "hi_test_workspace",
       tenantId: "tenant_acme",
       vertical: "supportv8",
       role: "support-intelligence-lead",

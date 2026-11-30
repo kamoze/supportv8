@@ -1,8 +1,6 @@
 import { readFileSync } from "fs";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { verifyPasswordHash } from "../src/lib/auth/password";
-import { TEST_SEED_PASSWORD } from "./fixtures/seed-password";
 
 const root = path.resolve(__dirname, "..");
 const source = (file: string) => readFileSync(path.join(root, file), "utf8");
@@ -18,30 +16,11 @@ describe("seed credentials are never committed", () => {
     vi.resetModules();
   });
 
-  it("seeded dev accounts use SUPPORTV8_DEV_SEED_PASSWORD outside production", async () => {
-    vi.stubEnv("NODE_ENV", "test");
-    vi.stubEnv("SUPPORTV8_DEV_SEED_PASSWORD", TEST_SEED_PASSWORD);
-    const { INITIAL_USER_CREDENTIALS } = await freshStoreModule();
-    for (const user of INITIAL_USER_CREDENTIALS) {
-      expect(verifyPasswordHash(TEST_SEED_PASSWORD, user.passwordHash)).toBe(true);
-    }
-  });
-
-  it("production ignores SUPPORTV8_DEV_SEED_PASSWORD", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("SUPPORTV8_DEV_SEED_PASSWORD", TEST_SEED_PASSWORD);
-    const { INITIAL_USER_CREDENTIALS } = await freshStoreModule();
-    for (const user of INITIAL_USER_CREDENTIALS) {
-      expect(verifyPasswordHash(TEST_SEED_PASSWORD, user.passwordHash)).toBe(false);
-    }
-  });
-
-  it("without a configured password the seeds get an unknowable one", async () => {
-    vi.stubEnv("NODE_ENV", "test");
-    vi.stubEnv("SUPPORTV8_DEV_SEED_PASSWORD", "");
-    const { INITIAL_USER_CREDENTIALS } = await freshStoreModule();
-    expect(verifyPasswordHash(TEST_SEED_PASSWORD, INITIAL_USER_CREDENTIALS[0].passwordHash)).toBe(false);
-    expect(verifyPasswordHash("", INITIAL_USER_CREDENTIALS[0].passwordHash)).toBe(false);
+  it("ships no seeded accounts at all", async () => {
+    const mod = await freshStoreModule();
+    expect("INITIAL_USER_CREDENTIALS" in mod).toBe(false);
+    expect(new mod.UserCredentialStore().listUsers()).toEqual([]);
+    expect(source("src/lib/auth/credential-store.ts")).not.toMatch(/SUPPORTV8_DEV_SEED_PASSWORD|DEFAULT_DEMO_HASH/);
   });
 
   it("the QA preset accounts are gone", async () => {

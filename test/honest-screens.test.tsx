@@ -57,4 +57,11 @@ describe("screens say only what is true", () => {
     expect(route).not.toContain('"acme"');
     expect(source("src/components/views/AutonomousStudioView.tsx")).toContain("setStaleCandidates(res.data.candidates)");
   });
+
+  it("a ticket with no recommendation says so instead of claiming an assessment", () => {
+    const text = source("src/components/views/dashboard/IssuesExplorerView.tsx");
+    expect(text).not.toContain("Autonomous assessment completed");
+    expect(text).not.toContain("Ready for dispatch");
+    expect(text).toContain("No recommendation yet.");
+  });
 });

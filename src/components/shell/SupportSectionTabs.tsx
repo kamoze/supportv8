@@ -7,7 +7,7 @@
  * place. Nothing is rendered for an entry with a single page and no action.
  */
 import React from "react";
-import { supportBadgeLabel, supportSectionTabs, type SectionTabLink } from "./support-nav";
+import { supportBadgeLabel, supportCountText, supportSectionTabs, type SectionTabLink } from "./support-nav";
 
 export function SupportSectionTabs({
   view,
@@ -38,7 +38,7 @@ export function SupportSectionTabs({
   };
   const anchor = (link: SectionTabLink, className: string) => {
     const count = counts[link.view] || 0;
-    const countLabel = supportBadgeLabel(link.view, contractor)?.replace("{n}", String(count));
+    const countLabel = (supportBadgeLabel(link.view, contractor) ?? "{n}").replace("{n}", count.toLocaleString("en"));
     return (
       <a
         key={link.view}
@@ -50,7 +50,7 @@ export function SupportSectionTabs({
         onClick={follow(link)}
       >
         <span>{link.label}</span>
-        {count > 0 && <span className="support-section-count" aria-label={countLabel}>{count}</span>}
+        {count > 0 && <span className="support-section-count" aria-label={countLabel}>{supportCountText(count)}</span>}
       </a>
     );
   };

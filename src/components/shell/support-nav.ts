@@ -128,6 +128,17 @@ export function supportBadgeLabel(id: string, contractor: boolean): string | und
   }
 }
 
+/**
+ * A count as shown on a tab: exact below 1,000, then "1.2k", "12k", and "99k+"
+ * from 100,000 up. The exact figure stays in the accessible label.
+ */
+export function supportCountText(count: number): string {
+  if (count < 1000) return String(count);
+  if (count >= 100_000) return "99k+";
+  const thousands = Math.floor(count / 100) / 10;
+  return `${thousands < 10 ? thousands : Math.floor(thousands)}k`;
+}
+
 export const SUPPORT_SHELL_TOOLS: readonly ShellTool[] = Object.freeze([{ id: "ask", label: "Ask supportV8", icon: "sparkle" }]);
 
 /** The real address of a view, so links can be opened in a new tab or copied. */

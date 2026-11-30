@@ -64,8 +64,8 @@ export function AutonomousStudioView({
     setLoadingSweeps(true);
     try {
       const res = await fetch("/api/stale-work").then((r) => r.json());
-      if (res.success && Array.isArray(res.data)) {
-        setStaleCandidates(res.data);
+      if (res.success && Array.isArray(res.data?.candidates)) {
+        setStaleCandidates(res.data.candidates);
       } else {
         setStaleCandidates([]);
       }

@@ -15,7 +15,16 @@ import type { ComplianceAuditReport } from "@/lib/types/marketplace-types";
 
 interface GovernanceReportsViewProps {
   reports: ComplianceAuditReport[];
+  /** Told after a report file was written, with the report's id. */
   onDownloadCsv: (reportId: string) => void;
+}
+
+const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+
+/** The report as a CSV file of its own recorded figures (one header row, one data row). */
+export function reportCsv(report: ComplianceAuditReport): string {
+  const entries = Object.entries(report).filter(([, v]) => v === null || ["string", "number", "boolean"].includes(typeof v));
+  return `${entries.map(([k]) => csvCell(k)).join(",")}\n${entries.map(([, v]) => csvCell(v)).join(",")}\n`;
 }
 
 export function GovernanceReportsView({
@@ -25,6 +34,16 @@ export function GovernanceReportsView({
   // Derive all KPI values from the most recent report in the reports array.
   // When reports is empty (e.g. a fresh or customer tenant), every metric shows 0.
   const latestReport = reports[0] ?? null;
+
+  const download = (report: ComplianceAuditReport) => {
+    const url = URL.createObjectURL(new Blob([reportCsv(report)], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `supportv8-report-${report.id}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onDownloadCsv(report.id);
+  };
 
   const slaAttainment = latestReport?.slaAttainmentPct ?? 0;
   const varrPct =
@@ -50,14 +69,16 @@ export function GovernanceReportsView({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onDownloadCsv(reports[0]?.id || "REP-LATEST")}
-          className="btn btn-primary py-2.5 px-5 text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer"
-        >
-          <Download className="w-4 h-4" />
-          <span>Export Latest Audit Package</span>
-        </button>
+        {latestReport && (
+          <button
+            type="button"
+            onClick={() => download(latestReport)}
+            className="btn btn-primary py-2.5 px-5 text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>Download latest report (CSV)</span>
+          </button>
+        )}
       </div>
 
       {/* Summary KPI Cards — all values are derived from the most recent ComplianceAuditReport */}
@@ -91,10 +112,12 @@ export function GovernanceReportsView({
       <div className="card rounded-2xl border-[var(--line)] overflow-hidden bg-[#121A24]">
         <div className="p-4 border-b border-[var(--line)] flex items-center justify-between">
           <h3 className="text-xs font-bold text-[#EAF1F8] font-mono">Audit Logs</h3>
-          <span className="pill ok text-[10px] font-mono">CHAIN-VALIDATED</span>
         </div>
 
         <div className="divide-y divide-[var(--line)]">
+          {reports.length === 0 && (
+            <p className="p-8 text-center text-xs text-[#8E9AA8]">No reports yet. Reports appear here once this workspace has a completed reporting period.</p>
+          )}
           {reports.map((rep) => (
             <div key={rep.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-[#18222E]/50 transition-colors">
               <div className="space-y-1">
@@ -121,7 +144,7 @@ export function GovernanceReportsView({
 
                 <button
                   type="button"
-                  onClick={() => onDownloadCsv(rep.id)}
+                  onClick={() => download(rep)}
                   className="btn btn-secondary py-1.5 px-3 text-xs flex items-center gap-1.5 font-mono cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />

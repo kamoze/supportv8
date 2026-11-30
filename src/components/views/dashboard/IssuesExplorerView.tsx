@@ -479,10 +479,10 @@ export function IssuesExplorerView({
                           </div>
                           <div className="grid grid-cols-2 gap-1 text-[10px] text-[#6B7C8D] font-mono pt-0.5">
                             <div>
-                              <span>Ref:</span> <strong className="text-[#EAF1F8]">{selectedIssue.customerRef || "CUST-9921"}</strong>
+                              <span>Ref:</span> <strong className="text-[#EAF1F8]">{selectedIssue.customerRef || "–"}</strong>
                             </div>
                             <div>
-                              <span>Risk:</span> <strong className="text-[#F5A623]">{selectedIssue.resolutionRiskScore || "0.18"}</strong>
+                              <span>Risk:</span> <strong className="text-[#F5A623]">{selectedIssue.resolutionRiskScore ?? "–"}</strong>
                             </div>
                             <div>
                               <span>Channel:</span> <strong className="text-[#2ED8B6] uppercase">{selectedIssue.source}</strong>

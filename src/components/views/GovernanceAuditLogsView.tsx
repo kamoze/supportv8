@@ -8,7 +8,6 @@ import {
   Download,
   CheckCircle2,
   AlertTriangle,
-  Lock,
   Clock,
   User,
   Bot,
@@ -22,7 +21,6 @@ import {
   FileCode,
   Copy,
   Check,
-  RefreshCw,
   Hash,
   ExternalLink,
   Maximize2,
@@ -46,7 +44,6 @@ export function GovernanceAuditLogsView({
   const [riskFilter, setRiskFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedLog, setSelectedLog] = useState<TenantAuditLog | null>(null);
-  const [isVerifying, setIsVerifying] = useState(false);
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
 
   // Pagination & Window Expansion States
@@ -94,13 +91,11 @@ export function GovernanceAuditLogsView({
     setTimeout(() => setCopiedHash(null), 2000);
   };
 
-  const handleVerifyChain = () => {
-    setIsVerifying(true);
-    setTimeout(() => {
-      setIsVerifying(false);
-      onNotify(`Cryptographic Chain Verified: ${auditLogs.length} blocks checked. Zero tampering detected.`, "success");
-    }, 800);
-  };
+  // Say exactly what the file holds: the entries matching the current filter, out of those loaded.
+  const exportNotice = (format: string) =>
+    filteredLogs.length === auditLogs.length
+      ? `Exported ${filteredLogs.length.toLocaleString()} audit entries as ${format}`
+      : `Exported ${filteredLogs.length.toLocaleString()} of ${auditLogs.length.toLocaleString()} audit entries as ${format} (current filter)`;
 
   const handleExportCsv = () => {
     const headers = "ID,Timestamp,Actor,Role,Type,Operation,Category,Target,Risk,Status,DurationMs,SHA256\n";
@@ -116,7 +111,7 @@ export function GovernanceAuditLogsView({
     a.href = url;
     a.download = `supportv8-audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
-    onNotify("Full audit log exported as CSV", "success");
+    onNotify(exportNotice("CSV"), "success");
   };
 
   const handleExportJson = () => {
@@ -126,7 +121,7 @@ export function GovernanceAuditLogsView({
     a.href = url;
     a.download = `supportv8-audit-trail-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    onNotify("Audit trail exported as JSON", "success");
+    onNotify(exportNotice("JSON"), "success");
   };
 
   return (
@@ -143,16 +138,6 @@ export function GovernanceAuditLogsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleVerifyChain}
-            disabled={isVerifying}
-            className="btn btn-secondary py-2 px-3 text-xs font-mono flex items-center gap-1.5 cursor-pointer hover:border-[#2ED8B6] text-[#2ED8B6]"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isVerifying ? "animate-spin" : ""}`} />
-            <span>{isVerifying ? "Verifying..." : "Verify Hash Chain"}</span>
-          </button>
-
           <button
             type="button"
             onClick={handleExportCsv}
@@ -180,7 +165,7 @@ export function GovernanceAuditLogsView({
           <div className="text-xl font-extrabold font-mono text-[#EAF1F8]">
             {auditLogs.length.toLocaleString()}
           </div>
-          <span className="text-[10px] text-[#2ED8B6] font-mono">100% Append-Only Integrity</span>
+          <span className="text-[10px] text-[#6B7C8D] font-mono">Loaded for this workspace</span>
         </div>
 
         <div className="card p-4 rounded-xl border-[var(--line)] bg-[#121A24] space-y-1">
@@ -206,16 +191,15 @@ export function GovernanceAuditLogsView({
           <div className="text-xl font-extrabold font-mono text-[#4D9FFF]">
             {auditLogs.filter((l) => l.category === "autonomy_policy" || l.category === "auth_security").length} Evaluated
           </div>
-          <span className="text-[10px] text-[#6B7C8D] font-mono">Zero RLS / RBAC Violations</span>
+          <span className="text-[10px] text-[#6B7C8D] font-mono">Policy and sign-in events</span>
         </div>
 
         <div className="card p-4 rounded-xl border-[var(--line)] bg-[#121A24] space-y-1">
-          <span className="text-[10px] font-mono text-[#6B7C8D] uppercase">Cryptographic Stamp</span>
-          <div className="text-xl font-extrabold font-mono text-[#2ED8B6] flex items-center gap-1.5">
-            <Lock className="w-4 h-4 text-[#2ED8B6]" />
-            <span>SHA-256</span>
+          <span className="text-[10px] font-mono text-[#6B7C8D] uppercase">Matching Current Filter</span>
+          <div className="text-xl font-extrabold font-mono text-[#2ED8B6]">
+            {filteredLogs.length.toLocaleString()}
           </div>
-          <span className="text-[10px] text-[#2ED8B6] font-mono">Chain Verified &bull; SEC-04 Compliant</span>
+          <span className="text-[10px] text-[#6B7C8D] font-mono">Entries the exports include</span>
         </div>
       </div>
 

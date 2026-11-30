@@ -20,6 +20,7 @@ import { setCustomRuntimeAccessResolverForTesting } from "@/lib/service-app/runt
 import { GET as workspaceSession } from "@/app/api/auth/workspace-session/route";
 import { SupportFamilyShell } from "@/components/shell/SupportFamilyShell";
 import { SUPPORT_SHELL_TOOLS, supportShellNav } from "@/components/shell/support-nav";
+import { SupportSectionTabs } from "@/components/shell/SupportSectionTabs";
 
 // Hand-off v2 (servicev8.support-handoff.v2) = v1 + runtimeUrl (kamoze/servicev8-agentic-runtime#187).
 const secret = "handoff-secret-that-is-at-least-thirty-two-bytes";
@@ -243,15 +244,33 @@ describe("the embedded shell links to Runtime only with a hand-off URL", () => {
     await act(async () => { await customElements.whenDefined("sv8-sidebar"); });
     const link = (id: string) => container.querySelector<HTMLAnchorElement>(`.sv8-sidebar-desktop a.sv8-nav-item[data-id="${id}"]`);
     expect(container.querySelector("sv8-shell")?.getAttribute("runtime-url")).toBe(TENANT_URL);
-    expect(link("studio_marketplace")?.href).toBe(`https://${domain}.runtime.servicev8.com/auth/marketplace`);
-    expect(link("market_plans")?.href).toBe(`${TENANT_URL}/settings/plan`);
-    for (const id of ["gov_members", "gov_settings", "customers"]) expect(link(id)?.getAttribute("href")).toBe(`/?tab=${id}`);
+    // The menu entries stay in the app; Plan and Marketplace are reached from the tab strip.
+    expect(link("settings")?.getAttribute("href")).toBe("/?tab=gov_settings");
+    expect(link("customers")?.getAttribute("href")).toBe("/?tab=customers");
     expect(container.querySelector<HTMLAnchorElement>(".sv8-sidebar-desktop a.sv8-back")?.href).toBe(TENANT_URL);
+    act(() => root.unmount());
+
+    const allowed = new Set(["studio_marketplace", "workforce", "customers", "market_plans", "gov_settings", "gov_members"]);
+    const onNavigate = vi.fn();
+    const tabsRoot = createRoot(container);
+    const tabs = (view: string, runtimeUrl?: string) => act(async () => tabsRoot.render(<SupportSectionTabs view={view} allowed={allowed} mode="embedded" runtimeUrl={runtimeUrl} onNavigate={onNavigate} />));
+    const tab = (view: string) => container.querySelector<HTMLAnchorElement>(`#support-section-tabs a[data-view="${view}"]`);
+    await tabs("gov_settings", TENANT_URL);
+    expect(tab("market_plans")?.href).toBe(`${TENANT_URL}/settings/plan`);
+    for (const id of ["gov_members", "gov_settings"]) expect(tab(id)?.getAttribute("href")).toBe(`/?tab=${id}`);
+    await tabs("workforce", TENANT_URL);
+    expect(tab("studio_marketplace")?.href).toBe(`https://${domain}.runtime.servicev8.com/auth/marketplace`);
     // Runtime links are real navigations, not routed through the app.
     const click = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
-    link("studio_marketplace")!.dispatchEvent(click);
+    act(() => { tab("studio_marketplace")!.dispatchEvent(click); });
     expect(click.defaultPrevented).toBe(false);
-    act(() => root.unmount());
+    expect(onNavigate).not.toHaveBeenCalled();
+    // Without a Runtime URL the embedded app does not point at its own copy of either page.
+    await tabs("gov_settings");
+    expect(tab("market_plans")).toBeNull();
+    await tabs("workforce");
+    expect(tab("studio_marketplace")).toBeNull();
+    act(() => tabsRoot.unmount());
     vi.unstubAllGlobals();
   });
 });

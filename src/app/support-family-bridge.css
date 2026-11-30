@@ -50,6 +50,34 @@ html[data-family-theme="light"]:root:root { --surface:#ffffff; --line:#ccd9dc; -
   #support-shell > .support-shell-main { flex: 1; }
 }
 
+/* 3b. Tabs of a menu entry (SupportSectionTabs), on family tokens. */
+#support-shell .support-section-tabs {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; flex: none;
+  padding: 0 16px; border-bottom: 1px solid var(--sv8-line); background: var(--sv8-bg);
+}
+#support-shell .support-section-tab,
+#support-shell .support-section-action {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+  font-size: 13px; font-weight: 500; color: var(--sv8-muted); text-decoration: none; white-space: nowrap;
+}
+#support-shell .support-section-tab { border-bottom: 2px solid transparent; }
+#support-shell .support-section-tab:hover { color: var(--sv8-ink); }
+#support-shell .support-section-tab[aria-current="page"] { color: var(--sv8-ink); font-weight: 600; border-bottom-color: var(--sv8-lime); }
+#support-shell .support-section-action {
+  margin-left: auto; min-height: 32px; padding: 0 12px; font-weight: 600;
+  color: var(--sv8-ink); border: 1px solid var(--sv8-lime); border-radius: var(--sv8-radius-sm);
+}
+#support-shell .support-section-action:hover,
+#support-shell .support-section-action[aria-current="page"] { background: var(--sv8-selected); color: var(--sv8-selected-text); }
+#support-shell .support-section-tab:focus-visible,
+#support-shell .support-section-action:focus-visible { outline: 2px solid var(--sv8-focus); outline-offset: 2px; }
+#support-shell .support-section-count {
+  padding: 0 7px; border-radius: var(--sv8-radius-pill); background: var(--sv8-raised);
+  font-size: 11px; font-variant-numeric: tabular-nums; color: var(--sv8-ink);
+}
+@media (min-width: 640px) { #support-shell .support-section-tabs { padding: 0 24px; } }
+@media (min-width: 768px) { #support-shell .support-section-tabs { padding: 0 32px; } }
+
 /* 4. Charcoal base for the incumbent hard-coded surfaces. */
 #support-shell [class~="bg-[#0B1017]"],
 #support-shell [class~="bg-[#090E15]"],

@@ -113,7 +113,7 @@ TOML
 docker_call buildx create --name "$builder" --node "${builder}0" \
   --driver docker-container \
   --driver-opt "image=$buildkit_image" \
-  --driver-opt cpu-period=100000 --driver-opt cpu-quota=400000 \
+  --driver-opt cpu-period=100000 --driver-opt cpu-quota=200000 \
   --driver-opt memory=12g --driver-opt memory-swap=12g \
   --driver-opt restart-policy=no \
   --buildkitd-config "$state/buildkitd.toml" \
@@ -122,9 +122,9 @@ builder_created=true
 run_guarded 180s docker buildx inspect --bootstrap "$builder" || fail 'builder bootstrap failed'
 container="buildx_buildkit_${builder}0"
 limits=$(docker_call inspect --format '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}} {{.HostConfig.CpuQuota}} {{.HostConfig.CpuPeriod}} {{.HostConfig.RestartPolicy.Name}}' "$container")
-[[ "$limits" == '12884901888 12884901888 400000 100000 no' ]] || fail 'Docker did not apply the required resource limits'
+[[ "$limits" == '12884901888 12884901888 200000 100000 no' ]] || fail 'Docker did not apply the required resource limits'
 effective=$(docker_call exec "$container" sh -c 'cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.swap.max /sys/fs/cgroup/cpu.max')
-[[ "$effective" == $'12884901888\n0\n400000 100000' ]] || fail 'cgroup v2 did not enforce the required resource limits'
+[[ "$effective" == $'12884901888\n0\n200000 100000' ]] || fail 'cgroup v2 did not enforce the required resource limits'
 
 for attempt in 1 2 3; do
   check_disk "$preflight_kib" || fail 'retry requires 40 GiB free; no cleanup performed'

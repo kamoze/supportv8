@@ -74,9 +74,9 @@ case "$command_name" in
         ;;
       "buildx inspect --bootstrap"*) exit 0 ;;
       "inspect --format "*)
-        [[ "\${MOCK_BAD_LIMITS:-0}" == 1 ]] && printf '%s\\n' '0 0 0 0 always' || printf '%s\\n' '12884901888 12884901888 400000 100000 no'
+        [[ "\${MOCK_BAD_LIMITS:-0}" == 1 ]] && printf '%s\\n' '0 0 0 0 always' || printf '%s\\n' '12884901888 12884901888 200000 100000 no'
         ;;
-      "exec "*) printf '%s\\n' 12884901888 0 '400000 100000' ;;
+      "exec "*) printf '%s\\n' 12884901888 0 '200000 100000' ;;
       "buildx build "*)
         touch "$MOCK_ROOT/build_started"
         if [[ "\${MOCK_INTERRUPT:-0}" == 1 ]]; then kill -TERM "$PPID"; while true; do /bin/sleep 0.02; done; fi
@@ -123,7 +123,7 @@ esac
     assert.equal(run.result.code, undefined, JSON.stringify({ result: run.result, commands: run.commands }));
     assert.ok(run.result.stdout.includes(`support.image_build: published ${immutableTag}`));
     assert.match(run.commands, /flock\|--exclusive --wait 300 9/);
-    assert.match(run.commands, /docker\|buildx create .*cpu-quota=400000 .*memory=12g .*restart-policy=no/);
+    assert.match(run.commands, /docker\|buildx create .*cpu-quota=200000 .*memory=12g .*restart-policy=no/);
     assert.equal(await readFile(path.join(run.fixture, 'buildkitd.toml'), 'utf8'), '[worker.oci]\n  max-parallelism = 1\n');
     assert.match(run.commands, new RegExp(`docker\\|buildx build .*--tag ${immutableTag} --tag redoosolutions/supportv8:web-latest --push \\.`));
     assert.match(run.commands, /timeout\|--signal=TERM --kill-after=30s 45m docker buildx build/);

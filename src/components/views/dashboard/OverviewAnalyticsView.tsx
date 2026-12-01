@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Activity, AlertTriangle, Award, Bot, CheckCircle2, ChevronRight, DollarSign, Flame, Globe, HeartPulse, Layers, LayoutDashboard, MessageSquare, MessagesSquare, PhoneCall, Plug, ShieldCheck, Target, TrendingUp, Users, Zap } from "@/components/ui/FlatIcon";
+import { Activity, AlertTriangle, Award, Bot, CheckCircle2, ChevronRight, DollarSign, Flame, Globe, HeartPulse, Layers, LayoutDashboard, MessageSquare, MessagesSquare, PhoneCall, Plug, ShieldCheck, Target, Users, Zap } from "@/components/ui/FlatIcon";
 import type { Issue, OverviewMetrics, Problem, SourceConnector } from "@/lib/types";
 
 export interface OverviewAnalyticsViewProps {
@@ -77,6 +77,16 @@ export function OverviewAnalyticsView({
             ? parseFloat(((copilotAssistedCount / issues.length) * 100).toFixed(1))
             : 0;
           const humanEscalatedRate = Math.max(0, parseFloat((100 - liveVarr - copilotRate).toFixed(1)));
+          const specialistCount = Math.max(0, issues.length - autonomousResolvedCount - copilotAssistedCount);
+          // A rate is only a measurement when there is something to measure.
+          const hasCsat = liveCsat > 0 || issues.length > 0;
+          const hasVarr = liveVarr > 0 || issues.length > 0;
+          const trendLabel = (change: number | undefined, digits: number) =>
+            typeof change === "number" && Number.isFinite(change) && change !== 0
+              ? `${change > 0 ? "+" : ""}${change.toFixed(digits)}%`
+              : null;
+          const csatTrend = trendLabel(overview.csatChange, 1);
+          const volumeTrend = trendLabel(overview.issueVolumeChange, 0);
 
           // Live Business Exposure
           const liveExposure = overview.businessExposure > 0
@@ -95,8 +105,8 @@ export function OverviewAnalyticsView({
           const frustratedPct = issues.length > 0 ? Math.max(0, 100 - positivePct - neutralPct) : 0;
 
           // SLA & QA benchmarks
-          const slaAttainment = slaData?.totalTracked > 0 ? slaData.attainmentRate : (slaData?.attainmentRate ?? 100.0);
-          const fcrRate = qaData?.fcrAverage > 0 ? qaData.fcrAverage : 0;
+          const slaAttainment: number | null = slaData?.totalTracked > 0 ? slaData.attainmentRate : null;
+          const fcrRate: number | null = qaData?.fcrAverage > 0 ? qaData.fcrAverage : null;
 
           // Action Required Items
           const displayNeedsAttention = (overview.needsAttention && overview.needsAttention.length > 0)
@@ -105,6 +115,7 @@ export function OverviewAnalyticsView({
 
           // Channel Ingress Distribution Data (dynamically mapped from connected sources)
           const totalChannelEvents = sources.reduce((sum, s) => sum + (s.eventCountToday || 0), 0);
+          const connectedSourceCount = sources.filter((s) => s.status === "connected").length;
           const channelSources = sources.map((s) => {
             const vol = s.eventCountToday || 0;
             const share = totalChannelEvents > 0 ? `${((vol / totalChannelEvents) * 100).toFixed(1)}%` : "0.0%";
@@ -114,7 +125,6 @@ export function OverviewAnalyticsView({
               protocol: s.type === "zendesk" ? "Email / IMAP" : s.type === "intercom" ? "Realtime WebSocket" : s.type === "twilio_voice" ? "WebRTC / SIP Trunk" : s.type === "stripe" ? "Stripe Webhooks" : "Vector RAG Sync",
               volume: vol,
               share,
-              sla: s.status === "connected" ? "99.2%" : "0%",
               status: s.status === "connected" ? "Streaming" : "Disconnected",
               icon: s.type === "twilio_voice" ? PhoneCall : s.type === "intercom" ? MessagesSquare : s.type === "knowledgev8" ? Globe : MessageSquare,
               badgeColor: s.status === "connected" ? "ok" : "warn",
@@ -134,7 +144,6 @@ export function OverviewAnalyticsView({
                   tier: w.tier || (w.autonomousMode ? "Tier 1 Full Autonomy" : "Tier 2 Copilot"),
                   specialty: w.description || w.specialty || "Support Automation",
                   handled: resolvedCount,
-                  accuracy: resolvedCount > 0 ? 98.4 : 100.0,
                   status: w.status === "disabled" ? "Inactive" : "Active",
                   avatarBg: w.id === "emp_sophia" || w.name?.toLowerCase().includes("sophia")
                     ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
@@ -148,8 +157,7 @@ export function OverviewAnalyticsView({
                 title: w.role || "Autonomous Support AI",
                 tier: w.tier || "Tier 1 Full Autonomy",
                 specialty: w.specialty || "Customer Support",
-                handled: w.handled || 0,
-                accuracy: w.accuracy || 100.0,
+                handled: typeof w.handled === "number" ? w.handled : 0,
                 status: w.status || "Active",
                 avatarBg: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
               }))
@@ -160,10 +168,10 @@ export function OverviewAnalyticsView({
             ? overview.recentActivity
             : issues && issues.length > 0
             ? issues.slice(0, 10).map((iss, idx) => ({
-                id: iss.id || `EVT-00${idx + 1}`,
+                id: iss.id,
                 type: iss.priority === "urgent" || iss.priority === "high" ? "sentiment_alert" : iss.status === "resolved" ? "action_executed" : "problem_detected",
                 description: `${iss.customerName || "Customer"} — ${iss.summary || iss.title} (${(iss.status || "OPEN").toUpperCase()})`,
-                timestamp: iss.createdAt ? new Date(iss.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : `${(idx + 1) * 3}m ago`,
+                timestamp: iss.createdAt ? new Date(iss.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "",
               }))
             : [];
 
@@ -280,29 +288,33 @@ export function OverviewAnalyticsView({
                 <div className="metric">
                   <div className="flex items-center justify-between">
                     <span>Customer CSAT</span>
-                    <span className={`pill ${overview.csatChange >= 0 ? "ok" : "err"}`}>
-                      <i className="dot"></i> {overview.csatChange !== undefined && overview.csatChange !== 0 ? (overview.csatChange > 0 ? `+${overview.csatChange}%` : `${overview.csatChange}%`) : "+0.0%"}
-                    </span>
+                    {csatTrend && (
+                      <span className={`pill ${overview.csatChange > 0 ? "ok" : "err"}`}>
+                        <i className="dot"></i> {csatTrend}
+                      </span>
+                    )}
                   </div>
-                  <strong>{liveCsat}%</strong>
+                  <strong>{hasCsat ? `${liveCsat}%` : "No data yet"}</strong>
                   <small>Target 90% Attainment ({positivePct}% positive)</small>
                 </div>
 
                 <div className="metric">
                   <div className="flex items-center justify-between">
                     <span>Total Inbound Volume</span>
-                    <span className={`pill ${overview.issueVolumeChange >= 0 ? "ok" : "warn"}`}>
-                      <i className="dot"></i> {overview.issueVolumeChange !== undefined && overview.issueVolumeChange !== 0 ? (overview.issueVolumeChange > 0 ? `+${overview.issueVolumeChange}%` : `${overview.issueVolumeChange}%`) : "+0%"}
-                    </span>
+                    {volumeTrend && (
+                      <span className={`pill ${overview.issueVolumeChange > 0 ? "ok" : "warn"}`}>
+                        <i className="dot"></i> {volumeTrend}
+                      </span>
+                    )}
                   </div>
                   <strong>{liveIssueVolume.toLocaleString()}</strong>
-                  <small>{channelSources.length} Connected Ingress Lines</small>
+                  <small>{connectedSourceCount} Connected Ingress Lines</small>
                 </div>
 
                 <div className="metric border-[#E5484D]/40 bg-[#E5484D]/5">
                   <div className="flex items-center justify-between">
                     <span className="text-[#E5484D]">Active Systemic Problems</span>
-                    <span className="pill err"><i className="dot"></i> Critical</span>
+                    {liveActiveProblems > 0 && <span className="pill err"><i className="dot"></i> Open</span>}
                   </div>
                   <strong className="text-[#E5484D]">{liveActiveProblems}</strong>
                   <small className="text-[#E5484D]/80">
@@ -315,7 +327,7 @@ export function OverviewAnalyticsView({
                     <span>North Star VARR</span>
                     <Bot className="w-3.5 h-3.5 text-[#2ED8B6]" />
                   </div>
-                  <strong className="text-[#2ED8B6]">{liveVarr}%</strong>
+                  <strong className="text-[#2ED8B6]">{hasVarr ? `${liveVarr}%` : "No data yet"}</strong>
                   <small>Verified Autonomous Resolution</small>
                 </div>
 
@@ -337,10 +349,6 @@ export function OverviewAnalyticsView({
                     <div className="flex items-center gap-2 min-w-0">
                       <Zap className="w-4 h-4 text-[#2ED8B6] shrink-0" />
                       <h3 className="text-sm font-bold text-[#EAF1F8] truncate">Resolution Funnel</h3>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <span className="pill ok text-[10px]"><i className="dot"></i> High Efficiency</span>
-                      <span className="text-[11px] text-[#6B7C8D] font-mono">Avg Turnaround: 1.8 mins</span>
                     </div>
                   </div>
 
@@ -384,13 +392,9 @@ export function OverviewAnalyticsView({
                     <div className="p-3.5 rounded-lg bg-[#18222E]/80 border border-[#2ED8B6]/20 space-y-1.5 min-w-0">
                       <div className="flex items-center justify-between gap-1.5 flex-wrap">
                         <span className="text-xs font-semibold text-[#EAF1F8] truncate">Tier 1: Autonomous AI</span>
-                        <span className="pill ok text-[9px] shrink-0">0 Hand-offs</span>
                       </div>
-                      <div className="text-xl font-bold font-mono text-[#2ED8B6]">1.2 mins</div>
-                      <p className="text-[11px] text-[#6B7C8D]">Avg Resolution Turnaround</p>
-                      <div className="text-[10px] text-[#4CC38A] font-medium pt-1 border-t border-[var(--line)]">
-                        Cost: $0.42 / resolution
-                      </div>
+                      <div data-testid="tier-count" className="text-xl font-bold font-mono text-[#2ED8B6]">{autonomousResolvedCount}</div>
+                      <p className="text-[11px] text-[#6B7C8D]">Tickets</p>
                     </div>
 
                     <div className="p-3.5 rounded-lg bg-[#18222E]/80 border border-[#0091FF]/20 space-y-1.5 min-w-0">
@@ -398,11 +402,8 @@ export function OverviewAnalyticsView({
                         <span className="text-xs font-semibold text-[#EAF1F8] truncate">Tier 2: Copilot-Assisted</span>
                         <span className="pill route text-[9px] shrink-0">HITL Review</span>
                       </div>
-                      <div className="text-xl font-bold font-mono text-[#0091FF]">14.3 mins</div>
-                      <p className="text-[11px] text-[#6B7C8D]">Avg Human-in-Loop Time</p>
-                      <div className="text-[10px] text-[#0091FF] font-medium pt-1 border-t border-[var(--line)]">
-                        Cost: $3.20 / resolution
-                      </div>
+                      <div data-testid="tier-count" className="text-xl font-bold font-mono text-[#0091FF]">{copilotAssistedCount}</div>
+                      <p className="text-[11px] text-[#6B7C8D]">Tickets</p>
                     </div>
 
                     <div className="p-3.5 rounded-lg bg-[#18222E]/80 border border-[#F5A623]/20 space-y-1.5 min-w-0 sm:col-span-2 xl:col-span-1">
@@ -410,11 +411,8 @@ export function OverviewAnalyticsView({
                         <span className="text-xs font-semibold text-[#EAF1F8] truncate">Tier 3: Specialist Escalation</span>
                         <span className="pill warn text-[9px] shrink-0">Senior Ops</span>
                       </div>
-                      <div className="text-xl font-bold font-mono text-[#F5A623]">3.8 hrs</div>
-                      <p className="text-[11px] text-[#6B7C8D]">Complex Incident Mean Time</p>
-                      <div className="text-[10px] text-[#F5A623] font-medium pt-1 border-t border-[var(--line)]">
-                        Cost: $18.50 / resolution
-                      </div>
+                      <div data-testid="tier-count" className="text-xl font-bold font-mono text-[#F5A623]">{specialistCount}</div>
+                      <p className="text-[11px] text-[#6B7C8D]">Tickets</p>
                     </div>
                   </div>
                 </div>
@@ -433,29 +431,18 @@ export function OverviewAnalyticsView({
                     <div className="space-y-3.5 mt-3.5">
                       <div className="flex items-center justify-between">
                         <span className="text-xs text-[#B4C2D0]">First Contact Resolution (FCR)</span>
-                        <span className="text-sm font-bold font-mono text-[#2ED8B6]">{fcrRate}%</span>
+                        <span className="text-sm font-bold font-mono text-[#2ED8B6]">{fcrRate === null ? "No data yet" : `${fcrRate}%`}</span>
                       </div>
                       <div className="w-full bg-[#18222E] h-1.5 rounded-full overflow-hidden">
-                        <div className="bg-[#2ED8B6] h-full rounded-full" style={{ width: `${fcrRate}%` }}></div>
+                        <div className="bg-[#2ED8B6] h-full rounded-full" style={{ width: `${fcrRate ?? 0}%` }}></div>
                       </div>
 
                       <div className="flex items-center justify-between">
                         <span className="text-xs text-[#B4C2D0]">SLA Attainment Rate</span>
-                        <span className="text-sm font-bold font-mono text-[#4CC38A]">{slaAttainment}%</span>
+                        <span className="text-sm font-bold font-mono text-[#4CC38A]">{slaAttainment === null ? "No data yet" : `${slaAttainment}%`}</span>
                       </div>
                       <div className="w-full bg-[#18222E] h-1.5 rounded-full overflow-hidden">
-                        <div className="bg-[#4CC38A] h-full rounded-full" style={{ width: `${slaAttainment}%` }}></div>
-                      </div>
-
-                      <div className="p-3 rounded-lg bg-[#2ED8B6]/5 border border-[#2ED8B6]/20 mt-2 space-y-1">
-                        <div className="text-xs font-semibold text-[#2ED8B6] flex items-center gap-1.5">
-                          <TrendingUp className="w-3.5 h-3.5" />
-                          <span>Estimated Cost Savings</span>
-                        </div>
-                        <div className="text-lg font-extrabold font-mono text-[#EAF1F8]">
-                          {autonomousResolvedCount > 0 ? `$${Math.round(autonomousResolvedCount * 18.08).toLocaleString()} / mo` : "$0 / mo"}
-                        </div>
-                        <p className="text-[10px] text-[#B4C2D0]">Saved through verified Tier 1 autonomous triage &amp; deflection.</p>
+                        <div className="bg-[#4CC38A] h-full rounded-full" style={{ width: `${slaAttainment ?? 0}%` }}></div>
                       </div>
                     </div>
                   </div>
@@ -478,7 +465,7 @@ export function OverviewAnalyticsView({
                     <h3 className="text-sm font-bold text-[#EAF1F8] truncate">Omnichannel Ingress</h3>
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                    <span className="text-[11px] text-[#6B7C8D] font-mono">{channelSources.length} Active Ingress Lines</span>
+                    <span className="text-[11px] text-[#6B7C8D] font-mono">{connectedSourceCount} Active Ingress Lines</span>
                     <button
                       onClick={() => setActiveTab("market_connectors")}
                       className="btn btn-secondary text-xs cursor-pointer"
@@ -518,7 +505,7 @@ export function OverviewAnalyticsView({
                           <div className="p-1.5 rounded-md bg-[#121A24] border border-[var(--line)]">
                             <Icon className="w-3.5 h-3.5 text-[#2ED8B6]" />
                           </div>
-                          <span className="pill ok text-[9px] shrink-0"><i className="dot"></i> {ch.status}</span>
+                          <span className={`pill ${ch.badgeColor} text-[9px] shrink-0`}><i className="dot"></i> {ch.status}</span>
                         </div>
                         <div className="min-w-0">
                           <div className="text-xs font-bold text-[#EAF1F8] truncate">{ch.name}</div>
@@ -528,10 +515,6 @@ export function OverviewAnalyticsView({
                           <div>
                             <div className="text-base font-extrabold font-mono text-[#EAF1F8]">{ch.volume.toLocaleString()}</div>
                             <div className="text-[10px] text-[#6B7C8D]">events today ({ch.share})</div>
-                          </div>
-                          <div className="text-right">
-                            <div className="text-xs font-bold font-mono text-[#4CC38A]">{ch.sla}</div>
-                            <div className="text-[10px] text-[#6B7C8D]">SLA Health</div>
                           </div>
                         </div>
                       </div>
@@ -602,7 +585,7 @@ export function OverviewAnalyticsView({
                                 </div>
                               </div>
                               <div className="flex items-center gap-2">
-                                <span className="font-mono text-[11px] text-[#B4C2D0]">Health: {acc.healthScore || 100}%</span>
+                                {typeof acc.healthScore === "number" && <span className="font-mono text-[11px] text-[#B4C2D0]">Health: {acc.healthScore}%</span>}
                                 <span className={`pill ${acc.riskLevel === "critical_at_risk" ? "err" : acc.riskLevel === "concerning" ? "warn" : "ok"}`}>
                                   <i className="dot"></i> {acc.riskLevel ? acc.riskLevel.replace("_", " ") : "Healthy"}
                                 </span>
@@ -637,7 +620,7 @@ export function OverviewAnalyticsView({
                       </div>
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <span className="text-[11px] text-[#6B7C8D] font-mono">{activeWorkforce.length} Hired Agents</span>
-                        <span className="pill ok text-[9px] shrink-0"><i className="dot"></i> All Active</span>
+                        <span className="pill ok text-[9px] shrink-0"><i className="dot"></i> {activeWorkforce.filter((w) => w.status === "Active" || w.status === "active").length} active</span>
                       </div>
                     </div>
 
@@ -682,7 +665,7 @@ export function OverviewAnalyticsView({
                           </div>
                           <div className="text-left sm:text-right whitespace-nowrap shrink-0 pl-11 sm:pl-0">
                             <div className="font-bold font-mono text-[#2ED8B6]">{emp.handled} resolved</div>
-                            <div className="text-[10px] text-[#4CC38A]">{emp.accuracy}% QA Score</div>
+                            <div data-testid="employee-qa" className="text-[10px] text-[#6B7C8D]">No QA score yet</div>
                           </div>
                         </div>
                       )))}
@@ -722,8 +705,8 @@ export function OverviewAnalyticsView({
                   {displayNeedsAttention.length === 0 ? (
                     <div className="card p-6 text-center text-[#6B7C8D] space-y-1 col-span-full border border-[var(--line)]">
                       <CheckCircle2 className="w-6 h-6 text-[#2ED8B6]/60 mx-auto" />
-                      <h4 className="text-xs font-bold text-[#EAF1F8]">All Clear</h4>
-                      <p className="text-[11px] text-[#6B7C8D]">All systemic incidents are stabilized and queues are nominal.</p>
+                      <h4 className="text-xs font-bold text-[#EAF1F8]">Nothing needs attention</h4>
+                      <p className="text-[11px] text-[#6B7C8D]">No open urgent or high-priority tickets were found.</p>
                     </div>
                   ) : (
                     displayNeedsAttention.map((item) => (

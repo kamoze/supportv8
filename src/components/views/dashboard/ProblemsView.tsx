@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Activity, ArrowRight, Briefcase, CheckCircle2, Layers, Send, ShieldCheck, Target, Zap } from "@/components/ui/FlatIcon";
+import { Activity, AlertTriangle, ArrowRight, Briefcase, CheckCircle2, Layers, Send, ShieldCheck, Target, Zap } from "@/components/ui/FlatIcon";
 import type { Issue, Problem } from "@/lib/types";
 
 export interface ProblemsViewProps {
@@ -12,6 +12,8 @@ export interface ProblemsViewProps {
   openBroadcastModal: (problem: Problem) => void;
   openWorkspaceTicket: (id: string) => void;
   problems: Problem[];
+  /** Whether `problems` is a real answer from the server. "No open problems" is only shown when it is "ready". */
+  problemsStatus: "loading" | "ready" | "failed";
   setActiveTab: React.Dispatch<React.SetStateAction<string>>;
   setIsEscalateModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setSelectedTicketForEscalation: React.Dispatch<any>;
@@ -25,10 +27,12 @@ export function ProblemsView({
   openBroadcastModal,
   openWorkspaceTicket,
   problems,
+  problemsStatus,
   setActiveTab,
   setIsEscalateModalOpen,
   setSelectedTicketForEscalation,
 }: ProblemsViewProps) {
+  const openCount = problems.filter((p) => p.status !== "resolved").length;
   return (
 <div className="space-y-6">
             <div className="card p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl">
@@ -36,13 +40,21 @@ export function ProblemsView({
                 <div className="flex items-center gap-2">
                   <h2 className="text-lg font-bold text-[#EAF1F8]">Problem Matrix</h2>
                   <span className="pill ok text-[9px] font-mono uppercase"><i className="dot"></i> WORK DESK HUB</span>
-                  {problems.filter((p) => p.status !== "resolved").length > 0 ? (
-                    <span className="pill err text-[9px] font-mono uppercase">
-                      <i className="dot"></i> {problems.filter((p) => p.status !== "resolved").length} ACTIVE CLUSTER{problems.filter((p) => p.status !== "resolved").length > 1 ? "S" : ""}
+                  {openCount > 0 ? (
+                    <span data-testid="problems-status" className="pill err text-[9px] font-mono uppercase">
+                      <i className="dot"></i> {openCount} open problem{openCount > 1 ? "s" : ""}
+                    </span>
+                  ) : problemsStatus === "ready" ? (
+                    <span data-testid="problems-status" className="pill ok text-[9px] font-mono uppercase">
+                      <i className="dot"></i> No open problems
+                    </span>
+                  ) : problemsStatus === "failed" ? (
+                    <span data-testid="problems-status" className="pill warn text-[9px] font-mono uppercase">
+                      <i className="dot"></i> Could not load problems
                     </span>
                   ) : (
-                    <span className="pill ok text-[9px] font-mono uppercase">
-                      <i className="dot"></i> ALL SYSTEMS HEALTHY
+                    <span data-testid="problems-status" className="pill text-[9px] font-mono uppercase bg-[#18222E] text-[#6B7C8D] border border-[var(--line)]">
+                      Loading problems
                     </span>
                   )}
                 </div>
@@ -66,7 +78,22 @@ export function ProblemsView({
               </div>
             </div>
 
-            {problems.length === 0 ? (
+            {problems.length === 0 && problemsStatus !== "ready" ? (
+              <div data-testid="problems-unavailable" className="card p-8 rounded-2xl bg-[#121A24] border border-[var(--line)] text-center space-y-3">
+                {problemsStatus === "failed" ? (
+                  <>
+                    <AlertTriangle className="w-6 h-6 text-[#F5A623] mx-auto" />
+                    <h3 className="text-base font-bold text-[#EAF1F8]">Problems could not be loaded</h3>
+                    <p className="text-xs text-[#B4C2D0]">We cannot tell whether there are open problems right now.</p>
+                    <button type="button" onClick={() => fetchData()} className="btn btn-secondary text-xs cursor-pointer">
+                      Try again
+                    </button>
+                  </>
+                ) : (
+                  <p className="text-xs text-[#B4C2D0]">Loading problems...</p>
+                )}
+              </div>
+            ) : problems.length === 0 ? (
               <div className="card p-8 rounded-2xl bg-[#121A24] border border-[var(--line)] shadow-xl text-center sm:text-left space-y-6">
                 <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
                   <div className="w-14 h-14 rounded-2xl bg-[#182635] border border-[#2ED8B6]/30 flex items-center justify-center text-[#2ED8B6] shadow-[0_0_24px_rgba(46,216,182,0.15)] shrink-0">
@@ -74,14 +101,10 @@ export function ProblemsView({
                   </div>
                   <div className="space-y-1.5 flex-1">
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                      <h3 className="text-base sm:text-lg font-bold text-[#EAF1F8]">Systems Nominal</h3>
-                      <span className="pill ok text-[9px] font-mono uppercase"><i className="dot"></i> 0 CLUSTERS</span>
-                      <span className="pill text-[9px] font-mono uppercase bg-[#18222E] text-[#6B7C8D] border border-[var(--line)]">
-                        PIPELINE ONLINE (10m SLIDING WINDOW)
-                      </span>
+                      <h3 className="text-base sm:text-lg font-bold text-[#EAF1F8]">No problems found</h3>
                     </div>
                     <p className="text-xs text-[#B4C2D0] max-w-2xl leading-relaxed">
-                      {`All customer touchpoints for '${currentTenantSlug || "this workspace"}' are operating within normal parameters. Inbound customer tickets from web chat, Zendesk, Intercom, and voice are continuously vectorized (1536-dim embeddings) and evaluated for systemic patterns.`}
+                      {`No groups of related tickets have been found for '${currentTenantSlug || "this workspace"}'. When several tickets point to the same cause, the problem appears here.`}
                     </p>
                   </div>
                 </div>
@@ -158,11 +181,13 @@ export function ProblemsView({
                             }`}
                           >
                             <i className="dot"></i>
-                            {prob.impact || prob.severity || "HIGH"} IMPACT
+                            {prob.impact || prob.severity ? `${prob.impact || prob.severity} IMPACT` : "Impact not rated"}
                           </span>
-                          <span className="text-xs text-[#6B7C8D] font-mono">
-                            {((prob.confidence || 0.94) * 100).toFixed(0)}% Confidence
-                          </span>
+                          {typeof prob.confidence === "number" && prob.confidence > 0 && (
+                            <span className="text-xs text-[#6B7C8D] font-mono">
+                              {(prob.confidence * 100).toFixed(0)}% Confidence
+                            </span>
+                          )}
                           {prob.status === "resolved" && (
                             <span className="pill ok text-[9px] font-mono uppercase">RESOLVED</span>
                           )}
@@ -173,11 +198,11 @@ export function ProblemsView({
                       <div className="flex items-center gap-3 text-xs font-mono">
                         <div className="bg-[#18222E] px-3.5 py-1.5 rounded-xl border border-[var(--line)] text-right">
                           <span className="text-[#6B7C8D] block text-[10px]">REVENUE EXPOSURE</span>
-                          <span className="font-bold text-[#F5A623]">${(prob.estimatedRevenueExposure || 142000).toLocaleString()}</span>
+                          <span className="font-bold text-[#F5A623]">{prob.estimatedRevenueExposure > 0 ? `$${prob.estimatedRevenueExposure.toLocaleString()}` : "Not estimated"}</span>
                         </div>
                         <div className="bg-[#18222E] px-3.5 py-1.5 rounded-xl border border-[var(--line)] text-right">
                           <span className="text-[#6B7C8D] block text-[10px]">AFFECTED ACCOUNTS</span>
-                          <span className="font-bold text-[#EAF1F8]">{prob.affectedCustomerCount || 12}</span>
+                          <span className="font-bold text-[#EAF1F8]">{prob.affectedCustomerCount ?? 0}</span>
                         </div>
                       </div>
                     </div>
@@ -188,7 +213,7 @@ export function ProblemsView({
 
                     <div className="flex flex-wrap items-center justify-between pt-2 gap-3 text-xs border-t border-[var(--line)]">
                       <span className="text-[#6B7C8D] font-mono text-xs">
-                        Incident Lead: <strong className="text-[#EAF1F8]">{prob.owner || "Barnaby (SRE AI)"}</strong>
+                        Incident Lead: <strong className="text-[#EAF1F8]">{prob.owner || "Unassigned"}</strong>
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
                         <button
@@ -212,8 +237,8 @@ export function ProblemsView({
                             setSelectedTicketForEscalation({
                               ticketId: prob.id,
                               externalId: prob.id,
-                              customerName: `${prob.title} (${prob.affectedCustomerCount || 12} Affected Accounts)`,
-                              assignedAgent: prob.owner || "Barnaby (SRE AI)",
+                              customerName: `${prob.title} (${prob.affectedCustomerCount ?? 0} Affected Accounts)`,
+                              assignedAgent: prob.owner || "Unassigned",
                               remainingMinutes: 30,
                               status: "at_risk",
                             });

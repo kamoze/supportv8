@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Send,
   Sparkles,
@@ -12,9 +12,7 @@ import {
   Search,
   X,
   Users,
-  Phone,
   Trash2,
-  Check,
   ShoppingBag,
   CornerDownLeft,
 } from "@/components/ui/FlatIcon";
@@ -65,21 +63,8 @@ export function AskWorkspaceView({
   const [showPrompts, setShowPrompts] = useState<boolean>(true);
   const [targetMode, setTargetMode] = useState<"single" | "all">("single");
 
-  // Voice Call Modal State (Daily.co WebCall Simulation)
-  const [showVoiceModal, setShowVoiceModal] = useState<boolean>(false);
-  const [voiceCallStatus, setVoiceCallStatus] = useState<"connecting" | "active">("connecting");
-  const [voiceSeconds, setVoiceSeconds] = useState<number>(0);
-
   // Clear Chat Modal State
   const [showClearModal, setShowClearModal] = useState<boolean>(false);
-
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (showVoiceModal && voiceCallStatus === "active") {
-      timer = setInterval(() => setVoiceSeconds((s) => s + 1), 1000);
-    }
-    return () => clearInterval(timer);
-  }, [showVoiceModal, voiceCallStatus]);
 
   const activeEmployee =
     workforce.find((w) => w.id === selectedEmployeeId) ||
@@ -109,21 +94,6 @@ export function AskWorkspaceView({
     } finally {
       setSending(false);
     }
-  };
-
-  const handleStartVoiceCall = () => {
-    setShowVoiceModal(true);
-    setVoiceCallStatus("connecting");
-    setVoiceSeconds(0);
-    setTimeout(() => {
-      setVoiceCallStatus("active");
-    }, 1200);
-  };
-
-  const handleEndVoiceCall = () => {
-    setShowVoiceModal(false);
-    setVoiceCallStatus("connecting");
-    setVoiceSeconds(0);
   };
 
   const PROMPT_SUGGESTIONS: Record<string, string[]> = {
@@ -166,12 +136,6 @@ export function AskWorkspaceView({
     PROMPT_SUGGESTIONS[activeEmployee?.id] ||
     PROMPT_SUGGESTIONS.emp_rag_intelligence ||
     [];
-
-  const formatSeconds = (sec: number) => {
-    const mins = Math.floor(sec / 60);
-    const remaining = sec % 60;
-    return `${mins.toString().padStart(2, "0")}:${remaining.toString().padStart(2, "0")}`;
-  };
 
   return (
     <div className="p-3 sm:p-5 md:p-6 h-full min-h-0 w-full flex flex-col overflow-hidden bg-[#0B1017]">
@@ -231,22 +195,9 @@ export function AskWorkspaceView({
               </div>
             </div>
 
-            {/* Quick Header Actions: Sound, WebCall, Clear Chat */}
+            {/* Quick Header Actions: Sound, Clear Chat */}
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <SoundAlertToggle showDropdown={false} className="p-2 min-w-0 min-h-0 h-8 w-8 rounded-lg" />
-
-              {hasHiredEmployee && (
-                <button
-                  type="button"
-                  onClick={handleStartVoiceCall}
-                  className="btn btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5 font-mono text-[#2ED8B6] border-[#2ED8B6]/30 hover:bg-[#2ED8B6]/10 cursor-pointer shadow-sm"
-                  title={`Start real-time voice call with ${activeEmployee.name}`}
-                >
-                  <Phone className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">Speak with</span>
-                  <span className="truncate max-w-[120px]">{activeEmployee.name.split("—")[0].trim()}</span>
-                </button>
-              )}
 
               <button
                 type="button"
@@ -459,83 +410,6 @@ export function AskWorkspaceView({
           </form>
         </div>
       </div>
-
-      {/* ========================================================================= */}
-      {/* REAL-TIME VOICE WEBCALL MODAL (Daily.co Simulation) */}
-      {/* ========================================================================= */}
-      {showVoiceModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-[#0E1520] border-2 border-[#2ED8B6] rounded-3xl p-6 space-y-6 shadow-2xl text-center">
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--line)]">
-              <span className="text-xs font-mono text-[#2ED8B6] font-bold uppercase tracking-wider flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5" />
-                <span>Managed Voice WebCall</span>
-              </span>
-              <span className="pill ok text-[9px] font-mono">TLS ENCRYPTED</span>
-            </div>
-
-            <div className="space-y-4">
-              <div className="relative inline-block">
-                <EmployeeAvatar
-                  src={activeEmployee.avatarUrl}
-                  name={employeeDisplayName(activeEmployee.name)}
-                  role={activeEmployee.role}
-                  size={96}
-                  className="w-24 h-24 rounded-3xl object-cover border-4 border-[#2ED8B6] shadow-xl mx-auto"
-                />
-                <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#2ED8B6] text-[#04201C] flex items-center justify-center text-xs font-bold">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </span>
-              </div>
-
-              <div>
-                <h3 className="text-base font-bold text-[#EAF1F8]">{activeEmployee.name}</h3>
-                <p className="text-xs text-[#8E9AA8] font-mono">{activeEmployee.role}</p>
-              </div>
-
-              {/* Status and Audio Waveform */}
-              <div className="p-4 rounded-2xl bg-[#141C26] border border-[var(--line)] space-y-3">
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="text-[#8E9AA8]">Call Status:</span>
-                  <span className="text-[#2ED8B6] font-bold">
-                    {voiceCallStatus === "connecting" ? "Connecting to Carrier SIP..." : "Live Inbound Call"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="text-[#8E9AA8]">Duration:</span>
-                  <span className="font-bold text-[#EAF1F8]">{formatSeconds(voiceSeconds)}</span>
-                </div>
-
-                {voiceCallStatus === "active" && (
-                  <div className="flex items-center justify-center gap-1 h-8 pt-2">
-                    {[12, 24, 38, 16, 42, 28, 50, 20, 34, 18, 45, 22].map((height, i) => (
-                      <div
-                        key={i}
-                        className="w-1.5 bg-[#2ED8B6] rounded-full animate-pulse"
-                        style={{
-                          height: `${height}px`,
-                          animationDelay: `${i * 90}ms`,
-                        }}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={handleEndVoiceCall}
-                className="btn py-2.5 px-6 rounded-xl bg-[#FF5252] hover:bg-[#FF5252]/90 text-white font-bold text-xs flex items-center gap-2 cursor-pointer shadow-lg"
-              >
-                <Phone className="w-4 h-4 rotate-[135deg]" />
-                <span>End Call</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ========================================================================= */}
       {/* CLEAR CHAT CONFIRMATION MODAL */}

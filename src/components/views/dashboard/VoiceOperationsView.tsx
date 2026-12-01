@@ -138,7 +138,7 @@ export function VoiceOperationsView({
                               </span>
                             </div>
                             <span className="text-[10px] text-[#6B7C8D] font-mono block mt-0.5 truncate">
-                              Line: {cfg.serviceMode || "customer"} • Last Call: {cfg.lastCallAt || "Active"}
+                              Line: {cfg.serviceMode || "customer"} • Last call: {cfg.lastCallAt || "none yet"}
                             </span>
                           </div>
                           <span className="pill ok text-[9px] font-mono uppercase shrink-0">
@@ -167,7 +167,7 @@ export function VoiceOperationsView({
                               </span>
                             </div>
                             <span className="font-mono text-[10px] text-[#2ED8B6] bg-[#121A24] px-2 py-0.5 rounded border border-[var(--line)] truncate max-w-[120px] shrink-0" title={cfg.remoteAgentId}>
-                              {cfg.remoteAgentId || `asst_${cfg.provider}_${cfg.id}`}
+                              {cfg.remoteAgentId || "Not synced yet"}
                             </span>
                           </div>
                         </div>
@@ -193,10 +193,8 @@ export function VoiceOperationsView({
                             </span>
                           </div>
                           <div className="flex flex-wrap gap-1 font-mono text-[9.5px]">
-                            {(cfg.permissionScopes && cfg.permissionScopes.length > 0
-                              ? cfg.permissionScopes
-                              : ["support.problem.status", "support.ticket.lookup"]
-                            ).map((scope: string, i: number) => (
+                            {(cfg.permissionScopes || []).length === 0 && <span className="text-[#6B7C8D]">None granted</span>}
+                            {(cfg.permissionScopes || []).map((scope: string, i: number) => (
                               <span
                                 key={i}
                                 className="px-2 py-0.5 rounded-md bg-[#18222E] border border-[var(--line-2)] text-[#2ED8B6]"
@@ -210,7 +208,7 @@ export function VoiceOperationsView({
                         {/* Telephony Specs */}
                         <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#6B7C8D] border-t border-[var(--line)]">
                           <span>
-                            Voice Model: <strong className="text-[#EAF1F8]">{cfg.voiceId || "jennifer-neural-v2"}</strong>
+                            Voice Model: <strong className="text-[#EAF1F8]">{cfg.voiceId || "Not set"}</strong>
                           </span>
                           <span>
                             Auth Gate: <strong className="text-[#2ED8B6] uppercase">{cfg.minVerificationLevel}</strong>
@@ -269,7 +267,7 @@ export function VoiceOperationsView({
                             if (simElement) simElement.scrollIntoView({ behavior: "smooth" });
                           }}
                           className="btn btn-primary py-1.5 px-2.5 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                          title="Test simulate call with this bot"
+                          title="Start a test session for this line"
                         >
                           <PhoneCall className="w-3 h-3" />
                           <span>Test</span>
@@ -290,14 +288,17 @@ export function VoiceOperationsView({
               </div>
             </div>
 
-            {/* Simulator & Live Session Inspector */}
+            {/* Test sessions: no phone call is placed and nothing here is a recording of one. */}
             <div id="voice-call-simulator" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Voice Call Simulator */}
+              {/* Test session form */}
               <div className="card p-5 space-y-4">
                 <div className="flex items-center gap-2 pb-3 border-b border-[var(--line)]">
                   <Mic className="w-4 h-4 text-[#2ED8B6]" />
-                  <h3 className="text-sm font-bold text-[#EAF1F8]">Simulate Call</h3>
+                  <h3 className="text-sm font-bold text-[#EAF1F8]">Test session</h3>
                 </div>
+                <p data-testid="voice-test-note" className="text-xs text-[#B4C2D0] leading-relaxed">
+                  Starts a test session with these caller details. No phone call is placed and no audio is recorded. Each test uses 25 credits.
+                </p>
 
                 <div className="space-y-3 text-xs">
                   <div>
@@ -378,15 +379,15 @@ export function VoiceOperationsView({
                         }).then((r) => r.json());
 
                         if (res.success) {
-                          handleDeductCredits(25, "Inbound Voice Call Simulation & Audio Transcription");
-                          notify(res.message, "success");
+                          handleDeductCredits(25, "Voice test session");
+                          notify("Test session started. No phone call was placed.", "success");
                           setSelectedVoiceSession(res.data.session);
                           fetchData();
                         } else {
-                          notify(res.error || "Simulation failed", "error");
+                          notify(res.error || "The test session could not be started", "error");
                         }
                       } catch (err) {
-                        notify("Network error simulating voice session", "error");
+                        notify("The test session could not be started", "error");
                       } finally {
                         setSimVoiceLoading(false);
                       }
@@ -395,7 +396,7 @@ export function VoiceOperationsView({
                     className="btn btn-primary w-full py-2 text-xs font-semibold cursor-pointer mt-2"
                   >
                     <PhoneCall className={`w-3.5 h-3.5 ${simVoiceLoading ? "animate-spin" : ""}`} />
-                    <span>{simVoiceLoading ? "Initiating Call..." : "Simulate Inbound Voice Call"}</span>
+                    <span>{simVoiceLoading ? "Starting test..." : "Start test session"}</span>
                   </button>
                 </div>
               </div>
@@ -406,7 +407,7 @@ export function VoiceOperationsView({
                   <div className="flex items-center gap-2 min-w-0">
                     <Volume2 className="w-4 h-4 text-[#2ED8B6] shrink-0" />
                     <h3 className="text-sm font-bold text-[#EAF1F8] truncate">
-                      {selectedVoiceSession ? `Session: ${selectedVoiceSession.id}` : "Select Voice Call"}
+                      {selectedVoiceSession ? `Test session: ${selectedVoiceSession.id}` : "Select a test session"}
                     </h3>
                   </div>
                   {selectedVoiceSession && (
@@ -415,22 +416,15 @@ export function VoiceOperationsView({
                         <i className="dot"></i>
                         {selectedVoiceSession.verificationLevel}
                       </span>
-                      <span
-                        className={`pill shrink-0 ${
-                          selectedVoiceSession.sentiment === "frustrated"
-                            ? "err"
-                            : "ok"
-                        }`}
-                      >
-                        <i className="dot"></i>
-                        {selectedVoiceSession.sentiment}
-                      </span>
                     </div>
                   )}
                 </div>
 
                 {selectedVoiceSession ? (
                   <div className="space-y-4">
+                    <p data-testid="voice-session-note" className="text-xs text-[#B4C2D0]">
+                      This is a test session, not a call. The opening line is a scripted greeting; nothing was spoken or recorded.
+                    </p>
                     {/* Transcript turns */}
                     <div className="space-y-2 max-h-72 overflow-y-auto pr-2">
                       {selectedVoiceSession.transcript?.map((turn: any, idx: number) => (
@@ -475,7 +469,7 @@ export function VoiceOperationsView({
                   </div>
                 ) : (
                   <div className="text-center py-12 text-[#6B7C8D] text-xs">
-                    No active voice session selected. Choose a call from the history or simulate a new inbound call.
+                    No test session selected. Pick one from the list below or start a new one.
                   </div>
                 )}
               </div>
@@ -483,7 +477,8 @@ export function VoiceOperationsView({
 
             {/* Voice Sessions History Table */}
             <div className="card p-5 space-y-4">
-              <h3 className="text-sm font-bold text-[#EAF1F8]">Voice Sessions</h3>
+              <h3 className="text-sm font-bold text-[#EAF1F8]">Test sessions</h3>
+              <p className="text-xs text-[#B4C2D0]">Sessions started from this page. Real phone calls are not listed here yet.</p>
               <div className="overflow-x-auto">
                 <table className="gv8-table">
                   <thead>
@@ -492,12 +487,16 @@ export function VoiceOperationsView({
                       <th>Provider</th>
                       <th>Verification Tier</th>
                       <th>Duration</th>
-                      <th>Sentiment</th>
                       <th>Status</th>
                       <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
+                    {voiceData.sessions.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="text-center text-xs text-[#6B7C8D] py-6">No test sessions yet.</td>
+                      </tr>
+                    )}
                     {voiceData.sessions.map((sess: any) => (
                       <tr key={sess.id}>
                         <td>
@@ -516,19 +515,7 @@ export function VoiceOperationsView({
                           </span>
                         </td>
                         <td className="font-mono text-[#B4C2D0]">
-                          {sess.durationSeconds ? `${sess.durationSeconds}s` : "Active"}
-                        </td>
-                        <td>
-                          <span
-                            className={`pill ${
-                              sess.sentiment === "frustrated"
-                                ? "err"
-                                : "ok"
-                            }`}
-                          >
-                            <i className="dot"></i>
-                            {sess.sentiment}
-                          </span>
+                          {sess.durationSeconds ? `${sess.durationSeconds}s` : "-"}
                         </td>
                         <td>
                           <span className="pill ok">
@@ -541,7 +528,7 @@ export function VoiceOperationsView({
                             onClick={() => setSelectedVoiceSession(sess)}
                             className="btn btn-secondary text-xs"
                           >
-                            Inspect Audio
+                            View
                           </button>
                         </td>
                       </tr>

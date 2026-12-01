@@ -316,6 +316,8 @@ export default function SupportV8Dashboard() {
   const [overview, setOverview] = useState<OverviewMetrics | null>(null);
   const [issues, setIssues] = useState<Issue[]>([]);
   const [problems, setProblems] = useState<Problem[]>([]);
+  // Whether the problem list on screen is a real answer from the server, so the page never claims "none" on a failed load.
+  const [problemsStatus, setProblemsStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [insights, setInsights] = useState<Insight[]>([]);
   const [workforce, setWorkforce] = useState<any[]>([]);
   const [voiceData, setVoiceData] = useState<{
@@ -593,6 +595,7 @@ export default function SupportV8Dashboard() {
 
   // Load all initial data scoped to active tenant
   const fetchData = async (overrideTenant?: string) => {
+    let startedGeneration: number | null = null;
     try {
       if (!AuthService.getActiveSession()) {
         setLoading(false);
@@ -601,6 +604,7 @@ export default function SupportV8Dashboard() {
       setLoading(true);
       const activeSlug = overrideTenant || currentTenantSlug;
       const fetchGeneration = ++tenantFetchGenerationRef.current;
+      startedGeneration = fetchGeneration;
       if (loadedTenantSlugRef.current !== activeSlug) {
         setOverview({
           csat: 0,
@@ -617,6 +621,7 @@ export default function SupportV8Dashboard() {
         });
         setIssues([]);
         setProblems([]);
+        setProblemsStatus("loading");
         setInsights([]);
         setKnowledge({ articles: [], gaps: [], proposals: [], documents: [], webSources: [] });
         setStaleWork({ candidates: [], dryRun: null });
@@ -688,7 +693,12 @@ export default function SupportV8Dashboard() {
 
       if (ovRes.success) setOverview(ovRes.data);
       if (issRes.success) setIssues(issRes.data);
-      if (prbRes.success) setProblems(prbRes.data);
+      if (prbRes.success && Array.isArray(prbRes.data)) {
+        setProblems(prbRes.data);
+        setProblemsStatus("ready");
+      } else {
+        setProblemsStatus("failed");
+      }
       if (insRes.success) setInsights(insRes.data);
       if (kbRes.success) setKnowledge(kbRes.data);
       if (swRes.success) setStaleWork(swRes.data);
@@ -735,6 +745,7 @@ export default function SupportV8Dashboard() {
       if (trRes.success) setTrends(trRes.data);
     } catch (err) {
       console.error("Failed to load supportv8 data:", err);
+      if (startedGeneration === tenantFetchGenerationRef.current) setProblemsStatus("failed");
     } finally {
       setLoading(false);
     }
@@ -2599,7 +2610,7 @@ export default function SupportV8Dashboard() {
         {/* TAB: PROBLEMS (SYSTEMIC PROBLEM CORRELATION MATRIX - WORK DESK) */}
         {/* ========================================================================= */}
         {activeTab === "problems" && (
-          <ProblemsView {...{ currentTenantSlug, fetchData, issues, notify, openBroadcastModal, openWorkspaceTicket, problems, setActiveTab, setIsEscalateModalOpen, setSelectedTicketForEscalation }} />
+          <ProblemsView {...{ currentTenantSlug, fetchData, issues, notify, openBroadcastModal, openWorkspaceTicket, problems, problemsStatus, setActiveTab, setIsEscalateModalOpen, setSelectedTicketForEscalation }} />
         )}
 
         {/* ========================================================================= */}

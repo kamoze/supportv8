@@ -333,7 +333,12 @@ describe("Tenant Subdomain Routing & Workspace Discovery Standard (TR01-TR08)", 
     const html = await page.text();
     expect(html).toContain("<style>");
     expect(html).toContain("prefers-color-scheme: light");
-    expect(html).toContain('viewBox="0 0 31 31"');
+    // Same split layout as the Assistant and Runtime workspace sign-in pages.
+    expect(html).toContain('<div class="auth-shell">');
+    expect(html).toContain('<aside class="auth-context">');
+    expect(html).toContain("One desk. Every path to resolution.");
+    expect(html).toContain('<span class="tenant-host">acme-corp.support.servicev8.com</span><h1>Welcome to Acme Corp</h1>');
+    expect(html).toContain("Your company membership and permissions are checked before any information is shown.");
     expect(html).toContain('<p class="form-error" role="alert">The email or password is incorrect.</p>');
     // Nothing from the address bar is echoed into the page.
     const odd = await getLogin(new NextRequest("https://acme-corp.support.servicev8.com/login?error=%3Cscript%3E", {

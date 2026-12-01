@@ -326,6 +326,43 @@ describe("Tenant Subdomain Routing & Workspace Discovery Standard (TR01-TR08)", 
     expect(parsedSlug).toBe(slug);
   });
 
+  it("tenant sign-in page is styled, shows the family mark and reports a failed sign-in in words", async () => {
+    const page = await getLogin(new NextRequest("https://acme-corp.support.servicev8.com/login?error=credentials", {
+      headers: { host: "acme-corp.support.servicev8.com", accept: "text/html" },
+    }));
+    const html = await page.text();
+    expect(html).toContain("<style>");
+    expect(html).toContain("prefers-color-scheme: light");
+    expect(html).toContain('viewBox="0 0 31 31"');
+    expect(html).toContain('<p class="form-error" role="alert">The email or password is incorrect.</p>');
+    // Nothing from the address bar is echoed into the page.
+    const odd = await getLogin(new NextRequest("https://acme-corp.support.servicev8.com/login?error=%3Cscript%3E", {
+      headers: { host: "acme-corp.support.servicev8.com", accept: "text/html" },
+    }));
+    const oddHtml = await odd.text();
+    expect(oddHtml).not.toContain("form-error\" role");
+    expect(oddHtml).not.toContain("<script>");
+
+    // A wrong password from the form returns to the sign-in page, keeping the destination, with no session cookie.
+    const failed = await postLogin(new NextRequest("https://acme-corp.support.servicev8.com/login?next=%2Fworkspace", {
+      method: "POST",
+      headers: { host: "acme-corp.support.servicev8.com", "content-type": "application/x-www-form-urlencoded", origin: "https://acme-corp.support.servicev8.com" },
+      body: "email=nobody%40acme-corp.com&password=wrong-password-entirely",
+    }));
+    expect(failed.status).toBe(303);
+    expect(failed.headers.get("location")).toBe("https://acme-corp.support.servicev8.com/login?next=%2Fworkspace&error=credentials");
+    expect(failed.headers.get("set-cookie")).toBeNull();
+
+    // API callers still get the JSON answer.
+    const api = await postLogin(new NextRequest("https://acme-corp.support.servicev8.com/login", {
+      method: "POST",
+      headers: { host: "acme-corp.support.servicev8.com", "content-type": "application/json", origin: "https://acme-corp.support.servicev8.com" },
+      body: JSON.stringify({ email: "nobody@acme-corp.com", password: "wrong-password-entirely" }),
+    }));
+    expect(api.status).toBe(401);
+    expect((await api.json()).success).toBe(false);
+  });
+
   it("TR08: served HTML forms contain accessible labels, autocomplete, and prevent duplicate submissions", async () => {
     // 1. Tenant sign-in route contains accessible labels and autocompletes
     const reqLogin = new NextRequest("https://acme-corp.support.servicev8.com/login", {

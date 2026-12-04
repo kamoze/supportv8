@@ -37,34 +37,48 @@ const SIGN_IN_ERRORS: Record<string, string> = {
   role: "This account does not have access to SupportV8 in this workspace.",
 };
 
-// ServiceV8 family mark for SupportV8, same geometry and colours as SupportV8Logo.tsx.
-const LOGIN_LOGO_SVG = `<svg width="32" height="32" viewBox="0 0 31 31" aria-hidden="true"><rect x="0" y="0" width="14" height="14" rx="2" fill="#C8FF00"/><rect x="17" y="0" width="14" height="14" rx="2" fill="#2ED8B6"/><rect x="0" y="17" width="14" height="14" rx="2" fill="#C8FF00"/><rect x="17" y="17" width="14" height="14" rx="2" fill="#00F2FE"/></svg>`;
+// ServiceV8 family mark for SupportV8: lime left column, teal top-right, cyan bottom-right (SupportV8Logo.tsx).
+const LOGIN_BRAND = `<a class="brand-link" href="/" aria-label="SupportV8 home" translate="no"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>support<span>v8</span></span></a>`;
 
-// This page is plain HTML served without the app bundle, so its styles live here.
-// Colours follow the family sign-in (SignInModal.tsx); light values apply when the device asks for light.
+// Same split layout as the Assistant and Runtime workspace sign-in pages (Assistant src/web/auth-chrome.ts):
+// brand and product line on the left, the workspace welcome and form on the right. This page is plain HTML
+// served without the app bundle, so its styles live here.
 const LOGIN_PAGE_CSS = `
-:root{color-scheme:dark;--bg:#0B1017;--card:#0E1520;--field:#141C26;--line:#243140;--ink:#EAF1F8;--muted:#8E9AA8;--accent:#C8FF00;--accent-ink:#0B1017;--focus:#2ED8B6;--err:#E5484D;--err-bg:rgba(229,72,77,.12)}
-@media (prefers-color-scheme: light){:root{color-scheme:light;--bg:#F3F5F8;--card:#FFFFFF;--field:#FFFFFF;--line:#D5DCE5;--ink:#111A24;--muted:#5B6877;--accent:#C8FF00;--accent-ink:#0B1017;--focus:#0E8F78;--err:#B4232A;--err-bg:rgba(180,35,42,.08)}}
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;--ground:#080b12;--surface:#0e141f;--field:#0a0f18;--line:#273342;--line-strong:#415266;--ink:#f4f7fa;--ink-2:#b9c6d1;--muted:#8797a6;--lime:#c8ff00;--lime-ink:#0b1017;--teal:#2ed8b6;--cyan:#00f2fe;--focus:#2ed8b6;--err-line:#813d4a;--err-bg:#321920;--err-ink:#ffccd4}
+@media (prefers-color-scheme: light){:root{color-scheme:light;--ground:#f5f7fa;--surface:#ffffff;--field:#ffffff;--line:#d9e0e8;--line-strong:#b3bfcc;--ink:#101822;--ink-2:#3d4a59;--muted:#5d6b7a;--focus:#0e8f78;--err-line:#d9a0a6;--err-bg:#fdecee;--err-ink:#8a1c24}}
 *{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-.login-shell{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:32px 16px}
-.login-brand{display:flex;align-items:center;gap:10px}
-.login-wordmark{font-size:20px;font-weight:700;letter-spacing:-.01em}
-.login-wordmark span{color:var(--muted);font-weight:600}
-.login-card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:32px}
-h1{margin:0;font-size:22px;line-height:1.25;font-weight:700;text-wrap:balance}
-.tenant-host{margin:6px 0 0;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
-.form-error{margin:20px 0 0;padding:10px 12px;border:1px solid var(--err);border-radius:12px;background:var(--err-bg);font-size:14px}
-.support-form{margin-top:24px;display:grid;gap:16px}
-.form-group{display:grid;gap:6px}
-label{font-size:13px;font-weight:600}
-input[type=text],input[type=email],input[type=password]{width:100%;min-height:44px;padding:10px 14px;font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:12px}
-input::placeholder{color:var(--muted);opacity:.7}
-input:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-button{min-height:44px;margin-top:4px;padding:10px 16px;font:inherit;font-weight:700;color:var(--accent-ink);background:var(--accent);border:0;border-radius:12px;cursor:pointer}
-button:hover{filter:brightness(.95)}
-.login-foot{margin:0;color:var(--muted);font-size:12px}
+html{background:var(--ground)}
+body{min-width:0;min-height:100vh;margin:0;background:var(--ground);color:var(--ink)}
+a{color:inherit;text-underline-offset:4px}
+:is(a,button,input):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.auth-shell{min-height:100vh;display:grid;grid-template-columns:minmax(280px,.82fr) minmax(420px,1.18fr)}
+.auth-context{display:flex;flex-direction:column;justify-content:space-between;padding:clamp(28px,5vw,72px);border-right:1px solid var(--line);background:var(--surface)}
+.brand-link{min-height:44px;display:inline-flex;align-items:center;gap:11px;align-self:flex-start;color:var(--ink);font-size:17px;font-weight:780;letter-spacing:-.02em;text-decoration:none}
+.brand-link>span:last-child>span{color:var(--teal)}
+.brand-mark{display:grid;grid-template-columns:repeat(2,8px);gap:3px}
+.brand-mark i{width:8px;height:8px;border-radius:2px}
+.brand-mark i:nth-child(1),.brand-mark i:nth-child(3){background:var(--lime)}
+.brand-mark i:nth-child(2){background:var(--teal)}
+.brand-mark i:nth-child(4){background:var(--cyan)}
+.auth-thesis{max-width:560px;margin-block:72px}
+.auth-thesis h2{max-width:12ch;margin:0;font-size:clamp(38px,5vw,76px);font-weight:670;letter-spacing:-.04em;line-height:.97;text-wrap:balance}
+.auth-thesis p{max-width:55ch;margin:24px 0 0;color:var(--ink-2);font-size:16px;line-height:1.65}
+.auth-boundary{max-width:54ch;margin:0;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;line-height:1.55}
+.auth-form-area{display:grid;place-items:center;padding:clamp(28px,6vw,84px)}
+main{width:min(100%,500px)}
+.tenant-host{display:block;margin:0 0 12px;color:var(--teal);font:700 12px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;overflow-wrap:anywhere}
+h1{margin:0 0 10px;font-size:30px;letter-spacing:-.025em;text-wrap:balance}
+main>p.auth-copy{margin:0 0 30px;color:var(--ink-2);line-height:1.6}
+label{display:block;margin:17px 0 7px;color:var(--ink-2);font-size:13px;font-weight:680}
+input[type=text],input[type=email],input[type=password]{width:100%;min-height:48px;padding:12px 13px;border:1px solid var(--line-strong);border-radius:7px;background:var(--field);color:var(--ink);font:inherit;font-size:16px}
+input:hover{border-color:var(--muted)}
+input:focus{border-color:var(--focus)}
+button{width:100%;min-height:48px;display:inline-flex;align-items:center;justify-content:center;margin-top:24px;padding:12px 16px;border:1px solid var(--lime);border-radius:7px;background:var(--lime);color:var(--lime-ink);font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
+button:hover{filter:brightness(.94)}
+.form-error{margin:0 0 14px;padding:12px 14px;border:1px solid var(--err-line);border-radius:7px;background:var(--err-bg);color:var(--err-ink);font-size:14px}
+small.auth-note{display:block;margin-top:20px;color:var(--muted);line-height:1.55;text-align:center}
+@media (prefers-color-scheme: light){.tenant-host,.brand-link>span:last-child>span{color:var(--focus)}}
+@media(max-width:820px){.auth-shell{grid-template-columns:1fr}.auth-context{min-height:auto;padding:20px;border-right:0;border-bottom:1px solid var(--line)}.auth-thesis{display:none}.auth-boundary{margin-top:16px}.auth-form-area{padding:42px 18px 64px}}
 `;
 
 export async function GET(req: NextRequest) {
@@ -86,8 +100,8 @@ export async function GET(req: NextRequest) {
   const errorMessage = SIGN_IN_ERRORS[req.nextUrl.searchParams.get("error") || ""] || "";
 
   const tenantHeader = tenantSlug
-    ? `<h1>Welcome to ${escapeHtml(displayName(tenantSlug))}</h1><p class="tenant-host">${safeSlug}.support.servicev8.com</p>`
-    : `<h1>Sign In to SupportV8</h1><p class="tenant-host">Enter your workspace to continue.</p>`;
+    ? `<span class="tenant-host">${safeSlug}.support.servicev8.com</span><h1>Welcome to ${escapeHtml(displayName(tenantSlug))}</h1><p class="auth-copy">You've reached this company's private SupportV8 workspace. Sign in to work on customer issues.</p>`
+    : `<h1>Sign In to SupportV8</h1><p class="auth-copy">Enter your workspace to continue.</p>`;
 
   const workspaceInput = tenantSlug
     ? `<input type="hidden" name="workspace" value="${safeSlug}" />`
@@ -108,26 +122,32 @@ export async function GET(req: NextRequest) {
   <style>${LOGIN_PAGE_CSS}</style>
 </head>
 <body>
-  <main class="login-shell">
-    <div class="login-brand" aria-label="SupportV8">${LOGIN_LOGO_SVG}<span class="login-wordmark" translate="no">support<span>v8</span></span></div>
-    <div class="login-card">
-      ${tenantHeader}
-      ${errorBlock}
-      <form method="POST" action="/login?next=${encodeURIComponent(nextPath)}" class="support-form">
-        ${workspaceInput}
-        <div class="form-group">
-          <label for="tenant-login-email">Email</label>
-          <input id="tenant-login-email" name="email" type="email" autocomplete="email" placeholder="name@company.com" required />
-        </div>
-        <div class="form-group">
-          <label for="tenant-login-password">Password</label>
-          <input id="tenant-login-password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required />
-        </div>
-        <button type="submit">Sign in</button>
-      </form>
+  <div class="auth-shell">
+    <aside class="auth-context">
+      ${LOGIN_BRAND}
+      <div class="auth-thesis"><h2>One desk. Every path to resolution.</h2><p>Bring customer issues, field work and recurring problems into a shared work desk. Keep human decisions, AI assistance and governed actions in context.</p></div>
+      <p class="auth-boundary">SupportV8 is part of ServiceV8.</p>
+    </aside>
+    <div class="auth-form-area">
+      <main>
+        ${tenantHeader}
+        ${errorBlock}
+        <form method="POST" action="/login?next=${encodeURIComponent(nextPath)}" class="support-form">
+          ${workspaceInput}
+          <div class="form-group">
+            <label for="tenant-login-email">Email</label>
+            <input id="tenant-login-email" name="email" type="email" autocomplete="email" placeholder="name@company.com" required />
+          </div>
+          <div class="form-group">
+            <label for="tenant-login-password">Password</label>
+            <input id="tenant-login-password" name="password" type="password" autocomplete="current-password" required />
+          </div>
+          <button type="submit">Sign in</button>
+        </form>
+        <small class="auth-note">Your company membership and permissions are checked before any information is shown.</small>
+      </main>
     </div>
-    <p class="login-foot">Part of ServiceV8</p>
-  </main>
+  </div>
 </body>
 </html>`;
 

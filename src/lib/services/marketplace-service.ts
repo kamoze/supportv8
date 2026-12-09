@@ -209,7 +209,7 @@ export const INITIAL_CONNECTORS: MarketplaceConnector[] = [
 export const INITIAL_WORKFORCE_CATALOG: MarketplaceWorkforceItem[] = [
   {
     id: "emp_support_lead",
-    name: "Alex",
+    name: "Sophia",
     role: "Support Intelligence Lead",
     avatarUrl: "/avatars/beaver-manager.jpg",
     level: "ai_employee",
@@ -222,7 +222,7 @@ export const INITIAL_WORKFORCE_CATALOG: MarketplaceWorkforceItem[] = [
   },
   {
     id: "emp_incident_analyst",
-    name: "Maya",
+    name: "Penelope",
     role: "Incident & Business Impact Analyst",
     avatarUrl: "/avatars/beaver-analyst.jpg",
     level: "ai_employee",
@@ -235,7 +235,7 @@ export const INITIAL_WORKFORCE_CATALOG: MarketplaceWorkforceItem[] = [
   },
   {
     id: "emp_kb_refresh",
-    name: "Jordan",
+    name: "Knowledge Refresh Specialist",
     role: "Knowledge Refresh Specialist",
     avatarUrl: "/avatars/beaver-curator.jpg",
     level: "ai_employee",

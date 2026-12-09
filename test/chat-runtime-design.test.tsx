@@ -45,14 +45,14 @@ afterEach(() => {
 describe("message anatomy", () => {
   it("puts the metadata row (portrait, name, role, time) before the body of an assistant reply", () => {
     const c = mount(
-      <ChatMessage kind="assistant" author="Alex" role="Senior Support Employee" time="09:41" portrait={{ name: "Alex", role: "Senior Support Employee" }}>
+      <ChatMessage kind="assistant" author="Sophia" role="Senior Support Employee" time="09:41" portrait={{ name: "Sophia", role: "Senior Support Employee" }}>
         <FormattedChatMessage content={"## Next steps\n- Check the **gateway**\n- Run `sync`"} />
       </ChatMessage>,
     );
     const bubble = c.querySelector("article.chat-bubble.assistant")!;
     expect([...bubble.children].map((el) => el.className)).toEqual(["chat-meta", "chat-body"]);
     const meta = bubble.querySelector(".chat-meta")!;
-    expect(meta.querySelector(".chat-author-name")!.textContent).toBe("Alex");
+    expect(meta.querySelector(".chat-author-name")!.textContent).toBe("Sophia");
     expect(meta.querySelector(".chat-author-role")!.textContent).toBe("Senior Support Employee");
     expect(meta.lastElementChild!.className).toBe("chat-time");
     expect(meta.lastElementChild!.tagName).toBe("TIME");
@@ -78,7 +78,7 @@ describe("message anatomy", () => {
   });
 
   it("gives system notices the warning treatment", () => {
-    const c = mount(<ChatMessage kind="system" author="SupportV8" time="09:43"><FormattedChatMessage content="Switched to **Alex**" /></ChatMessage>);
+    const c = mount(<ChatMessage kind="system" author="SupportV8" time="09:43"><FormattedChatMessage content="Switched to **Sophia**" /></ChatMessage>);
     expect(c.querySelector("article.chat-bubble.system .chat-author-name")!.textContent).toBe("SupportV8");
     const css = source("src/app/support-chat.css");
     expect(css).toMatch(/\.chat-bubble\.system \{[^}]*var\(--sv8-warning-text\)[^}]*var\(--sv8-warning-bg\)/);
@@ -126,7 +126,7 @@ describe("composer keys", () => {
 // Portrait resolution and files: test/portraits-canonical.test.tsx.
 
 describe("AgenticOS chat (AskWorkspaceView)", () => {
-  const employee = { id: "emp_support_lead", name: "Alex — Support Intelligence Lead", role: "Senior Support Employee", level: "ai_employee", autonomyLevel: "high" };
+  const employee = { id: "emp_support_lead", name: "Sophia — Support Intelligence Lead", role: "Senior Support Employee", level: "ai_employee", autonomyLevel: "high" };
   const view = (props: Partial<React.ComponentProps<typeof AskWorkspaceView>>) => (
     <AskWorkspaceView workforce={[employee]} selectedEmployeeId="emp_support_lead" onSelectEmployee={vi.fn()} messages={[]} onSendMessage={vi.fn()} onClearChat={vi.fn()} onChatAction={vi.fn()} loading={false} {...props} />
   );
@@ -134,15 +134,15 @@ describe("AgenticOS chat (AskWorkspaceView)", () => {
   it("names the recipient in the header and the To: summary, and attributes You and the employee", () => {
     const c = mount(view({ messages: [
       { id: "u1", role: "user", content: "Status?", timestamp: "09:00" },
-      { id: "a1", role: "assistant", content: "**All clear**", employeeId: "emp_support_lead", employeeName: "Alex — Support Intelligence Lead", employeeRole: "Senior Support Employee", timestamp: "09:01" },
+      { id: "a1", role: "assistant", content: "**All clear**", employeeId: "emp_support_lead", employeeName: "Sophia — Support Intelligence Lead", employeeRole: "Senior Support Employee", timestamp: "09:01" },
       { id: "s1", role: "system", content: "Switched persona", timestamp: "09:02" },
     ] }));
-    expect(c.querySelector('[data-testid="chat-room-heading"]')!.textContent).toBe("Speak with Alex");
-    expect(c.querySelector(".chat-recipient-summary")!.textContent).toBe("To: Alex");
+    expect(c.querySelector('[data-testid="chat-room-heading"]')!.textContent).toBe("Speak with Sophia");
+    expect(c.querySelector(".chat-recipient-summary")!.textContent).toBe("To: Sophia");
     expect(c.querySelector("label[for='ask-chat-message']")!.textContent).toBe("Message your AI team");
     const log = c.querySelector('[role="log"]')!;
     expect(log.querySelector(".chat-bubble.user .chat-author-name")!.textContent).toBe("You");
-    expect(log.querySelector(".chat-bubble.assistant .chat-author-name")!.textContent).toBe("Alex");
+    expect(log.querySelector(".chat-bubble.assistant .chat-author-name")!.textContent).toBe("Sophia");
     expect(log.querySelector(".chat-bubble.assistant img")!.getAttribute("alt")).toBe("");
     expect(log.querySelector(".chat-bubble.system")).not.toBeNull();
     // Roster rows: 40px portrait, name and muted role.
@@ -164,7 +164,7 @@ describe("AgenticOS chat (AskWorkspaceView)", () => {
     await flush();
     expect(textarea.readOnly).toBe(true);
     expect(textarea.value).toBe("Line one");
-    expect(c.querySelector(".chat-recipient-summary")!.textContent).toBe("Sending to Alex…");
+    expect(c.querySelector(".chat-recipient-summary")!.textContent).toBe("Sending to Sophia…");
     expect(c.querySelector(".chat-pending")!.getAttribute("role")).toBe("status");
     await act(async () => { resolve(true); });
     await flush();

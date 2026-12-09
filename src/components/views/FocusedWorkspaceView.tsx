@@ -1147,7 +1147,7 @@ function LegacyFocusedWorkspaceView({
       const event: TicketTimelineEvent = {
         id: "tl_" + Date.now(),
         timestamp: now,
-        actor: "Jordan (AI KB Specialist)",
+        actor: "Knowledge Refresh Specialist",
         actorType: "ai_employee",
         action: "Indexed resolution into pgvector Knowledge Base corpus",
       };

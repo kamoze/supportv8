@@ -884,9 +884,9 @@ export function KnowledgeGraphCanvas({
               {/* Column 3: AI Curators */}
               <div className="space-y-3">
                 {[
-                  { id: "emp_jordan", name: "Jordan (KB Specialist)", role: "Deficit Mining" },
-                  { id: "emp_alex", name: "Alex (Support Lead)", role: "Autonomous Resolution" },
-                  { id: "emp_maya", name: "Maya (Incident Analyst)", role: "Blast Radius Analysis" },
+                  { id: "emp_jordan", name: "Knowledge Refresh Specialist", role: "Deficit Mining" },
+                  { id: "emp_alex", name: "Sophia (Support Lead)", role: "Autonomous Resolution" },
+                  { id: "emp_maya", name: "Penelope (Incident Analyst)", role: "Blast Radius Analysis" },
                   { id: "emp_eleanor", name: "Eleanor (Governance)", role: "Safety Auditing" },
                 ].map((emp) => {
                   const isLit = litLifecycleNode === emp.id;

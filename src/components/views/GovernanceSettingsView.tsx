@@ -1242,7 +1242,7 @@ export function GovernanceSettingsView({
               <div className="flex items-center justify-between pt-2 border-t border-[var(--line)]">
                 <div>
                   <div className="font-bold text-[#EAF1F8]">Require Human Approval for Broadcasts</div>
-                  <div className="text-[10px] text-[#6B7C8D]">Maya outage emails must be signed off</div>
+                  <div className="text-[10px] text-[#6B7C8D]">Penelope outage emails must be signed off</div>
                 </div>
                 <input
                   type="checkbox"

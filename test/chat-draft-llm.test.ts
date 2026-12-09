@@ -86,8 +86,8 @@ describe("tenant-scoped live chat draft generation", () => {
         tenantId: "tenant_acme",
         vertical: "supportv8",
         role: "support-intelligence-lead",
-        displayName: "Alex",
-        name: "Alex",
+        displayName: "Sophia",
+        name: "Sophia",
         status: "active",
         subscription: "demo",
         budget: {
@@ -131,8 +131,8 @@ describe("tenant-scoped live chat draft generation", () => {
       tenantId: "tenant_acme",
       vertical: "supportv8",
       role: "support-intelligence-lead",
-      displayName: "Alex",
-      name: "Alex",
+      displayName: "Sophia",
+      name: "Sophia",
       status: "active",
       subscription: "demo",
       budget: {

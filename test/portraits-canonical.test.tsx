@@ -25,7 +25,7 @@ describe("canonical resolver", () => {
   it("only returns keys with artwork; placeholder names show the default beaver", () => {
     for (const name of PENDING_ART) expect(portraitKey(name)).toBe("default");
     expect(PORTRAIT_KEYS).toHaveLength(12);
-    expect(portraitKey("Alex — Support Intelligence Lead", "Senior Support Employee")).toBe("sophia");
+    expect(portraitKey("Sophia — Support Intelligence Lead", "Senior Support Employee")).toBe("sophia");
     expect(portraitKey("Auto-Tagger Intern", "")).toBe("intern");
   });
 });
@@ -83,7 +83,7 @@ describe("EmployeeAvatar", () => {
   }
 
   it("serves the canonical WebP with srcset and explicit width and height", () => {
-    const img = render(<EmployeeAvatar name="Maya — Incident & Business Impact Analyst" role="Incident Response Employee" size={48} />);
+    const img = render(<EmployeeAvatar name="Penelope — Incident & Business Impact Analyst" role="Incident Response Employee" size={48} />);
     expect(img.getAttribute("src")).toBe("/avatars/beaver-penelope-48.webp");
     expect(img.getAttribute("srcset")).toBe("/avatars/beaver-penelope-48.webp 1x, /avatars/beaver-penelope-96.webp 2x");
     expect(img.getAttribute("width")).toBe("48");
@@ -98,8 +98,8 @@ describe("EmployeeAvatar", () => {
   });
 
   it("resolves stock data URLs canonically but keeps a real custom avatar URL", () => {
-    expect(render(<EmployeeAvatar src="/avatars/beaver-manager.jpg" name="Alex — Support Intelligence Lead" role="Senior Support Employee" size={40} />).getAttribute("src")).toBe("/avatars/beaver-sophia-40.webp");
-    const custom = render(<EmployeeAvatar src="https://cdn.example.com/u/42.png" name="Alex" size={40} />);
+    expect(render(<EmployeeAvatar src="/avatars/beaver-manager.jpg" name="Sophia — Support Intelligence Lead" role="Senior Support Employee" size={40} />).getAttribute("src")).toBe("/avatars/beaver-sophia-40.webp");
+    const custom = render(<EmployeeAvatar src="https://cdn.example.com/u/42.png" name="Sophia" size={40} />);
     expect(custom.getAttribute("src")).toBe("https://cdn.example.com/u/42.png");
     expect(custom.getAttribute("width")).toBe("40");
     expect(custom.getAttribute("height")).toBe("40");

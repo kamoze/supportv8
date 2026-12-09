@@ -70,7 +70,7 @@ export class KnowledgeV8Connector {
       type: "Policy",
       title: "Autonomous Refund Authorization Matrix v4.2",
       description: "Financial governance limits for autonomous vs copilot refund processing.",
-      body: "# Autonomous Refund Authorization Policy\n\nAI Employees (Alex, Maya) may autonomously approve transaction refunds up to $50.00 for verified Pro/Enterprise accounts. Refunds exceeding $50.00 or with confidence < 80% require human supervisor sign-off.",
+      body: "# Autonomous Refund Authorization Policy\n\nAI Employees (Sophia, Penelope) may autonomously approve transaction refunds up to $50.00 for verified Pro/Enterprise accounts. Refunds exceeding $50.00 or with confidence < 80% require human supervisor sign-off.",
       status: "reviewed",
       trustTier: "machine-confirmed",
     },

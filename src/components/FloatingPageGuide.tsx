@@ -78,7 +78,7 @@ export const GUIDE_CONTENT: Record<string, GuideEntry> = {
     label: "Ask supportV8 Copilot",
     what: "Enterprise conversational AI copilot: ask complex questions grounded in your 1536-dim pgvector knowledge vault and corporate beaver personas.",
     actions: [
-      "Select an AI Employee persona (Alex Lead, Maya Analyst, Jordan Curator) to tailor response focus.",
+      "Select an AI Employee persona (Sophia Lead, Penelope Analyst) to tailor response focus.",
       "Ask diagnostic queries (e.g. 'How do I resolve SAML clock skew errors?').",
       "Inspect cited runbook chunks and source document provenance links.",
     ],
@@ -108,11 +108,11 @@ export const GUIDE_CONTENT: Record<string, GuideEntry> = {
     label: "AI Workforce",
     what: "Directory of specialized autonomous AI Employees and Interns with individual skill grants, active shift statuses, and throughput metrics.",
     actions: [
-      "Inspect Alex, Maya, Jordan, Eleanor, Vivian, Chip, Rusty, and Echo.",
+      "Inspect Sophia, Penelope, Eleanor, Vivian, Chip, Rusty, and Echo.",
       "Adjust autonomous execution permissions and skill entitlements.",
       "View live task throughput, resolution velocity, and active tickets.",
     ],
-    tip: "AI Interns (Chip, Rusty, Echo) handle high-volume triage, while AI Leads (Alex, Eleanor) enforce governance.",
+    tip: "AI Interns (Chip, Rusty, Echo) handle high-volume triage, while AI Leads (Sophia, Eleanor) enforce governance.",
   },
   approvals: {
     label: "Workforce Approvals",
@@ -162,7 +162,7 @@ export const GUIDE_CONTENT: Record<string, GuideEntry> = {
       "Execute 1-click recommended actions (e.g. Broadcast Advisory, Update Runbook).",
       "Dismiss or archive reviewed insights.",
     ],
-    tip: "Insights are updated by Maya and Jordan as new ticket patterns are processed.",
+    tip: "Insights are updated by Penelope as new ticket patterns are processed.",
   },
   knowledge: {
     label: "Knowledge Suite",

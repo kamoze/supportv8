@@ -1863,7 +1863,7 @@ export function KnowledgeSuiteView({
                 <h4 className="text-xs font-bold text-[#EAF1F8] font-mono">Mined Proposals</h4>
                 {(knowledge.proposals || []).length === 0 ? (
                   <div className="p-4 rounded-xl bg-[#18222E] border border-[var(--line)] text-center text-xs text-[#6B7C8D] font-mono py-6">
-                    No pending knowledge proposals. Jordan specialist continuously scans for recurring issue resolution opportunities.
+                    No pending knowledge proposals. The knowledge refresh specialist continuously scans for recurring issue resolution opportunities.
                   </div>
                 ) : (
                   (knowledge.proposals || []).map((prop) => (

@@ -68,7 +68,7 @@ export const AGENT_REGISTRY: AgentDescriptor[] = [
   // ── Autonomous Agents ────────────────────────────────────────────────────
   {
     id: "agent_employee_alex",
-    name: "Alex — Autonomous Contractor Dispatcher",
+    name: "Autonomous Contractor Dispatcher",
     role: "ai_employee",
     agentClass: "autonomous",
     description: "Autonomous AI Employee managing contractor W9 compliance, work orders, and emergency lockbox dispatch.",

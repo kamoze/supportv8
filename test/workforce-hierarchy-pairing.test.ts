@@ -20,7 +20,7 @@ describe("AI Workforce Hierarchy & Intern Pairing Specification (OrderV8 Archite
   });
 
   it("should block direct work assignment to specialized interns", () => {
-    // Intern Chip is paired to Alex
+    // Intern Chip is paired to Sophia
     const internChip = workforceManager.getById("intern_tagger");
     expect(internChip).toBeDefined();
     expect(internChip?.level).toBe("ai_intern");
@@ -31,7 +31,7 @@ describe("AI Workforce Hierarchy & Intern Pairing Specification (OrderV8 Archite
     const directAssign = workforceManager.assignWork("intern_tagger", "Triage customer ticket #9912");
     expect(directAssign.success).toBe(false);
     expect(directAssign.message).toContain("Interns are paired sub-agents and cannot be assigned work directly");
-    expect(directAssign.message).toContain("Alex — Support Intelligence Lead");
+    expect(directAssign.message).toContain("Sophia — Support Intelligence Lead");
   });
 
   it("should return paired interns for supervising AI Employee", () => {

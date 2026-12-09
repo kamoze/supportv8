@@ -2,7 +2,7 @@ version: 2.1
 
 jobs:
   build:
-    resource_class: redoosolutions/servicev8
+    resource_class: medium
     docker:
       - image: cimg/node:22.13
         environment:
@@ -97,7 +97,7 @@ jobs:
     # backwards (a slower build of an older commit loses) and retries push
     # races on fresh main. The web, worker and chat-relay Deployments run the
     # same image and always move together, in one devops commit.
-    resource_class: redoosolutions/servicev8
+    resource_class: medium
     docker:
       - image: cimg/base:2026.10-22.04@sha256:ee51fa245dab6c70e859c4a9abe32239fab54e76bab654b073f932645b813954
     steps:

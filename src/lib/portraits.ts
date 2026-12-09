@@ -97,7 +97,7 @@ export function isCustomAvatarUrl(url?: string | null): url is string {
   return !/^\/avatars\/[a-z0-9-]+\.(?:jpe?g|png|webp)$/i.test(url.trim());
 }
 
-/** SupportV8 names AI employees "Alex — Support Intelligence Lead": the visible name is the part before the dash. */
+/** SupportV8 names AI employees "Sophia — Support Intelligence Lead": the visible name is the part before the dash. */
 export function employeeDisplayName(name = ""): string {
   return name.split("—")[0].trim() || name.trim();
 }

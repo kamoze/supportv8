@@ -47,10 +47,10 @@ export function WorkforceAvatar({
     if (key.includes("voice") || key.includes("sophia") || key.includes("mic") || key.includes("telephony")) {
       return <Mic className="w-full h-full" />;
     }
-    if (key.includes("brain") || key.includes("maya") || key.includes("analyst") || key.includes("impact")) {
+    if (key.includes("brain") || key.includes("penelope") || key.includes("analyst") || key.includes("impact")) {
       return <Brain className="w-full h-full" />;
     }
-    if (key.includes("book") || key.includes("jordan") || key.includes("knowledge") || key.includes("kb")) {
+    if (key.includes("book") || key.includes("knowledge") || key.includes("kb")) {
       return <BookOpen className="w-full h-full" />;
     }
     if (key.includes("tag") || key.includes("chip") || key.includes("categoriz")) {
@@ -65,7 +65,7 @@ export function WorkforceAvatar({
     if (key.includes("triage") || key.includes("frontline") || key.includes("headphone")) {
       return <Headphones className="w-full h-full" />;
     }
-    if (key.includes("manager") || key.includes("lead") || key.includes("alex")) {
+    if (key.includes("manager") || key.includes("lead")) {
       return <Briefcase className="w-full h-full" />;
     }
     if (isIntern) {

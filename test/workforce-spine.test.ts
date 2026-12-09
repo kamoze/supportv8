@@ -15,7 +15,7 @@ describe("ServiceV8 Workforce Spine — 4-Pillar LLM Action Orchestration", () =
       expect(sophia.acousticPitchShift).toBe(1.15);
 
       const alex = WorkforceGovernance.getEmployee("employee_alex");
-      expect(alex.name).toContain("Alex");
+      expect(alex.name).toContain("Contractor");
       expect(alex.voiceGender).toBe("male");
       expect(alex.acousticPitchShift).toBe(0.85);
     });

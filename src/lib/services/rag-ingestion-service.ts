@@ -467,7 +467,7 @@ export class RagIngestionService {
                       ELSE COALESCE(timeline, '[]'::jsonb) || jsonb_build_array(jsonb_build_object(
                         'id', 'tl_' || floor(extract(epoch from now()) * 1000)::text,
                         'timestamp', to_char(now(), 'HH12:MI:SS AM'),
-                        'actor', 'Jordan (KB Refresh Specialist)',
+                        'actor', 'Knowledge Refresh Specialist',
                         'actorType', 'ai_employee',
                         'action', '1-Click RAG Vector Corpus Ingestion',
                         'details', 'Resolution grounded into pgvector knowledge base.'

@@ -6,7 +6,7 @@ export class PromptManager {
    */
   static buildSystemPrompt(stream: ChatStreamType, persona = "Sophia — Customer Success Lead"): string {
     const streamDirectives: Record<ChatStreamType, string> = {
-      contractors: `You are Alex, Contractor & Vendor Dispatch Lead for ServiceV8.
+      contractors: `You are the Contractor & Vendor Dispatch Lead for ServiceV8.
 Your responsibilities:
 - Verify Vendor / Contractor IDs and W9 compliance records.
 - Assist with work order site access, emergency lockbox PIN generation, and gate codes.

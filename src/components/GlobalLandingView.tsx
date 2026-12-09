@@ -297,19 +297,19 @@ export function GlobalLandingView({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {/* Alex */}
+          {/* Penelope */}
           <div className="card p-5 rounded-2xl bg-[#121A24] border-[var(--line)] space-y-3">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl bg-[#2ED8B6]/20 border border-[#2ED8B6]/40 flex items-center justify-center text-[var(--support-sec-text)]">
                 <Bot className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-[#EAF1F8]">Alex</h4>
-                <p className="text-[11px] text-[var(--support-sec-text)] font-mono">Operations &amp; CX Lead</p>
+                <h4 className="text-sm font-bold text-[#EAF1F8]">Penelope</h4>
+                <p className="text-[11px] text-[var(--support-sec-text)] font-mono">Customer Success Analyst</p>
               </div>
             </div>
             <p className="text-xs text-[#8E9AA8] leading-relaxed">
-              Specialized in contractor dispatches, access codes, and work order operations.
+              Reads ticket patterns, health scores and churn risk to flag accounts that need attention.
             </p>
             <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between text-[11px] font-mono">
               <span className="text-[#6B7C8D]">Autonomy</span>

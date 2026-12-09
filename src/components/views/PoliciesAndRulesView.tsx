@@ -69,7 +69,7 @@ export function PoliciesAndRulesView({
       id: "q_chat_live",
       name: "Omnichannel Live Chat Queue",
       ingestType: "chat",
-      assignedOperator: "Alex — Support Intelligence Lead (AI)",
+      assignedOperator: "Sophia — Support Intelligence Lead (AI)",
       slaTargetMinutes: 15,
       priorityWeight: 10,
       autoEscalateFrustrated: true,
@@ -109,7 +109,7 @@ export function PoliciesAndRulesView({
   const [isQueueModalOpen, setIsQueueModalOpen] = useState(false);
   const [newQueueName, setNewQueueName] = useState("");
   const [newQueueIngestType, setNewQueueIngestType] = useState<"chat" | "voice" | "email" | "contractor_sms" | "api_webhook">("chat");
-  const [newQueueOperator, setNewQueueOperator] = useState("Alex — Support Intelligence Lead (AI)");
+  const [newQueueOperator, setNewQueueOperator] = useState("Sophia — Support Intelligence Lead (AI)");
   const [newQueueSla, setNewQueueSla] = useState(15);
 
   // Automation Action Schedulers (Cron Jobs) State
@@ -1454,7 +1454,7 @@ export function PoliciesAndRulesView({
                   onChange={(e) => setNewQueueOperator(e.target.value)}
                   className="w-full bg-[#18222E] text-[#EAF1F8] p-2.5 rounded-xl border border-[var(--line-2)] text-xs focus:outline-none cursor-pointer"
                 >
-                  <option value="Alex — Support Intelligence Lead (AI)">Alex — Support Intelligence Lead (AI)</option>
+                  <option value="Sophia — Support Intelligence Lead (AI)">Sophia — Support Intelligence Lead (AI)</option>
                   <option value="Sophia — Enterprise Relationship Manager (AI)">Sophia — Enterprise Relationship Manager (AI)</option>
                   <option value="Barnaby — Knowledge & Runbook Lead (AI)">Barnaby — Knowledge & Runbook Lead (AI)</option>
                   <option value="Ini Godwin (Escalated Lead)">Ini Godwin (Escalated Lead)</option>

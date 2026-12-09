@@ -88,7 +88,7 @@ describe("Ticket Re-Assignment, Status Transitions, Context & RAG Pipeline", () 
         {
           id: "tl_003",
           timestamp: new Date().toLocaleTimeString(),
-          actor: "Alex (AI Support Lead)",
+          actor: "Sophia (AI Support Lead)",
           actorType: "ai_employee",
           action: "Status transitioned to RESOLVED",
         },

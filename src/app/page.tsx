@@ -908,7 +908,7 @@ export default function SupportV8Dashboard() {
       const event: TicketTimelineEvent = {
         id: "tl_" + Date.now(),
         timestamp: now,
-        actor: "Jordan (KB Refresh Specialist)",
+        actor: "Knowledge Refresh Specialist",
         actorType: "ai_employee",
         action: `1-Click RAG Vector Corpus Ingestion`,
         details: `Resolution grounded into pgvector knowledge base.`,
@@ -1465,7 +1465,7 @@ export default function SupportV8Dashboard() {
     }
     if (emp.level === "ai_intern") {
       const supervisor = workforce.find((w) => w.id === emp.supervisorId);
-      notify(`Architectural Rule: Interns are paired sub-agents and cannot receive direct work. Please assign work to supervising AI Employee (${supervisor?.name || "Alex"}), who will delegate sub-tasks.`, "error");
+      notify(`Architectural Rule: Interns are paired sub-agents and cannot receive direct work. Please assign work to supervising AI Employee (${supervisor?.name || "Sophia"}), who will delegate sub-tasks.`, "error");
       return;
     }
     setSelectedEmployeeForAssign(emp);

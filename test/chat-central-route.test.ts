@@ -116,8 +116,8 @@ describe("SupportV8 Chat Route with Central AgenticOS Runtime", () => {
             tenantId: "tenant_acme",
             vertical: "supportv8",
             role: "support-intelligence-lead",
-            displayName: "Alex",
-            name: "Alex",
+            displayName: "Sophia",
+            name: "Sophia",
             status: "active",
             subscription: "demo",
             budget: {

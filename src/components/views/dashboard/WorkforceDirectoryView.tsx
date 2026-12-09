@@ -369,7 +369,7 @@ export function WorkforceDirectoryView({
                               </span>
                               <div className="flex items-center gap-2 text-xs font-mono text-[#2ED8B6] font-bold">
                                 <Bot className="w-3.5 h-3.5" />
-                                <span>{supervisor?.name || "Alex — Support Lead"}</span>
+                                <span>{supervisor?.name || "Sophia — Support Lead"}</span>
                               </div>
                             </div>
 

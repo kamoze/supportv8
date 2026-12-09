@@ -22,7 +22,7 @@ export class WorkforceGovernance {
       "employee_alex",
       {
         id: "employee_alex",
-        name: "Alex — Contractor & Vendor Dispatcher",
+        name: "Contractor & Vendor Dispatcher",
         role: "Field Operations & Contractor Lead",
         avatar: "/avatars/beaver-manager.jpg",
         supervisorName: "Ini Godwin (CX Director)",

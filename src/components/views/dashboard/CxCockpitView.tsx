@@ -113,7 +113,7 @@ export function CxCockpitView({
               const isAiActor = (name?: string) => {
                 if (!name) return false;
                 const lower = name.toLowerCase();
-                return lower.includes("ai") || lower.includes("sophia") || lower.includes("alex") || lower.includes("maya") || lower.includes("chip") || lower.includes("barnaby") || lower.includes("jordan") || lower.includes("eleanor") || lower.includes("vivian");
+                return lower.includes("ai") || lower.includes("sophia") || lower.includes("penelope") || lower.includes("chip") || lower.includes("barnaby") || lower.includes("eleanor") || lower.includes("vivian");
               };
 
               // Real AI involved tickets
@@ -263,7 +263,7 @@ export function CxCockpitView({
                         </div>
                         <div className="w-full h-8 bg-[#18222E] rounded-xl overflow-hidden p-1 border border-[var(--line-2)] flex items-center">
                           <div className="h-full bg-[#2ED8B6]/80 rounded-lg flex items-center px-3 text-[11px] font-bold text-[#04201C] overflow-hidden whitespace-nowrap text-ellipsis" style={{ width: `${Math.max(5, aiTriagedFunnelRate)}%` }}>
-                            Sophia, Chip &amp; Alex Categorized, Root-Cause Tagged, SLA Gated
+                            Sophia &amp; Chip Categorized, Root-Cause Tagged, SLA Gated
                           </div>
                         </div>
                       </div>
@@ -1265,7 +1265,7 @@ export function CxCockpitView({
                       <strong>
                         {effectiveAiQa}%
                       </strong>
-                      <small>Alex, Maya, Chip (Autonomous)</small>
+                      <small>Sophia, Penelope, Chip (Autonomous)</small>
                     </div>
 
                     <div className="metric">

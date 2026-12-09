@@ -32,7 +32,7 @@ export interface WorkforceMember {
 export const INITIAL_WORKFORCE: WorkforceMember[] = [
   {
     id: "emp_support_lead",
-    name: "Alex — Support Intelligence Lead",
+    name: "Sophia — Support Intelligence Lead",
     level: "ai_employee",
     role: "Senior Support Employee",
     hired: true,
@@ -48,7 +48,7 @@ export const INITIAL_WORKFORCE: WorkforceMember[] = [
   },
   {
     id: "emp_incident_analyst",
-    name: "Maya — Incident & Business Impact Analyst",
+    name: "Penelope — Incident & Business Impact Analyst",
     level: "ai_employee",
     role: "Incident Response Employee",
     hired: true,
@@ -64,7 +64,7 @@ export const INITIAL_WORKFORCE: WorkforceMember[] = [
   },
   {
     id: "emp_kb_refresh",
-    name: "Jordan — Knowledge Refresh Specialist",
+    name: "Knowledge Refresh Specialist",
     level: "ai_employee",
     role: "Knowledge Refresh Employee",
     hired: true,
@@ -124,7 +124,7 @@ export const INITIAL_WORKFORCE: WorkforceMember[] = [
     autonomyLevel: "low",
     grants: ["ticket:write"],
     assignedCount: 0,
-    description: "Specialized intern paired to Alex for applying standard intent and sentiment tags to incoming external tickets.",
+    description: "Specialized intern paired to Sophia for applying standard intent and sentiment tags to incoming external tickets.",
   },
   {
     id: "intern_stale_sweeper",
@@ -140,7 +140,7 @@ export const INITIAL_WORKFORCE: WorkforceMember[] = [
     autonomyLevel: "medium",
     grants: ["ticket:write"],
     assignedCount: 0,
-    description: "Specialized intern paired to Alex for running nightly sweeps across external helpdesks to close dormant cases.",
+    description: "Specialized intern paired to Sophia for running nightly sweeps across external helpdesks to close dormant cases.",
   },
   {
     id: "intern_summarizer",
@@ -156,7 +156,7 @@ export const INITIAL_WORKFORCE: WorkforceMember[] = [
     autonomyLevel: "read",
     grants: [],
     assignedCount: 0,
-    description: "Specialized intern paired to Maya for transcribing real-time voice streams and generating structured summaries.",
+    description: "Specialized intern paired to Penelope for transcribing real-time voice streams and generating structured summaries.",
   },
 ];
 
@@ -227,7 +227,7 @@ export class WorkforceManager {
       return {
         success: false,
         supervisor: supervisor?.name,
-        message: `Architectural Constraint: Interns are paired sub-agents and cannot be assigned work directly. Please assign work to supervising AI Employee (${supervisor?.name || "Alex"}), who will delegate sub-tasks.`,
+        message: `Architectural Constraint: Interns are paired sub-agents and cannot be assigned work directly. Please assign work to supervising AI Employee (${supervisor?.name || "Sophia"}), who will delegate sub-tasks.`,
       };
     }
 

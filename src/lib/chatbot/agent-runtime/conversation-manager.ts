@@ -76,7 +76,7 @@ export class ConversationManager {
         intakeData: payload.metadata as Record<string, string> || {},
         assignedType: "ai",
         assignedId: "beaver-sophia",
-        assignedName: payload.stream === "contractors" ? "Alex — Contractor Dispatch" : payload.stream === "enquiries" ? "Barnaby — Solutions Lead" : "Sophia — Customer Success",
+        assignedName: payload.stream === "contractors" ? "Contractor Dispatch" : payload.stream === "enquiries" ? "Barnaby — Solutions Lead" : "Sophia — Customer Success",
         assignedAvatar: payload.stream === "contractors" ? "/avatars/beaver-manager.jpg" : payload.stream === "enquiries" ? "/avatars/beaver-curator.jpg" : "/avatars/beaver-sophia.jpg",
         status: "active",
         priority: "normal",

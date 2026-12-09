@@ -117,8 +117,8 @@ const voiceView = (voiceData: unknown, selectedVoiceSession: unknown = null) =>
 describe("Overview shows only measured figures", () => {
   it("has no QA score for an employee, because nothing measures one", () => {
     const html = overview({
-      workforce: [{ id: "emp_1", name: "Alex", status: "active" }],
-      issues: [{ id: "ISS-1", assignedTo: "Alex", status: "resolved", confidence: 0.9 }],
+      workforce: [{ id: "emp_1", name: "Sophia", status: "active" }],
+      issues: [{ id: "ISS-1", assignedTo: "Sophia", status: "resolved", confidence: 0.9 }],
     });
     expect(text(html)).toContain("1 resolved");
     expect(text(html)).toContain("No QA score yet");

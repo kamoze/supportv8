@@ -24,7 +24,10 @@ describe("canonical resolver", () => {
 
   it("only returns keys with artwork; placeholder names show the default beaver", () => {
     for (const name of PENDING_ART) expect(portraitKey(name)).toBe("default");
-    expect(PORTRAIT_KEYS).toHaveLength(12);
+    expect(PORTRAIT_KEYS).toHaveLength(15);
+    // "meridian" belongs to Octavia, the Meridian lead, whose art SupportV8 does not ship.
+    expect(portraitKey("", "Meridian telemetry")).toBe("default");
+    expect(portraitKey("", "Meridian telemetry")).not.toBe("theodore");
     expect(portraitKey("Sophia — Support Intelligence Lead", "Senior Support Employee")).toBe("sophia");
     expect(portraitKey("Auto-Tagger Intern", "")).toBe("intern");
   });

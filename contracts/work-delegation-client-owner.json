@@ -1,0 +1,21 @@
+{
+  "repository": "kamoze/servicev8-work-delegation",
+  "commit": "c111920c01ff155cb15ac0b21927d203a4a8cbdb",
+  "files": [
+    {
+      "source": "src/client/canonical.ts",
+      "target": "src/lib/work-delegation/client/canonical.ts",
+      "sha256": "5d8f2d17dcdca0d192b999888f2eaf4778790f0b12c03207ab4d803c26ff2613"
+    },
+    {
+      "source": "src/client/index.ts",
+      "target": "src/lib/work-delegation/client/index.ts",
+      "sha256": "6c9a3bb5745c67709d1a7068d1e280c2b10eefc741863c7c210786455635d696"
+    },
+    {
+      "source": "src/client/store.ts",
+      "target": "src/lib/work-delegation/client/store.ts",
+      "sha256": "58dd46726e79463833c8da3d27792e47448965629b9251b4e9ab538f720ccb4e"
+    }
+  ]
+}

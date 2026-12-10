@@ -139,12 +139,20 @@ async function main() {
   }
   await clientConnection.close();
 
+  // Sophia's phone calls through Voice (SUPPORT_VOICE_CALLS_ENABLED, off): serves the two Work Delegation capabilities.
+  const { startVoiceCallConsumer } = await import("@/lib/voice-calls/consumer");
+  const voiceCalls = await startVoiceCallConsumer().catch(() => {
+    console.warn(JSON.stringify({ event: "voice_calls.disabled", component: "voice-calls", reason: "start_failed" }));
+    return undefined;
+  });
+
   healthy = true;
 
   const shutdown = async () => {
     console.log("[supportv8-worker] shutting down gracefully...");
     healthy = false;
     healthServer.close();
+    await voiceCalls?.stop().catch(() => undefined);
     await worker.shutdown();
     await connection.close();
     process.exit(0);

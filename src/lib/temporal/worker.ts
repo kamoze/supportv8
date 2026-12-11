@@ -1,11 +1,12 @@
 import http from "node:http";
 import { NativeConnection, Worker } from "@temporalio/worker";
-import { Client, Connection } from "@temporalio/client";
+import { Client, Connection, ScheduleNotFoundError, WorkflowNotFoundError } from "@temporalio/client";
 import * as activities from "./activities";
 import { deriveIssueFromInteractionActivity } from "./interaction-workflow";
 import { purgeExpiredRawContextActivity } from "./activities";
-import { TASK_QUEUE, TEMPORAL_ADDRESS, TEMPORAL_NAMESPACE } from "./config";
-import { ensureTemporalSchedules } from "./schedules";
+import { TASK_QUEUE, TEMPORAL_ADDRESS, TEMPORAL_NAMESPACE, TEMPORAL_DRAIN_NAMESPACE } from "./config";
+import { SINGLETON_WORKFLOW_IDS, retireEach } from "./namespaces";
+import { ensureTemporalSchedules, SUPPORT_SCHEDULED_EVENTS } from "./schedules";
 
 // Health check server for Kubernetes readiness & liveness probes
 function startHealthServer(port: number, isHealthy: () => boolean) {
@@ -96,23 +97,32 @@ async function main() {
 
   const { connection, resolvedAddress } = await connectWithRetry(address);
 
-  const worker = await Worker.create({
-    connection,
-    namespace: TEMPORAL_NAMESPACE,
-    taskQueue: TASK_QUEUE,
-    workflowsPath: new URL("./workflows.ts", import.meta.url).pathname,
-    activities: {
-      ...activities,
-      deriveIssueFromInteractionActivity,
-      purgeExpiredRawContextActivity,
-      drainPendingInteractionsActivity,
-    },
-    maxConcurrentActivityTaskExecutions: 25,
-  });
+  const createWorker = (namespace: string) =>
+    Worker.create({
+      connection,
+      namespace,
+      taskQueue: TASK_QUEUE,
+      workflowsPath: new URL("./workflows.ts", import.meta.url).pathname,
+      activities: {
+        ...activities,
+        deriveIssueFromInteractionActivity,
+        purgeExpiredRawContextActivity,
+        drainPendingInteractionsActivity,
+      },
+      maxConcurrentActivityTaskExecutions: 25,
+    });
+  const worker = await createWorker(TEMPORAL_NAMESPACE);
 
   console.log(
     `[supportv8-worker] connected to ${resolvedAddress} ns=${TEMPORAL_NAMESPACE} queue=${TASK_QUEUE}`
   );
+
+  // Namespace move (see ./namespaces.ts): poll the same queue in the old
+  // namespace, poll-only, so workflows started there before the switch finish.
+  const drainWorker = TEMPORAL_DRAIN_NAMESPACE ? await createWorker(TEMPORAL_DRAIN_NAMESPACE) : null;
+  if (drainWorker) {
+    console.log(`[supportv8-worker] draining ns=${TEMPORAL_DRAIN_NAMESPACE} queue=${TASK_QUEUE} (poll-only)`);
+  }
 
   const clientConnection = await Connection.connect({ address: resolvedAddress });
   const client = new Client({ connection: clientConnection, namespace: TEMPORAL_NAMESPACE });
@@ -137,8 +147,31 @@ async function main() {
   } catch (err) {
     console.warn("[supportv8-worker] schedule registration warning:", err);
   }
+  // Namespace move: the primary singletons and schedules now exist, so retire the
+  // old namespace's copies (they loop forever and would never let it drain).
+  // Cancel, not terminate: the loops are SQL-lease based and the in-flight batch
+  // finishes under its own lease. Schedules are paused (reversible), not deleted.
+  if (TEMPORAL_DRAIN_NAMESPACE) {
+    try {
+      const oldClient = new Client({ connection: clientConnection, namespace: TEMPORAL_DRAIN_NAMESPACE });
+      const wf = await retireEach(
+        SINGLETON_WORKFLOW_IDS,
+        (id) => oldClient.workflow.getHandle(id).cancel(),
+        (e) => e instanceof WorkflowNotFoundError,
+      );
+      const sch = await retireEach(
+        SUPPORT_SCHEDULED_EVENTS.map((e) => e.scheduleId),
+        (id) => oldClient.schedule.getHandle(id).pause("namespace move: now scheduled in " + TEMPORAL_NAMESPACE),
+        (e) => e instanceof ScheduleNotFoundError,
+      );
+      console.log(`[supportv8-worker] retired old-namespace loops ns=${TEMPORAL_DRAIN_NAMESPACE}`, JSON.stringify({ wf, sch }));
+    } catch (err) {
+      console.warn("[supportv8-worker] drain retirement warning:", err);
+    }
+  }
   await clientConnection.close();
 
+  // Side loops below belong to the primary namespace only (drain worker is poll-only).
   // Sophia's phone calls through Voice (SUPPORT_VOICE_CALLS_ENABLED, off): serves the two Work Delegation capabilities.
   const { startVoiceCallConsumer } = await import("@/lib/voice-calls/consumer");
   const voiceCalls = await startVoiceCallConsumer().catch(() => {
@@ -162,7 +195,7 @@ async function main() {
     healthServer.close();
     await voiceCalls?.stop().catch(() => undefined);
     await sophiaMessaging?.stop().catch(() => undefined);
-    await worker.shutdown();
+    await Promise.all([worker.shutdown(), drainWorker?.shutdown()]);
     await connection.close();
     process.exit(0);
   };
@@ -171,7 +204,7 @@ async function main() {
   process.on("SIGINT", shutdown);
 
   console.log(`[supportv8-worker] listening for workflow tasks on queue "${TASK_QUEUE}"`);
-  await worker.run();
+  await Promise.all([worker.run(), drainWorker?.run()]);
 }
 
 main().catch((err) => {

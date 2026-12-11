@@ -88,6 +88,13 @@ export class RegistrySupportAuthority {
       return {member:memberValue as RegistryMember,projection:exact[0] as RegistryProjection};
     } catch { return null; }
   }
+  /** The account and tenant's current Registry installations (any product). Throws when Registry cannot be read. */
+  async installations(accountId:string,tenantId:string):Promise<Record<string,unknown>[]>{
+    const origin=configuredUrl(this.env.REGISTRY_URL,true); if(!origin||!reference.test(accountId)||!reference.test(tenantId)) throw new Error("authority_unavailable");
+    const url=new URL("/v1/projections/installations",origin); url.searchParams.set("accountId",accountId); url.searchParams.set("tenantId",tenantId);
+    const value=await this.get(url); if(!object(value)||!Array.isArray(value.installations)) throw new Error("authority_unavailable");
+    return value.installations.filter(object);
+  }
 }
 
 async function readLocalWorkspace(scope:SupportRuntimeScope,client:PostgresClient):Promise<LocalWorkspace|null>{

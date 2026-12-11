@@ -1,0 +1,11 @@
+{
+  "repository": "kamoze/servicev8-agent-messaging",
+  "commit": "ac60d369dac48a28a11c27e806949ce764ea1167",
+  "files": [
+    {
+      "source": "src/client/index.ts",
+      "target": "src/lib/agent-messaging/client/index.ts",
+      "sha256": "e62e07f3a1b7e995701ac06116a061f3ca815e6f12ddb91ee72e3241412b88a5"
+    }
+  ]
+}

@@ -146,6 +146,14 @@ async function main() {
     return undefined;
   });
 
+  // Sophia answers Agent Messaging (SUPPORT_SOPHIA_MESSAGING_ENABLED, off): off, the module is not even loaded.
+  const sophiaMessaging = process.env.SUPPORT_SOPHIA_MESSAGING_ENABLED === "true"
+    ? await import("@/lib/sophia-messaging/start").then(({ startSophiaMessaging }) => startSophiaMessaging()).catch(() => {
+        console.warn(JSON.stringify({ event: "sophia_messaging.disabled", component: "sophia-messaging", reason: "start_failed" }));
+        return undefined;
+      })
+    : undefined;
+
   healthy = true;
 
   const shutdown = async () => {
@@ -153,6 +161,7 @@ async function main() {
     healthy = false;
     healthServer.close();
     await voiceCalls?.stop().catch(() => undefined);
+    await sophiaMessaging?.stop().catch(() => undefined);
     await worker.shutdown();
     await connection.close();
     process.exit(0);

@@ -45,8 +45,11 @@ export function readVoiceCallSetting(env: Env = process.env): VoiceCallSetting {
   return { enabled: true, config: { baseUrl, tokenUrl, clientId, clientSecret, receiptKeyPem, databaseUrl } };
 }
 
-/** Client-credentials token, cached until 30 seconds before it expires. */
-export function clientCredentialsToken(input: { tokenUrl: string; clientId: string; clientSecret: string; fetcher?: typeof fetch; now?: () => number }): () => Promise<string> {
+/**
+ * Client-credentials token, cached until 30 seconds before it expires. `scope`, when given, is requested explicitly (a
+ * Keycloak optional scope is only granted when asked for); without it the request is exactly as before.
+ */
+export function clientCredentialsToken(input: { tokenUrl: string; clientId: string; clientSecret: string; scope?: string; fetcher?: typeof fetch; now?: () => number }): () => Promise<string> {
   const f = input.fetcher ?? fetch, now = input.now ?? Date.now;
   let cached: { token: string; until: number } | undefined, pending: Promise<string> | undefined;
   return async () => {
@@ -55,7 +58,8 @@ export function clientCredentialsToken(input: { tokenUrl: string; clientId: stri
       try {
         const res = await f(input.tokenUrl, { method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5_000),
           headers: { 'content-type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({ grant_type: 'client_credentials', client_id: input.clientId, client_secret: input.clientSecret }) });
+          body: new URLSearchParams({ grant_type: 'client_credentials', client_id: input.clientId, client_secret: input.clientSecret,
+            ...(input.scope ? { scope: input.scope } : {}) }) });
         const body = await res.json().catch(() => ({})) as { access_token?: unknown; expires_in?: unknown };
         if (!res.ok || typeof body.access_token !== 'string' || !body.access_token) throw new Error('work_delegation_token_unavailable');
         const life = typeof body.expires_in === 'number' && body.expires_in > 0 ? body.expires_in * 1000 : 60_000;

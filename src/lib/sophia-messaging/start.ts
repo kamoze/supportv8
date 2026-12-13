@@ -29,7 +29,7 @@ import { RegistrySupportAuthority, resolveOperationalSupportAccess } from '@/lib
 import { ForgeGateway, forgeGatewayConfigFromEnv } from '@/lib/agentic-runtime/gateway/forge-gateway';
 import { extractNarrative, isBudgetExhausted } from '@/lib/agentic-runtime/gateway/completion';
 import { buildSupportIntelligenceContext } from '@/lib/chat/support-intelligence-context';
-import { SOPHIA_PRODUCT_ID, SUPPORT_VERTICAL_ID } from '@/lib/voice/support-platform';
+import { SOPHIA_HIRE_VERTICALS, SOPHIA_PRODUCT_ID } from '@/lib/voice/support-platform';
 import { SophiaAnswerJobs } from './jobs';
 import { SophiaInbox } from './inbox';
 import { SophiaAnswerRunner, type SophiaAsker, type SophiaRunnerDeps } from './runner';
@@ -94,7 +94,7 @@ const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v.length 
  * `verticalId` and Forge hire vertical `runtime`, like Vivian's); `supportv8` is a hire made in Support itself. Forge Gateway's
  * supportv8-model token is bound to exactly these two verticals.
  */
-export const SOPHIA_HIRE_VERTICALS: readonly string[] = ['runtime', SUPPORT_VERTICAL_ID];
+export { SOPHIA_HIRE_VERTICALS };
 
 /**
  * Sophia's active hire among an account and tenant's Registry installations: Support's own rule for an active Sophia hire

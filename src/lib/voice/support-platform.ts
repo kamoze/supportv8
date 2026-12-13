@@ -2,6 +2,11 @@ import { createHmac, randomUUID } from "node:crypto";
 
 export const SOPHIA_PRODUCT_ID = "servicev8.ai-support-agent";
 export const SUPPORT_VERTICAL_ID = "supportv8";
+/**
+ * The verticals a Sophia hire can live in: `runtime` for a hire that arrives with a plan, `supportv8` for one made in
+ * Support itself. Never "any vertical". Shared with the Agent Messaging answerer (src/lib/sophia-messaging/start.ts).
+ */
+export const SOPHIA_HIRE_VERTICALS: readonly string[] = ["runtime", SUPPORT_VERTICAL_ID];
 
 export type SupportPlatformEnvironment = Readonly<{
   oidcIssuer: string;
@@ -147,22 +152,28 @@ export async function resolveSophiaLaunch(input: {
     throw new Error("Registry membership does not match the signed-in operator");
   }
 
-  const projectionsUrl = new URL("/v1/projections/installations", `${input.env.registryUrl}/`);
-  projectionsUrl.searchParams.set("accountId", tenant.accountId);
-  projectionsUrl.searchParams.set("tenantId", registryTenantId);
-  projectionsUrl.searchParams.set("verticalId", SUPPORT_VERTICAL_ID);
-  const projection = await registryGet<{ installations?: unknown }>(projectionsUrl, token, "Registry installation lookup");
-  const installations = Array.isArray(projection.installations) ? projection.installations as RegistryInstallation[] : [];
-  const matches = installations.filter((candidate) =>
-    candidate.accountId === tenant.accountId &&
-    candidate.tenantId === registryTenantId &&
-    candidate.verticalId === SUPPORT_VERTICAL_ID &&
-    candidate.productId === SOPHIA_PRODUCT_ID &&
-    candidate.entitlementStatus === "active" &&
-    typeof candidate.installationId === "string" && candidate.installationId &&
-    typeof candidate.hireId === "string" && candidate.hireId,
-  );
-  if (matches.length > 1) throw new Error("Registry returned multiple active Sophia hires");
+  // One lookup per allowed hire vertical; each response is filtered to the vertical it was asked for.
+  const byVertical = await Promise.all(SOPHIA_HIRE_VERTICALS.map(async (verticalId) => {
+    const projectionsUrl = new URL("/v1/projections/installations", `${input.env.registryUrl}/`);
+    projectionsUrl.searchParams.set("accountId", tenant.accountId as string);
+    projectionsUrl.searchParams.set("tenantId", registryTenantId);
+    projectionsUrl.searchParams.set("verticalId", verticalId);
+    const projection = await registryGet<{ installations?: unknown }>(projectionsUrl, token, "Registry installation lookup");
+    const installations = Array.isArray(projection.installations) ? projection.installations as RegistryInstallation[] : [];
+    return installations.filter((candidate) =>
+      candidate.accountId === tenant.accountId &&
+      candidate.tenantId === registryTenantId &&
+      candidate.verticalId === verticalId &&
+      candidate.productId === SOPHIA_PRODUCT_ID &&
+      candidate.entitlementStatus === "active" &&
+      typeof candidate.installationId === "string" && candidate.installationId &&
+      typeof candidate.hireId === "string" && candidate.hireId,
+    );
+  }));
+  // Today's rule stands within a vertical: more than one active Sophia hire is ambiguous and fails closed. Across
+  // verticals (one supportv8 + one runtime) the supportv8 hire wins, so a tenant that already launches keeps launching.
+  if (byVertical.some((rows) => rows.length > 1)) throw new Error("Registry returned multiple active Sophia hires");
+  const matches = byVertical.flat().sort((a, b) => Number(b.verticalId === SUPPORT_VERTICAL_ID) - Number(a.verticalId === SUPPORT_VERTICAL_ID));
 
   const iat = input.nowSeconds ?? Math.floor(Date.now() / 1000);
   const jti = input.nonce ?? randomUUID();
@@ -171,7 +182,7 @@ export async function resolveSophiaLaunch(input: {
     const handoff = jwt({
       tenantId: registryTenantId,
       tenantDomain: input.tenantSlug,
-      vertical: SUPPORT_VERTICAL_ID,
+      vertical: exact.verticalId as string,
       identitySubject: input.identitySubject,
       iss: SUPPORT_VERTICAL_ID,
       aud: "studio-handoff",

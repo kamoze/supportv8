@@ -112,6 +112,53 @@ describe("Sophia platform launch", () => {
     });
   });
 
+  describe("hire vertical", () => {
+    const row = (over: Record<string, unknown>) => ({
+      accountId: "account-acme", tenantId: "tenant-acme", verticalId: "supportv8", productId: "servicev8.ai-support-agent",
+      entitlementStatus: "active", installationId: "inst", hireId: "hire", ...over,
+    });
+    // Registry honours the verticalId query filter, like the real projection endpoint.
+    function stubRegistry(rows: Record<string, unknown>[]) {
+      vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.endsWith("/protocol/openid-connect/token")) return Response.json({ access_token: "t" });
+        if (url.endsWith("/v1/tenants/by-slug/acme")) return Response.json({ id: "tenant-acme", accountId: "account-acme", slug: "acme", status: "active" });
+        if (url.includes("/memberships/user-1")) return Response.json({ tenantId: "tenant-acme", accountId: "account-acme", identitySubject: "user-1", status: "active" });
+        if (url.includes("/v1/projections/installations")) {
+          const v = new URL(url).searchParams.get("verticalId");
+          return Response.json({ installations: rows.filter((r) => r.verticalId === v) });
+        }
+        return new Response(null, { status: 404 });
+      }));
+    }
+    const launch = () => resolveSophiaLaunch({ env, tenantId: "tenant_acme", tenantSlug: "acme", identitySubject: "user-1", nowSeconds: 1_800_000_000, nonce: "n" });
+
+    it("finds a plan (runtime) hire", async () => {
+      stubRegistry([row({ verticalId: "runtime", installationId: "inst-rt", hireId: "hire-rt" })]);
+      const l = await launch();
+      expect(l).toMatchObject({ kind: "studio", installationId: "inst-rt", hireId: "hire-rt" });
+      expect(decode(new URL(l.url).searchParams.get("token")!, "studio-secret").vertical).toBe("runtime");
+    });
+    it("still finds a supportv8 hire", async () => {
+      stubRegistry([row({})]);
+      expect(await launch()).toMatchObject({ kind: "studio", hireId: "hire" });
+    });
+    it("refuses a hire in any other vertical", async () => {
+      stubRegistry([row({ verticalId: "growthv8" })]);
+      expect((await launch()).kind).toBe("marketplace");
+    });
+    it("refuses a hire of another workspace", async () => {
+      stubRegistry([row({ verticalId: "runtime", tenantId: "tenant-other" }), row({ verticalId: "runtime", accountId: "account-other" })]);
+      expect((await launch()).kind).toBe("marketplace");
+    });
+    it("prefers the supportv8 hire when both exist, and fails closed on two in one vertical", async () => {
+      stubRegistry([row({ verticalId: "runtime", hireId: "hire-rt", installationId: "i-rt" }), row({ hireId: "hire-sv", installationId: "i-sv" })]);
+      expect(await launch()).toMatchObject({ hireId: "hire-sv" });
+      stubRegistry([row({ verticalId: "runtime", hireId: "a" }), row({ verticalId: "runtime", hireId: "b" })]);
+      await expect(launch()).rejects.toThrow("multiple active Sophia hires");
+    });
+  });
+
   it("fails closed when Registry identity scope disagrees with SupportV8", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
       const url = String(input);

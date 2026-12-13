@@ -9,7 +9,7 @@
  */
 import { ForgeGateway, forgeGatewayConfigFromEnv, type HiredInstance } from "@/lib/agentic-runtime/gateway/forge-gateway";
 import { RegistrySupportAuthority } from "@/lib/service-app/runtime-access";
-import { activeSophiaHire } from "@/lib/sophia-messaging/start";
+import { activeSophiaHire } from "@/lib/sophia-messaging/hire";
 
 export type SophiaHireScope = { accountId: string; tenantId: string; tenantDomain: string };
 export type SophiaHire = { instanceId: string; verticalId: string; hire: HiredInstance };

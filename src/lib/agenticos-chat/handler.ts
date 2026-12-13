@@ -16,7 +16,7 @@ import { extractNarrative, isBudgetExhausted } from "@/lib/agentic-runtime/gatew
 import type { ForgeGateway } from "@/lib/agentic-runtime/gateway/forge-gateway";
 import type { buildSupportIntelligenceContext } from "@/lib/chat/support-intelligence-context";
 import { buildSophiaMessages, sanitizeSophiaAnswer } from "@/lib/sophia-messaging/answer";
-import { SOPHIA_MODEL_FEATURE, SOPHIA_MODEL_MAX_TOKENS } from "@/lib/sophia-messaging/start";
+import { SOPHIA_MODEL_FEATURE, SOPHIA_MODEL_MAX_TOKENS } from "@/lib/sophia-messaging/hire";
 import type { SupportWorkforce, SupportEmployee } from "@/lib/workforce/registry-workforce";
 import { SUPPORT_LEAD } from "@/lib/workforce/support-lead";
 import type { SophiaHire, SophiaHireScope } from "@/lib/workforce/sophia-hire";

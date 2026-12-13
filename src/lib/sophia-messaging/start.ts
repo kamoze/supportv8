@@ -37,9 +37,9 @@ import { createStaffQuestionVerifier, type StaffQuestionConfig } from './staff-q
 
 /** Agent Messaging's service scope, requested explicitly (optional on the Keycloak client, required by the service). */
 export const AGENT_MESSAGING_SCOPE = 'agent-messaging:call';
-/** The in-app chat's model call for Sophia (also used by the shared AgenticOS chat, src/lib/agenticos-chat/handler.ts). */
-export const SOPHIA_MODEL_FEATURE = 'agent_narrative';
-export const SOPHIA_MODEL_MAX_TOKENS = 700;
+// Sophia's hire rule and model call settings live in ./hire (safe for the web app); re-exported here unchanged.
+export { activeSophiaHire, SOPHIA_MODEL_FEATURE, SOPHIA_MODEL_MAX_TOKENS } from './hire';
+import { activeSophiaHire, SOPHIA_MODEL_FEATURE, SOPHIA_MODEL_MAX_TOKENS } from './hire';
 
 export type Env = Readonly<Record<string, string | undefined>>;
 export type SophiaMessagingConfig = {
@@ -95,24 +95,6 @@ const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v.length 
  * supportv8-model token is bound to exactly these two verticals.
  */
 export { SOPHIA_HIRE_VERTICALS };
-
-/**
- * Sophia's active hire among an account and tenant's Registry installations: Support's own rule for an active Sophia hire
- * (src/lib/voice/support-platform.ts resolveSophiaLaunch: product servicev8.ai-support-agent, entitlement active, with an
- * installation and a hire id, exactly one) together with the rule Registry uses before it lists her `ready`
- * (servicev8-registry src/registry/delegation-employees.ts: an ai_employee installation, active and unexpired), in one of
- * SOPHIA_HIRE_VERTICALS. Null when none or more than one match.
- */
-export function activeSophiaHire(rows: readonly Row[], scope: { accountId: string; tenantId: string }, now = Date.now()):
-  { installationId: string; hireId: string; verticalId: string } | null {
-  const matches = rows.filter((r) => r.accountId === scope.accountId && r.tenantId === scope.tenantId && r.productId === SOPHIA_PRODUCT_ID
-    && r.productKind === 'ai_employee' && typeof r.verticalId === 'string' && SOPHIA_HIRE_VERTICALS.includes(r.verticalId)
-    && r.entitlementStatus === 'active' && r.installationState === 'active'
-    && (r.expiresAt === undefined || r.expiresAt === null || (typeof r.expiresAt === 'string' && Date.parse(r.expiresAt) > now))
-    && nonEmpty(r.installationId) && nonEmpty(r.hireId));
-  const m = matches[0];
-  return matches.length === 1 && m ? { installationId: m.installationId as string, hireId: m.hireId as string, verticalId: m.verticalId as string } : null;
-}
 
 export interface SophiaWiring {
   /** Where the asker's workspace comes from: this installation's own Runtime workspace in the tenant (migration 017). */

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { resolveRequestTenant } from "@/lib/auth/request-tenant";
 import { requireAccountIdentity } from "@/lib/auth/account-members";
 import { staffPresence } from "@/lib/chat/staff-presence";
-import { marketplaceService } from "@/lib/services/marketplace-service";
+import { readSupportWorkforce } from "@/lib/workforce/registry-workforce";
 import { accountError, requireSameOrigin } from "@/lib/auth/account-error";
 
 export async function GET(request: Request) {
@@ -10,8 +10,10 @@ export async function GET(request: Request) {
     const ctx = await resolveRequestTenant(request, { requireAuthentication: true });
     requireAccountIdentity(ctx);
     const staff = await staffPresence.list(ctx.tenantId);
-    const employees = marketplaceService.getWorkforceCatalog(ctx.tenantSlug)
-      .filter(employee => employee.isHired && employee.level === "ai_employee")
+    // Support's employees as Registry holds them; none when not opened from Runtime or Registry is unreadable.
+    const workforce = await readSupportWorkforce(ctx.registry ? { accountId: ctx.registry.accountId, tenantId: ctx.registry.tenantId } : undefined);
+    const employees = (workforce.state === "ready" ? workforce.employees : [])
+      .filter(employee => employee.status === "active")
       .map(employee => ({ id: employee.id, name: employee.name, kind: "ai", role: employee.role }));
     return NextResponse.json({ success: true, staff, employees });
   } catch (error) { return accountError(error); }

@@ -270,7 +270,10 @@ describe("SupportV8 page on the shell", () => {
     expect(page).toContain("active={activeEntry?.id ?? activeTab}");
     expect(page).toContain("onNavigate={(id) => setActiveTab(supportEntryView(id, allowedViews))}");
     expect(page).toMatch(/<\/SupportWorkspaceHeaderFrame>[\s\S]{0,200}<SupportSectionTabs\s+view=\{activeTab\}/);
-    expect(page).toMatch(/shellMode === "standalone" && <button[\s\S]{0,400}setIsForgeGwModalOpen\(true\)/);
+    // Embedded: the workspace's shared credits, read-only, linking to Runtime's credits page. No BYOM or credit purchase here.
+    expect(page).toContain("shared credits`}");
+    expect(page).toContain("/settings/credits");
+    expect(page).not.toContain("setIsForgeGwModalOpen");
   });
 
   it("vendors family-ui 0.1.5 and serves it from the app's own origin with system fonts", () => {

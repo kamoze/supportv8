@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { SUPPORT_LEAD } from "@/lib/workforce/support-lead";
 import {
   ArrowRight,
   Bot,
@@ -147,7 +148,7 @@ export function StudioMarketplaceHubView({
         </div>
       </div>
 
-      {/* Canonical Sophia Voice Support Onboarding */}
+      {/* Support's lead (Registry plan-bundle): hire or configure her through Marketplace */}
       <div className="card p-6 border-[var(--line)] bg-[#121A24] relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-xl">
@@ -155,7 +156,7 @@ export function StudioMarketplaceHubView({
               <span className="pill ok text-[10px] font-mono">CANONICAL EMPLOYEE</span>
               <span className="text-[10px] text-[#6B7C8D] font-mono">SV8-VOICE-CANONICAL</span>
             </div>
-            <h3 className="text-lg font-bold text-[#EAF1F8]">Sophia — Customer Support Lead AI</h3>
+            <h3 className="text-lg font-bold text-[#EAF1F8]">{`${SUPPORT_LEAD.name} — ${SUPPORT_LEAD.role}`}</h3>
             <p className="text-xs text-[#8A99AD] leading-relaxed">
               Autonomous customer care reasoning, order resolution, and sentiment escalation. Deploys to your inbound voice lines and omnichannel support queue.
             </p>
@@ -175,7 +176,7 @@ export function StudioMarketplaceHubView({
               className="btn btn-primary py-2.5 px-4 text-xs flex items-center gap-2 font-mono"
             >
               <Bot className="w-4 h-4" />
-              <span>Hire or configure Sophia</span>
+              <span>{`Hire or configure ${SUPPORT_LEAD.name}`}</span>
             </a>
           </div>
         </div>

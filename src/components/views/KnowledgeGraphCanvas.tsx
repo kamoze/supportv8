@@ -883,11 +883,9 @@ export function KnowledgeGraphCanvas({
 
               {/* Column 3: AI Curators */}
               <div className="space-y-3">
+                {/* A lifecycle stage, not a roster: the workspace's employees come from Registry on the Employees page. */}
                 {[
-                  { id: "emp_jordan", name: "Knowledge Refresh Specialist", role: "Deficit Mining" },
-                  { id: "emp_alex", name: "Sophia (Support Lead)", role: "Autonomous Resolution" },
-                  { id: "emp_maya", name: "Penelope (Incident Analyst)", role: "Blast Radius Analysis" },
-                  { id: "emp_eleanor", name: "Eleanor (Governance)", role: "Safety Auditing" },
+                  { id: "stage_employees", name: "Your AI employees", role: "Answer and resolve from this knowledge" },
                 ].map((emp) => {
                   const isLit = litLifecycleNode === emp.id;
                   return (
@@ -901,10 +899,9 @@ export function KnowledgeGraphCanvas({
                           : "bg-[#121A24] border-[var(--line)] hover:border-[#2ED8B6]/50"
                       }`}
                     >
-                      {/* Mock curators resolve by name and role like every other employee. */}
                       <EmployeeAvatar name={emp.name} role={emp.role} size={28} className="w-7 h-7 rounded-lg object-cover border border-[var(--line)]" />
                       <div>
-                        <div className="text-xs font-bold text-[#EAF1F8]">{emp.name.split("(")[0]}</div>
+                        <div className="text-xs font-bold text-[#EAF1F8]">{emp.name}</div>
                         <div className="text-[10px] font-mono text-[#6B7C8D]">{emp.role}</div>
                       </div>
                     </div>
@@ -915,10 +912,10 @@ export function KnowledgeGraphCanvas({
               {/* Column 4: Outcomes */}
               <div className="space-y-3">
                 {[
-                  { id: "out_rag", label: "Live pgvector RAG Hit", badge: "74.8% VARR", color: "#4CC38A" },
-                  { id: "out_pub", label: "KnowledgeV8 Published", badge: "Chain-Synced", color: "#2ED8B6" },
-                  { id: "out_action", label: "Autonomous $49 Refund", badge: "OrderV8 Executed", color: "#4D9FFF" },
-                  { id: "out_tier2", label: "Tier 2 Warm Handoff", badge: "Token Routed", color: "#F5A623" },
+                  { id: "out_rag", label: "Grounded answer", badge: "Knowledge", color: "#4CC38A" },
+                  { id: "out_pub", label: "KnowledgeV8 Published", badge: "Published", color: "#2ED8B6" },
+                  { id: "out_action", label: "Approved action", badge: "Action Gateway", color: "#4D9FFF" },
+                  { id: "out_tier2", label: "Handoff to a person", badge: "Escalated", color: "#F5A623" },
                 ].map((out) => {
                   const isLit = litLifecycleNode === out.id;
                   return (

@@ -472,9 +472,10 @@ export async function createAlignmentHarness(): Promise<AlignmentHarness> {
         }
 
         case "chatTurn": {
+          // Support's in-app chat is the shared AgenticOS chat (/agenticos-chat/v1); the old /api/chat route is gone.
           modelCallsCount++;
-          const { POST: postChat } = await import("@/app/api/chat/route");
-          const req = new NextRequest(`https://${host}/api/chat`, {
+          const { POST: postChat } = await import("@/app/agenticos-chat/v1/[...path]/route");
+          const req = new NextRequest(`https://${host}/agenticos-chat/v1/turns`, {
             method: "POST",
             headers: reqHeaders,
             body: JSON.stringify(input.body || {}),

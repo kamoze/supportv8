@@ -1,16 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { RequestAuthError, resolveRequestTenant } from "@/lib/auth/request-tenant";
-import { hireInstanceIdFor } from "@/lib/workforce/hire-instances";
+import { defaultSophiaHireDeps, findActiveSophiaHire } from "@/lib/workforce/sophia-hire";
 import {
   ChatIngressError,
   requireBoundedContentLength,
   requireChatOperatorRole,
 } from "@/lib/chatbot/security/ingress-security";
 import { chatRepository } from "@/lib/db/chat-repository";
-import {
-  ForgeGateway,
-  forgeGatewayConfigFromEnv,
-} from "@/lib/agentic-runtime/gateway/forge-gateway";
 import {
   extractCreditsUsed,
   extractNarrative,
@@ -80,22 +76,24 @@ export async function POST(request: NextRequest) {
     }
     const session = page.session;
 
-    const instanceId = hireInstanceIdFor(tenant.tenantSlug);
-    const forgeConfig = forgeGatewayConfigFromEnv();
-    if (!instanceId || !forgeConfig) {
+    // The draft is Sophia's work, metered on her own Forge hire (shared workspace credits). Without a Runtime
+    // workspace, a configured model client or an active Sophia hire, the safe template is used and nothing is charged.
+    const registry = tenant.registry;
+    const deps = defaultSophiaHireDeps();
+    if (!registry || !deps) {
       return fallback(session.customerName, channel, "runtime_unavailable");
     }
-
-    const forge = new ForgeGateway(forgeConfig);
-    const hire = await forge.getHire(tenant.tenantId, instanceId);
-    if (!hire || hire.vertical !== "supportv8" || hire.status !== "active") {
+    const forge = deps.forge;
+    const sophia = await findActiveSophiaHire(registry, deps).catch(() => null);
+    if (!sophia) {
       return fallback(session.customerName, channel, "runtime_unavailable");
     }
+    const { instanceId, hire } = sophia;
     if (hire.budget.exhausted || hire.budget.remaining <= 0) {
       return fallback(session.customerName, channel, "allowance_exhausted");
     }
 
-    const completion = await forge.complete(tenant.tenantId, {
+    const completion = await forge.complete(registry.tenantDomain, {
       instanceId,
       feature: "chat_reply_draft",
       maxTokens: channel === "email" ? 700 : 300,

@@ -140,10 +140,7 @@ describe("RUNTIME-API-01 to RUNTIME-API-06: Runtime Employee Record API Access",
   });
 
   it("RUNTIME-API-03: Permitted read succeeds without adding Runtime actor to the app employee roster", async () => {
-    // Before read: check workforce roster
-    const beforeCatalog = marketplaceService.getWorkforceCatalog("tenant-a");
-    const beforeHires = beforeCatalog.filter((w) => w.isHired);
-    expect(beforeHires.length).toBe(0);
+    // Support keeps no local roster: employees are read from Registry only (src/lib/workforce/registry-workforce.ts).
 
     // Authorized Runtime read by Sophia
     const res = await harness.request("runtimeRecordRead", {
@@ -152,15 +149,8 @@ describe("RUNTIME-API-01 to RUNTIME-API-06: Runtime Employee Record API Access",
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    // After read: app workforce roster remains completely unchanged
-    const afterCatalog = marketplaceService.getWorkforceCatalog("tenant-a");
-    const afterHires = afterCatalog.filter((w) => w.isHired);
-    expect(afterHires.length).toBe(0);
-
-    // Arthur, Vivian, and Sophia must NOT appear as hired app employees
-    for (const name of ["Arthur", "Vivian", "Sophia"]) {
-      expect(afterHires.some((h) => h.name.includes(name))).toBe(false);
-    }
+    // A Runtime read creates no local hire state: Support has no local hire API at all.
+    expect("hireWorkforceAgent" in marketplaceService).toBe(false);
   });
 
   it("RUNTIME-API-04: Read credentials cannot mutate domain records or access prohibited private fields", async () => {

@@ -21,10 +21,11 @@ import {
   SlidersHorizontal,
   ShieldCheck,
 } from "@/components/ui/FlatIcon";
-import type { MarketplaceWorkforceItem } from "@/lib/types/marketplace-types";
+import type { SupportWorkforceMember } from "@/components/views/dashboard/WorkforceDirectoryView";
 
 interface MarketplaceWorkforceViewProps {
-  workforce?: MarketplaceWorkforceItem[];
+  /** Support's employees as Registry holds them (GET /api/workforce). */
+  workforce?: SupportWorkforceMember[];
   onHireAgent?: (agentId: string) => void;
   onNavigateToStudio?: (subTab?: string) => void;
   onNavigateToMarketplace?: () => void;
@@ -49,7 +50,7 @@ export function MarketplaceWorkforceView({
   const studioHref = `${STUDIO_EXTERNAL_URL}/?tenant=${encodeURIComponent(tenantId)}&vertical=support`;
   const marketplaceHref = MARKETPLACE_EXTERNAL_URL;
 
-  const hiredEmployees = workforce.filter((w) => w.isHired);
+  const hiredEmployees = workforce.filter((w) => w.status === "active");
 
   return (
     <div className="space-y-6">
@@ -145,7 +146,6 @@ export function MarketplaceWorkforceView({
                   <div>
                     <h4 className="text-sm font-bold text-[#EAF1F8]">{emp.name}</h4>
                     <p className="text-xs text-[#2ED8B6]">{emp.role}</p>
-                    <p className="text-xs text-[#6B7C8D] mt-1 line-clamp-2">{emp.description}</p>
                   </div>
                 </div>
                 <span className="pill ok text-[10px] font-mono shrink-0">Active</span>

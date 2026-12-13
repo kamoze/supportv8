@@ -85,7 +85,6 @@ import { findSituationsForTicket, type OlgSituation } from "@/lib/signals/olg-co
 import { ChatMessage as ChatMessageView, PlainChatText } from "@/components/chat-ui/ChatMessage";
 import { FormattedChatMessage } from "@/components/chat-ui/FormattedChatMessage";
 import { FOLLOW_THRESHOLD_PX } from "@/components/chat-ui/ChatTranscript";
-import { handleChatComposerKeyDown } from "@/components/chat-ui/composer-keys";
 
 type CommunicationChannel = "chat" | "email" | "whatsapp" | "voice" | "internal_note" | "contractor_sms" | "work_order_push" | "site_pass";
 
@@ -174,7 +173,6 @@ export interface FocusedWorkspaceViewProps {
   onCreateIssue?: (issue: Issue) => void;
   onImportIssues?: (issues: Issue[]) => void;
   onSaveToKnowledgeBase?: (ticket: Issue) => Promise<void> | void;
-  onDeductCredits?: (amount: number, reason: string) => void;
   onTriggerTemporalActivity?: (ticketId: string, activityType: string, payload?: any) => void;
   onNotify: (msg: string, type?: "success" | "error" | "info") => void;
   initialCustomerForTicket?: CustomerProfile | null;
@@ -542,7 +540,6 @@ function LegacyFocusedWorkspaceView({
   onCreateIssue,
   onImportIssues,
   onSaveToKnowledgeBase,
-  onDeductCredits,
   onTriggerTemporalActivity,
   onNotify,
   initialCustomerForTicket,
@@ -1039,9 +1036,6 @@ function LegacyFocusedWorkspaceView({
     setTimeout(() => {
       setReplyText(generateContextualReply(selectedIssue, aiTone, commChannel));
       setIsGeneratingAi(false);
-      if (onDeductCredits) {
-        onDeductCredits(15, `AI Copilot contextual reply generation (${aiTone})`);
-      }
       if (onTriggerTemporalActivity) {
         onTriggerTemporalActivity(selectedIssue.id, "llm_generate_reply", { model: "forge-reasoning-v2", tone: aiTone });
       }
@@ -1160,9 +1154,6 @@ function LegacyFocusedWorkspaceView({
       };
       if (onUpdateIssue) {
         onUpdateIssue(updated);
-      }
-      if (onDeductCredits) {
-        onDeductCredits(20, "pgvector RAG vector embedding indexing");
       }
       onNotify(`Ingested ticket ${selectedIssue.externalId} into Knowledge Base RAG corpus!`, "success");
     } finally {
@@ -1308,9 +1299,6 @@ function LegacyFocusedWorkspaceView({
       };
       if (onUpdateIssue) await onUpdateIssue(updated);
       else await onResolve(selectedIssue.id);
-      if (onDeductCredits) {
-        onDeductCredits(35, "Autonomous AI Agent Resolution (ForgeGW Multi-Action)");
-      }
       if (onTriggerTemporalActivity) {
         onTriggerTemporalActivity(selectedIssue.id, "autonomous_ticket_resolution", { resolvedBy: "supportv8_automation" });
       }
@@ -1408,9 +1396,6 @@ function LegacyFocusedWorkspaceView({
     } catch (error) {
       onNotify(error instanceof Error ? error.message : "Unable to record reply", "error");
       return false;
-    }
-    if (onDeductCredits) {
-      onDeductCredits(10, `Dispatched reply via ${commChannel.toUpperCase()}`);
     }
     if (onTriggerTemporalActivity) {
       onTriggerTemporalActivity(selectedIssue.id, "ticket_reply_dispatched", { channel: commChannel });
@@ -2792,10 +2777,6 @@ function LegacyFocusedWorkspaceView({
                     id="live-chat-reply"
                     value={operatorReplyText}
                     onChange={(e) => { setOperatorReplyText(e.target.value); setLiveReplyError(null); }}
-                    onKeyDown={(e) => {
-                      // Enter sends only on the live chat channel; email and notes keep Enter for new lines.
-                      if (commChannel === "chat") handleChatComposerKeyDown(e, () => void sendLiveReply(), isSendingOperatorReply);
-                    }}
                     readOnly={isSendingOperatorReply}
                     rows={3}
                     aria-invalid={liveReplyError ? true : undefined}
@@ -2804,7 +2785,7 @@ function LegacyFocusedWorkspaceView({
                   />
                   {liveReplyError && <p id="live-chat-reply-error" className="chat-compose-error" role="alert">{liveReplyError}</p>}
                   <span id="live-chat-reply-help" className="chat-compose-help">
-                    {commChannel === "chat" ? "Enter to send; Shift+Enter for a new line." : "Use the Send button; Enter adds a new line."}
+                    Use the Send button to send.
                   </span>
                 </div>
               </div>

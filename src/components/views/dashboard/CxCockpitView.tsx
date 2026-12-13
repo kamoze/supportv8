@@ -113,7 +113,8 @@ export function CxCockpitView({
               const isAiActor = (name?: string) => {
                 if (!name) return false;
                 const lower = name.toLowerCase();
-                return lower.includes("ai") || lower.includes("sophia") || lower.includes("penelope") || lower.includes("chip") || lower.includes("barnaby") || lower.includes("eleanor") || lower.includes("vivian");
+                // Assignees are marked "(AI)" by the work desk; no employee name is matched here.
+                return /\bai\b/.test(lower);
               };
 
               // Real AI involved tickets
@@ -263,7 +264,7 @@ export function CxCockpitView({
                         </div>
                         <div className="w-full h-8 bg-[#18222E] rounded-xl overflow-hidden p-1 border border-[var(--line-2)] flex items-center">
                           <div className="h-full bg-[#2ED8B6]/80 rounded-lg flex items-center px-3 text-[11px] font-bold text-[#04201C] overflow-hidden whitespace-nowrap text-ellipsis" style={{ width: `${Math.max(5, aiTriagedFunnelRate)}%` }}>
-                            Sophia &amp; Chip Categorized, Root-Cause Tagged, SLA Gated
+                            Categorized, Root-Cause Tagged, SLA Gated
                           </div>
                         </div>
                       </div>
@@ -928,7 +929,7 @@ export function CxCockpitView({
                                       </span>
                                     </td>
                                     <td className="text-[#B4C2D0]">
-                                      {issue.assignedTo || "Sophia (AI Support Lead)"}
+                                      {issue.assignedTo || "Unassigned"}
                                     </td>
                                     <td className="text-right">
                                       <button
@@ -1265,7 +1266,7 @@ export function CxCockpitView({
                       <strong>
                         {effectiveAiQa}%
                       </strong>
-                      <small>Sophia, Penelope, Chip (Autonomous)</small>
+                      <small>Your AI employees</small>
                     </div>
 
                     <div className="metric">

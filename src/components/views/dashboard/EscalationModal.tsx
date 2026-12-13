@@ -3,7 +3,6 @@
 import React from "react";
 import { Bot, CheckCircle2, User, X, Zap } from "@/components/ui/FlatIcon";
 import type { AuthSession } from "@/lib/auth-service";
-import type { MarketplaceWorkforceItem } from "@/lib/types/marketplace-types";
 
 export interface EscalationModalProps {
   currentRole: "superadmin" | "operator" | "cx_lead" | "contractor_lead" | "technician" | "contractor" | "observer";
@@ -13,7 +12,8 @@ export interface EscalationModalProps {
   escalateReason: string;
   fetchData: (overrideTenant?: string) => Promise<void>;
   isSubmittingEscalation: boolean;
-  marketplaceWorkforce: MarketplaceWorkforceItem[];
+  /** Support's AI employees as Registry holds them; isHired is true for active hires. */
+  marketplaceWorkforce: Array<{ name: string; role: string; isHired: boolean }>;
   notify: (text: string, type?: "success" | "error" | "info") => void;
   operatorSession: AuthSession | null;
   selectedTicketForEscalation: any;

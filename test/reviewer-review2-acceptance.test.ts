@@ -16,7 +16,6 @@ import {
   clearDeductionReceiptsForTesting,
 } from '../src/lib/platform/acquisition';
 import { POST as marketplacePost } from '../src/app/api/marketplace/route';
-import { POST as chatPost } from '../src/app/api/chat/route';
 import { POST as scenariosPost } from '../src/app/api/scenarios/route';
 import {
   signRuntimeSupportSession,
@@ -200,7 +199,7 @@ describe('Review 2 Acceptance Suite (U1-R2, U2-R2, U3-R2, U9-R2)', () => {
   // ==========================================
   // U3-R2: Shared Debit Body Binding & Idempotency
   // ==========================================
-  it('U3-R2: debit idempotency key with different amount conflicts with 409', async () => {
+  it('U3-R2: Support never debits the shared pool itself (Forge Gateway meters), whatever the key', async () => {
     const sessionToken = makeSessionToken('tenant-a');
 
     const makeDebitRequest = (body: object) =>
@@ -224,9 +223,9 @@ describe('Review 2 Acceptance Suite (U1-R2, U2-R2, U3-R2, U9-R2)', () => {
         idempotencyKey: idemKey,
       })
     );
-    expect(first.status).toBe(200);
+    expect(first.status).toBe(403);
 
-    // Duplicate with different amount for same idempotency key -> 409
+    // A different amount under the same key is refused the same way
     const conflict = await marketplacePost(
       makeDebitRequest({
         action: 'deduct_credits',
@@ -235,35 +234,12 @@ describe('Review 2 Acceptance Suite (U1-R2, U2-R2, U3-R2, U9-R2)', () => {
         idempotencyKey: idemKey,
       })
     );
-    expect(conflict.status).toBe(409);
+    expect(conflict.status).toBe(403);
   });
 
   // ==========================================
   // U9-R2: Production Entry Points (Chat, Scenarios)
   // ==========================================
-  it('U9-R2: chat route enforces turn admission, active hire and private thread ACL', async () => {
-    const sessionToken = makeSessionToken('tenant-a');
-
-    const makeChatRequest = (body: object, host = 'tenant-a.support.servicev8.com') =>
-      new NextRequest(`https://${host}/api/chat`, {
-        method: 'POST',
-        headers: {
-          host,
-          cookie: `${RUNTIME_SUPPORT_COOKIE}=${sessionToken}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify(body),
-      });
-
-    // Unhired specialist employee cannot be admitted
-    const unhiredRes = await chatPost(
-      makeChatRequest({
-        query: 'Help with my order',
-        employeeId: 'emp_unhired_specialist',
-      })
-    );
-    expect([404, 409]).toContain(unhiredRes.status);
-  });
 
   it('U9-R2: scenarios route enforces tenant configuration ownership and denies cross-tenant overwrite', async () => {
     const makeScenarioRequest = (body: object, slug = 'tenant-a', token = makeSessionToken(slug)) =>

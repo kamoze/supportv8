@@ -42,14 +42,14 @@ export const GUIDE_CONTENT: Record<string, GuideEntry> = {
       "Dispatch direct OrderV8 refund tokens and trigger idempotent reversals.",
       "Generate cross-vertical handoff tokens to bridge support and engineering.",
     ],
-    tip: "Press Shift + Enter inside the editor for new lines, or drag the bottom-right corner to expand the resolution box.",
+    tip: "Drag the bottom-right corner to expand the resolution box.",
   },
   cx_cockpit: {
     label: "CX Cockpit & Performance Funnel",
     what: "Executive customer experience command: Involvement rate, resolution funnel stages, Voice of the Customer (VoC) sentiment, and automated QA scorecards.",
     actions: [
       "Inspect the 4-stage resolution funnel (Ingress, Triage, Autonomous, Escalated).",
-      "Review Eleanor's automated QA scorecards scoring empathy, accuracy, and tone.",
+      "Review automated QA scorecards scoring empathy, accuracy, and tone.",
       "Export executive CX PDF/CSV summary reports with 1-click.",
     ],
     tip: "VoC digests are refreshed continuously every 15 minutes by synthesizing conversation sentiment drifts.",
@@ -75,24 +75,22 @@ export const GUIDE_CONTENT: Record<string, GuideEntry> = {
     tip: "Problems automatically correlate when 3+ tickets share similar vector embeddings within a 10-minute sliding window.",
   },
   ask: {
-    label: "Ask supportV8 Copilot",
-    what: "Enterprise conversational AI copilot: ask complex questions grounded in your 1536-dim pgvector knowledge vault and corporate beaver personas.",
+    label: "AgenticOS Chat",
+    what: "Ask Support's own AI employees about this workspace's tickets, problems and trends.",
     actions: [
-      "Select an AI Employee persona (Sophia Lead, Penelope Analyst) to tailor response focus.",
-      "Ask diagnostic queries (e.g. 'How do I resolve SAML clock skew errors?').",
-      "Inspect cited runbook chunks and source document provenance links.",
+      "Choose an employee from the chat's list and ask your question.",
+      "Answers come from this workspace's Support data only.",
     ],
-    tip: "Use the prompt suggestions pill bar for quick one-click diagnostics, and drag the text area corner to expand for long queries.",
+    tip: "Each answer is metered by Forge Gateway against the workspace's shared credits.",
   },
   chat: {
     label: "AgenticOS Chat",
     what: "Direct conversational workspace with the SupportV8 autonomous workforce: collaborate with AI employees, review live reasoning traces, and trigger guided actions.",
     actions: [
-      "Select an autonomous employee to collaborate with or assign tickets to.",
-      "Review streaming diagnostic traces and cited knowledge runbooks.",
-      "Toggle sound alerts in the chat header for acoustic notifications on incoming replies.",
+      "Choose an employee from the chat's list and ask your question.",
+      "Answers come from this workspace's Support data only.",
     ],
-    tip: "Sound alert toggles are built directly into the chat header to give you instant acoustic feedback.",
+    tip: "Each answer is metered by Forge Gateway against the workspace's shared credits.",
   },
   studio: {
     label: "Autonomous Studio",
@@ -106,13 +104,12 @@ export const GUIDE_CONTENT: Record<string, GuideEntry> = {
   },
   workforce: {
     label: "AI Workforce",
-    what: "Directory of specialized autonomous AI Employees and Interns with individual skill grants, active shift statuses, and throughput metrics.",
+    what: "The AI employees this workspace has in Support, as Registry holds them.",
     actions: [
-      "Inspect Sophia, Penelope, Eleanor, Vivian, Chip, Rusty, and Echo.",
-      "Adjust autonomous execution permissions and skill entitlements.",
-      "View live task throughput, resolution velocity, and active tickets.",
+      "See each employee's role and whether they are active.",
+      "Ask an employee a question from Chat.",
     ],
-    tip: "AI Interns (Chip, Rusty, Echo) handle high-volume triage, while AI Leads (Sophia, Eleanor) enforce governance.",
+    tip: "Employees arrive with your plan in Runtime; the workspace owner adds any that are missing there.",
   },
   approvals: {
     label: "Workforce Approvals",
@@ -162,7 +159,7 @@ export const GUIDE_CONTENT: Record<string, GuideEntry> = {
       "Execute 1-click recommended actions (e.g. Broadcast Advisory, Update Runbook).",
       "Dismiss or archive reviewed insights.",
     ],
-    tip: "Insights are updated by Penelope as new ticket patterns are processed.",
+    tip: "Insights update as new ticket patterns are processed.",
   },
   knowledge: {
     label: "Knowledge Suite",
@@ -187,13 +184,13 @@ export const GUIDE_CONTENT: Record<string, GuideEntry> = {
   },
   stale_work: {
     label: "Work Sweep",
-    what: "Autonomous sweep queue managed by Rusty: surfaces abandoned tickets, stalled customer replies, and unassigned escalations.",
+    what: "Autonomous sweep queue: surfaces abandoned tickets, stalled customer replies, and unassigned escalations.",
     actions: [
       "Review tickets inactive for > 24 hours.",
       "Trigger autonomous gentle follow-up nudges or auto-closure reminders.",
       "Reassign stalled tickets to available human agents or active AI Employees.",
     ],
-    tip: "Rusty's automated sweep runs continuously to keep resolution velocity high and queue size low.",
+    tip: "The automated sweep runs continuously to keep resolution velocity high and queue size low.",
   },
   sources: {
     label: "Vertical Mesh",
@@ -209,7 +206,7 @@ export const GUIDE_CONTENT: Record<string, GuideEntry> = {
     label: "Browse Marketplace",
     what: "Capability and solution marketplace: hire AI Employees, activate inbound telephony, and discover enterprise support solutions.",
     actions: [
-      "Deploy specialized AI personas like Sophia (Voice & Customer Care Lead).",
+      "Set up the workspace's AI employees for voice and connections.",
       "Provision Twilio telephony endpoints and configure WebRTC voice agents.",
       "Discover and subscribe to integrations across CRM, commerce, and telephony.",
     ],
@@ -237,7 +234,7 @@ export const GUIDE_CONTENT: Record<string, GuideEntry> = {
   },
   market_plans: {
     label: "Plans & Subscriptions",
-    what: "Enterprise compute licensing: Growth ($499/mo), Scale ($1,299/mo), and Enterprise ($3,499/mo) tiers with compute unit allocations and SLA guarantees.",
+    what: "Your workspace plan and its shared credits. Plans and credits are managed in Runtime.",
     actions: [
       "Toggle between Monthly and Annual billing (20% discount).",
       "Upgrade or modify plan tiers with 1-click instant provisioning.",
@@ -281,7 +278,7 @@ export const GUIDE_CONTENT: Record<string, GuideEntry> = {
     what: "Executive compliance digests: autonomous resolution velocity (VARR), AI hallucination drift metrics, and financial cost savings exports.",
     actions: [
       "Review monthly resolution velocity and human escalation ratios.",
-      "Inspect hallucination drift scores audited by Eleanor (Compliance Lead).",
+      "Inspect hallucination drift scores from automated compliance audits.",
       "Export official compliance reports for stakeholders and auditors.",
     ],
     tip: "The hallucination drift score is calculated by cross-verifying citations against grounded knowledge documents.",

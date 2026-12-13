@@ -65,51 +65,12 @@ export function PoliciesAndRulesView({
     autoEscalateFrustrated: boolean;
     status: "active" | "paused";
   }>>([
-    {
-      id: "q_chat_live",
-      name: "Omnichannel Live Chat Queue",
-      ingestType: "chat",
-      assignedOperator: "Sophia — Support Intelligence Lead (AI)",
-      slaTargetMinutes: 15,
-      priorityWeight: 10,
-      autoEscalateFrustrated: true,
-      status: "active",
-    },
-    {
-      id: "q_voice_vip",
-      name: "VIP Telephony & Emergency Voice Queue",
-      ingestType: "voice",
-      assignedOperator: "Sophia — Enterprise Relationship Manager (AI)",
-      slaTargetMinutes: 5,
-      priorityWeight: 15,
-      autoEscalateFrustrated: true,
-      status: "active",
-    },
-    {
-      id: "q_tech_dispatch",
-      name: "Field Technician & Lockbox Pass Queue",
-      ingestType: "contractor_sms",
-      assignedOperator: "Ini Godwin (Escalated Lead)",
-      slaTargetMinutes: 30,
-      priorityWeight: 8,
-      autoEscalateFrustrated: false,
-      status: "active",
-    },
-    {
-      id: "q_email_general",
-      name: "Asynchronous Email & Web Ticket Queue",
-      ingestType: "email",
-      assignedOperator: "Barnaby — Knowledge & Runbook Lead (AI)",
-      slaTargetMinutes: 60,
-      priorityWeight: 5,
-      autoEscalateFrustrated: true,
-      status: "active",
-    },
+    // No seeded queues: a workspace starts with none until someone adds one.
   ]);
   const [isQueueModalOpen, setIsQueueModalOpen] = useState(false);
   const [newQueueName, setNewQueueName] = useState("");
   const [newQueueIngestType, setNewQueueIngestType] = useState<"chat" | "voice" | "email" | "contractor_sms" | "api_webhook">("chat");
-  const [newQueueOperator, setNewQueueOperator] = useState("Sophia — Support Intelligence Lead (AI)");
+  const [newQueueOperator, setNewQueueOperator] = useState("");
   const [newQueueSla, setNewQueueSla] = useState(15);
 
   // Automation Action Schedulers (Cron Jobs) State
@@ -123,36 +84,7 @@ export function PoliciesAndRulesView({
     lastRun: string;
     status: "active" | "paused";
   }>>([
-    {
-      id: "sched_01",
-      name: "Stale Work Nightly Sweeper",
-      cronExpression: "0 2 * * *",
-      humanSchedule: "Daily at 02:00 UTC",
-      actionType: "stale_work_sweep",
-      targetPackage: "Autonomous Sweeper & OrderV8 Reconciliation",
-      lastRun: "Today at 02:00 UTC (18 tickets closed)",
-      status: "active",
-    },
-    {
-      id: "sched_02",
-      name: "Hourly SLA Pre-Breach Triage & Urgency Bump",
-      cronExpression: "0 * * * *",
-      humanSchedule: "Every hour at minute 0",
-      actionType: "sla_breach_triage",
-      targetPackage: "SLA Sentinel & VIP Executive Escalator",
-      lastRun: "34 minutes ago (2 escalated)",
-      status: "active",
-    },
-    {
-      id: "sched_03",
-      name: "Continuous Knowledge Base RAG & S3 Vector Re-sync",
-      cronExpression: "*/30 * * * *",
-      humanSchedule: "Every 30 minutes",
-      actionType: "kb_pgvector_reindex",
-      targetPackage: "Barnaby Vector Grounding & pgvector Indexer",
-      lastRun: "12 minutes ago (4 documents synced)",
-      status: "active",
-    },
+    // No seeded schedules or run history: a workspace starts with none.
   ]);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [newSchedName, setNewSchedName] = useState("");
@@ -1449,17 +1381,13 @@ export function PoliciesAndRulesView({
 
               <div>
                 <label className="text-[#6B7C8D] block mb-1 uppercase text-[10px] font-bold">Assigned Operator / AI Workforce</label>
-                <select
+                <input
+                  type="text"
                   value={newQueueOperator}
                   onChange={(e) => setNewQueueOperator(e.target.value)}
-                  className="w-full bg-[#18222E] text-[#EAF1F8] p-2.5 rounded-xl border border-[var(--line-2)] text-xs focus:outline-none cursor-pointer"
-                >
-                  <option value="Sophia — Support Intelligence Lead (AI)">Sophia — Support Intelligence Lead (AI)</option>
-                  <option value="Sophia — Enterprise Relationship Manager (AI)">Sophia — Enterprise Relationship Manager (AI)</option>
-                  <option value="Barnaby — Knowledge & Runbook Lead (AI)">Barnaby — Knowledge & Runbook Lead (AI)</option>
-                  <option value="Ini Godwin (Escalated Lead)">Ini Godwin (Escalated Lead)</option>
-                  <option value="Marcus Vance (Tier 2 Lead)">Marcus Vance (Tier 2 Lead)</option>
-                </select>
+                  placeholder="A member or AI employee of this workspace"
+                  className="w-full bg-[#18222E] text-[#EAF1F8] p-2.5 rounded-xl border border-[var(--line-2)] text-xs focus:outline-none focus:border-[#2ED8B6]"
+                />
               </div>
 
               <div className="flex justify-end gap-2.5 pt-3 border-t border-[var(--line)]">

@@ -3,14 +3,14 @@ import {NextRequest} from 'next/server';
 import {GET as tickets} from '../src/app/api/runtime/tickets/route';
 import {POST as scenarios} from '../src/app/api/scenarios/route';
 import {POST as marketplace} from '../src/app/api/marketplace/route';
-import {POST as chat} from '../src/app/api/chat/route';
 import {signRuntimeEmployeeToken,clearRuntimeRecordsStateForTesting} from '../src/lib/platform/runtime-records';
 import {handleAppAcquisition,handleAppLaunch,clearAcquisitionState,setPlanEligibilityFact} from '../src/lib/platform/acquisition';
 import {signRuntimeSupportSession,setCustomRuntimeAccessResolverForTesting,RUNTIME_SUPPORT_COOKIE} from '../src/lib/service-app/runtime-session';
 import {clearConversationStoreForTesting,getThreadTurnHistory} from '../src/lib/platform/conversation';
-import {clearScenarioStoreForTesting} from '../src/lib/platform/scenarios';
+import {clearScenarioStoreForTesting,acquireScenarioForTenant} from '../src/lib/platform/scenarios';
 import {ragIngestion} from '../src/lib/services/rag-ingestion-service';
 import {marketplaceService} from '../src/lib/services/marketplace-service';
+import { activeSupportWorkforceForTesting, setSupportWorkforceForTesting } from '@/lib/workforce/registry-workforce';
 const secret='review-only-fixture-not-production';
 function req(path:string,body:any,cap:'support:manage'|'support:read'='support:manage') {
  const workspaceId='tenant_rt_'+'a'.repeat(48);
@@ -45,24 +45,14 @@ it('unacquired scenario with no participants and no owner cannot run',async()=>{
  const r=await scenarios(req('/api/scenarios',{action:'run',configId:b.data.id,idempotencyKey:'run-key'}));
  console.log('ownerless-run',r.status,await r.clone().json());expect([403,409,503]).toContain(r.status);
 });
-it('same client turn executes RAG once',async()=>{
- const spy=vi.spyOn(ragIngestion,'queryRag').mockResolvedValue({answer:'fixture-result',citations:[]} as any);
- const body={query:'review question',employeeId:'emp_rag_intelligence',clientTurnId:'turn-one',threadId:'thread-one',isPrivate:true};
- const a=await chat(req('/api/chat',body));const b=await chat(req('/api/chat',body));console.log('chat-replay',a.status,b.status,'ragCalls',spy.mock.calls.length);expect(a.status).toBe(200);expect(b.status).toBe(200);expect(spy).toHaveBeenCalledTimes(1);
-});
-it('successful chat returns lifecycle IDs and persisted completed result',async()=>{
- vi.spyOn(ragIngestion,'queryRag').mockResolvedValue({answer:'fixture-result',citations:[]} as any);
- const r=await chat(req('/api/chat',{query:'review question',employeeId:'emp_rag_intelligence',clientTurnId:'turn-two',threadId:'thread-two',isPrivate:true}));expect(r.status).toBe(200);
- const b=await r.json();const h=getThreadTurnHistory({tenantSlug:'tenant-a',callerSubject:'review-owner-a',threadId:'thread-two'});console.log('chat-lifecycle',b,h);
- expect(b.data.turnId).toBeTruthy();expect(h.turns?.[0].status).toBe('completed');
-});
 
 it('shared debit cannot report success with no canonical ledger receiver',async()=>{
  const r=await marketplace(req('/api/marketplace',{action:'deduct_credits',amount:25,reason:'review-fixture',idempotencyKey:'review-debit'}));
- console.log('ownerless-debit',r.status,await r.clone().json());expect([409,502,503]).toContain(r.status);
+ console.log('ownerless-debit',r.status,await r.clone().json());expect([403,409,502,503]).toContain(r.status);
 });
 it('scenario replay with a different config conflicts',async()=>{
- marketplaceService.hireWorkforceAgent('emp_support_lead', 'tenant-a');
+ setSupportWorkforceForTesting(async()=>activeSupportWorkforceForTesting(['emp_support_lead']));
+ acquireScenarioForTenant('tenant-a','sc_support_triage',{dispatcherId:'wf_disp_review',assignedConnectors:['conn_review_default']});
  const save=async(name:string)=>(await (await scenarios(req('/api/scenarios',{action:'save',scenarioId:'sc_support_triage',name,participants:['emp_support_lead']}))).json()).data.id;
  const a=await save('a'),b=await save('b');
  const first=await scenarios(req('/api/scenarios',{action:'run',configId:a,idempotencyKey:'conflicting-run'}));expect(first.status).toBe(200);

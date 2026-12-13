@@ -28,8 +28,6 @@ function shapeOf(value: unknown): unknown {
 function marketplaceState(service: MarketplaceService, slug: string) {
   return {
     credits: service.getCredits(slug),
-    connectors: service.getConnectors(slug),
-    workforce: service.getWorkforceCatalog(slug),
     plans: service.getPlans(slug),
     members: service.getMembers(slug),
     settings: service.getSettings(slug),
@@ -91,11 +89,8 @@ describe("every workspace starts from the same empty marketplace state", () => {
     expect(state.connections.filter((connection) => connection.status === "active")).toEqual([]);
     expect(state.assignments).toEqual([]);
     expect(state.credits).toBe(0);
-    expect(state.connectors.some((connector) => connector.isSubscribed || connector.status !== "available")).toBe(false);
-    expect(state.connectors.every((connector) => connector.eventsPerDay === 0 && connector.endpointUrl === undefined)).toBe(true);
-    expect(state.connectors.flatMap((connector) => connector.configFields).some((field) => "value" in field)).toBe(false);
-    expect(state.workforce.some((employee) => employee.isHired)).toBe(false);
-    expect(state.workforce.every((employee) => employee.rating === 0 && employee.hiredCount === 0)).toBe(true);
+    // Connectors and employees are never local state: they come from Registry only.
+    expect("getConnectors" in service || "getWorkforceCatalog" in service).toBe(false);
     expect(state.plans.some((plan) => plan.isCurrent)).toBe(false);
   });
 

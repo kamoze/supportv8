@@ -3,8 +3,11 @@ import { marketplaceService } from "@/lib/services/marketplace-service";
 import { RequestAuthError, resolveRequestTenant } from "@/lib/auth/request-tenant";
 import { accountMembers, AccountError } from "@/lib/auth/account-members";
 import { requireSameOrigin } from "@/lib/auth/account-error";
-import { handleAppAcquisition, handleAppLaunch, deductionReceipts, isOwnerAcquisitionConfigured, getPlanEligibilityFact } from "@/lib/platform/acquisition";
+import { handleAppAcquisition, handleAppLaunch, isOwnerAcquisitionConfigured, getPlanEligibilityFact } from "@/lib/platform/acquisition";
 import { signRuntimeEmployeeToken } from "@/lib/platform/runtime-records";
+import { readSupportWorkforce, type SupportWorkforce } from "@/lib/workforce/registry-workforce";
+import { supportConnectorsFrom } from "@/lib/connectors/registry-connectors";
+import { RegistrySupportAuthority } from "@/lib/service-app/runtime-access";
 
 function marketplaceError(error: unknown) {
   if (error instanceof RequestAuthError || error instanceof AccountError) {
@@ -22,12 +25,19 @@ export async function GET(req: NextRequest) {
     if (tenant.runtimeLinked && tenant.accountId) {
       await marketplaceService.syncForgeAccountPool(tenant.accountId).catch(() => null);
     }
+    // Employees and connectors come only from this workspace's Registry installations (one read for both).
+    const scope = tenant.registry ? { accountId: tenant.registry.accountId, tenantId: tenant.registry.tenantId } : undefined;
+    let rows = null as Record<string, unknown>[] | null;
+    const workforce: SupportWorkforce = await readSupportWorkforce(scope, async (accountId, tenantId) => {
+      rows = await new RegistrySupportAuthority().installations(accountId, tenantId);
+      return rows;
+    });
     return NextResponse.json({
       success: true,
       data: {
         credits: marketplaceService.getCredits(tenant.tenantSlug, tenant),
-        connectors: marketplaceService.getConnectors(tenant.tenantSlug),
-        workforce: marketplaceService.getWorkforceCatalog(tenant.tenantSlug),
+        connectors: scope && rows ? supportConnectorsFrom(rows, scope) : [],
+        workforce,
         plans: marketplaceService.getPlans(tenant.tenantSlug, tenant),
         members: [], // The authenticated account roster is served by /api/members.
         settings: marketplaceService.getSettings(tenant.tenantSlug),
@@ -319,52 +329,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Credits are deducted only by Forge Gateway when it meters a model call; nothing here moves a balance.
     if (action === "deduct_credits") {
-      const { amount, reason, idempotencyKey } = body;
-      const parsedAmount = typeof amount === "number" ? amount : 0;
-      const parsedReason = reason || "Operation deduction";
-      const key = idempotencyKey ? `${tenant.tenantSlug}:${idempotencyKey}` : null;
-      if (key && deductionReceipts.has(key)) {
-        const cached = deductionReceipts.get(key)!;
-        if (cached.amount !== parsedAmount || (reason !== undefined && cached.reason !== parsedReason)) {
-          return NextResponse.json(
-            { success: false, error: "Idempotency conflict: payload does not match original request" },
-            { status: 409 }
-          );
-        }
-        return NextResponse.json({
-          success: true,
-          message: `Deducted ${cached.result.deducted} credits (idempotent). Balance: ${cached.result.remaining}`,
-          data: cached.result,
-        });
-      }
-
-      const result = marketplaceService.deductCredits(parsedAmount, parsedReason, tenant.tenantSlug, {
-        accountId: tenant.accountId,
-        runtimeLinked: tenant.runtimeLinked,
-      });
-
-      // Never report a requested charge as successfully completed from local balances or a zero deduction
-      if (parsedAmount > 0 && result.deducted === 0) {
-        return NextResponse.json(
-          { success: false, error: "Canonical billing ledger receiver is unavailable or insufficient balance." },
-          { status: 503 }
-        );
-      }
-
-      if (key) {
-        deductionReceipts.set(key, {
-          amount: parsedAmount,
-          reason: parsedReason,
-          result,
-        });
-      }
-
-      return NextResponse.json({
-        success: true,
-        message: `Deducted ${result.deducted} credits. Balance: ${result.remaining}`,
-        data: result,
-      });
+      return NextResponse.json(
+        { success: false, error: "Credits are deducted by Forge Gateway when work is metered, never by Support." },
+        { status: 403 }
+      );
     }
 
     // Local credit, connector and hire mutators are never served: these go

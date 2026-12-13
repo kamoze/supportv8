@@ -222,8 +222,6 @@ describe("operator chat route authorization", () => {
     });
     const createIssue = vi.spyOn(issueService, "createFromInteraction");
     const updateIssue = vi.spyOn(issueService, "updateIssue");
-    const addCredits = vi.spyOn(marketplaceService, "addCredits");
-    const hire = vi.spyOn(marketplaceService, "hireWorkforceAgent");
 
     const response = await handler(new NextRequest("https://acme.support.servicev8.com/api/test", {
       method: "POST",
@@ -234,12 +232,8 @@ describe("operator chat route authorization", () => {
     expect(response.status).toBe(403);
     expect(createIssue).not.toHaveBeenCalled();
     expect(updateIssue).not.toHaveBeenCalled();
-    expect(addCredits).not.toHaveBeenCalled();
-    expect(hire).not.toHaveBeenCalled();
     createIssue.mockRestore();
     updateIssue.mockRestore();
-    addCredits.mockRestore();
-    hire.mockRestore();
   });
 
   it("starts a session and writes to tenant storage for a runtime-linked workspace", async () => {

@@ -128,10 +128,11 @@ export async function POST(
       auth.roles.includes("workload");
 
     if (isWorkloadAutonomous) {
+      // The verified workload identity itself, never a named employee Support did not read from Registry.
       actor = {
-        id: "emp_support_lead",
+        id: auth.userId || "support_autonomous_workload",
         type: "ai_employee",
-        name: "Support Intelligence Lead",
+        name: "Support autonomous workload",
       };
       policyDecision = {
         id: `pol_dec_auto_${Date.now()}`,

@@ -87,7 +87,7 @@ export function RuntimeNativeWorkdesk(props: FocusedWorkspaceViewProps) {
       }}
       onCreateIssue={issue=>{if (mounted.current && renderedNavigation === navigateSequence.current) props.onCreateIssue?.(issue);}}
       onProcessRefund={undefined} onImportIssues={undefined} onSaveToKnowledgeBase={undefined}
-      onDeductCredits={undefined} onTriggerTemporalActivity={undefined}
+      onTriggerTemporalActivity={undefined}
     />
     <nav aria-label="Ticket pages" className="flex gap-3 py-3">
       {query.cursor && <button onClick={()=>navigate({})}>First page</button>}

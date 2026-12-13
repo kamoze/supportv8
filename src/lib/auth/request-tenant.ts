@@ -40,6 +40,12 @@ export interface RequestTenantContext {
   accountId?: string;
   sourceHandoff?: string;
   boundApps?: string[];
+  /**
+   * The Registry scope of a Runtime hand-off session (set only on that path): the Registry account and tenant,
+   * Support's Runtime installation and the tenant domain. Registry reads (the app's employees, its connectors)
+   * use only these, never a value from the request body.
+   */
+  registry?: { accountId: string; tenantId: string; installationId: string; tenantDomain: string };
 }
 
 export function normalizeTenantSlug(value: string): string {
@@ -178,6 +184,12 @@ export async function resolveRequestTenant(
       roleCap: role,
       sourceHandoff: "servicev8-runtime",
       boundApps: ["servicev8-runtime", "runtime", "supportv8"],
+      registry: {
+        accountId: session.accountId,
+        tenantId: session.tenantId,
+        installationId: session.installationId,
+        tenantDomain: session.tenantDomain,
+      },
     };
   }
   const token = bearerToken(request);

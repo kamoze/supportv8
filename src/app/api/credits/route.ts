@@ -39,20 +39,14 @@ export async function POST(req: NextRequest) {
       await marketplaceService.syncForgeAccountPool(tenant.accountId).catch(() => null);
     }
     const body = await req.json();
-    const { action, amount, reason } = body;
+    const { action } = body;
 
+    // Credits are deducted only by Forge Gateway when it meters a model call (owner, 2026-12-13).
     if (action === "deduct") {
-      const result = marketplaceService.deductCredits(
-        amount || 0,
-        reason || "API credit deduction",
-        tenant.tenantSlug,
-        { accountId: tenant.accountId, runtimeLinked: tenant.runtimeLinked }
+      return NextResponse.json(
+        { success: false, error: "Credits are deducted by Forge Gateway when work is metered, never by Support." },
+        { status: 403 }
       );
-      return NextResponse.json({
-        success: true,
-        message: `Deducted ${result.deducted} ForgeGW Credits. Balance: ${result.remaining}`,
-        data: result,
-      });
     }
 
     if (action === "add" || action === "topup" || action === "set") {
@@ -62,7 +56,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({ success: false, error: "Invalid credit action. Use 'deduct', 'add', or 'set'" }, { status: 400 });
+    return NextResponse.json({ success: false, error: "Invalid credit action. Credits are read-only here." }, { status: 400 });
   } catch (error: unknown) {
     return creditError(error);
   }

@@ -37,7 +37,7 @@ import { createStaffQuestionVerifier, type StaffQuestionConfig } from './staff-q
 
 /** Agent Messaging's service scope, requested explicitly (optional on the Keycloak client, required by the service). */
 export const AGENT_MESSAGING_SCOPE = 'agent-messaging:call';
-/** The in-app chat's model call for Sophia (src/app/api/chat/route.ts). */
+/** The in-app chat's model call for Sophia (also used by the shared AgenticOS chat, src/lib/agenticos-chat/handler.ts). */
 export const SOPHIA_MODEL_FEATURE = 'agent_narrative';
 export const SOPHIA_MODEL_MAX_TOKENS = 700;
 

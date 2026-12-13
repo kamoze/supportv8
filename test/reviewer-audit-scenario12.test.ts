@@ -6,6 +6,7 @@ import { signRuntimeSupportSession, setCustomRuntimeAccessResolverForTesting, RU
 import { clearScenarioStoreForTesting, acquireScenarioForTenant } from "../src/lib/platform/scenarios";
 import { marketplaceService } from "../src/lib/services/marketplace-service";
 import { randomUUID } from "node:crypto";
+import { activeSupportWorkforceForTesting, setSupportWorkforceForTesting } from '@/lib/workforce/registry-workforce';
 
 const secret = "review-only-fixture-not-production";
 const workspaceId = "tenant_rt_" + "a".repeat(48);
@@ -58,10 +59,8 @@ afterEach(() => {
 });
 
 async function createConfig(overrides: any = {}) {
-  vi.spyOn(marketplaceService, "getWorkforceCatalog").mockReturnValue([
-    { id: "emp_support_lead", isHired: true },
-  ] as any);
-  vi.spyOn(marketplaceService, "isAgentHired").mockReturnValue(true);
+  setSupportWorkforceForTesting(async()=>activeSupportWorkforceForTesting(['emp_support_lead']));
+  
   acquireScenarioForTenant("tenant-a", "sc_support_triage", {
     status: "active",
     dispatcherId: "fixture-dispatcher",
@@ -140,9 +139,7 @@ it("SP117 identical retry must not re-dispatch changed revision", async () => {
 // SP118: Current hire projection rejects before dispatch (effects === 0)
 it("SP118 current hire projection rejects before dispatch", async () => {
   const c = await createConfig();
-  vi.spyOn(marketplaceService, "getWorkforceCatalog").mockReturnValue([
-    { id: "emp_support_lead", isHired: false },
-  ] as any);
+  setSupportWorkforceForTesting(async()=>activeSupportWorkforceForTesting([]));
   let effects = 0;
   vi.stubGlobal("fetch", async () => {
     effects++;

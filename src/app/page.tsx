@@ -109,10 +109,8 @@ import type {
   TicketMessageItem,
   CustomerProfile,
 } from "@/lib/types";
-import { DEFAULT_RAG_ASSISTANT } from "@/lib/types";
 import type {
   MarketplaceConnector,
-  MarketplaceWorkforceItem,
   MarketplacePlan,
   TenantMember,
   TenantSettingConfig,
@@ -120,13 +118,12 @@ import type {
   TenantAuditLog,
 } from "@/lib/types/marketplace-types";
 import {
-  INITIAL_CONNECTORS,
-  INITIAL_WORKFORCE_CATALOG,
   INITIAL_PLANS,
   INITIAL_SETTINGS,
 } from "@/lib/services/marketplace-service";
 
 import { FocusedWorkspaceView } from "@/components/views/FocusedWorkspaceView";
+import { AgenticosChatMount } from "@/components/views/AgenticosChatMount";
 import { OperatorProfileEditor } from "@/components/OperatorProfileEditor";
 import dynamic from "next/dynamic";
 import { DashboardModalLoading, DashboardViewLoading } from "@/components/views/dashboard/DashboardViewLoading";
@@ -148,22 +145,9 @@ import {
 } from "@/lib/tenant-host";
 import { knowledgev8Connector } from "@/lib/connectors/knowledgev8-connector";
 
-export interface ChatMessage {
-  id: string;
-  role: "user" | "assistant" | "system";
-  content: string;
-  employeeId?: string;
-  employeeName?: string;
-  employeeRole?: string;
-  employeeAvatar?: string;
-  citations?: Array<{ type: string; id: string; title: string }>;
-  suggestedActions?: Array<{ label: string; action: string; targetTab?: string; payload?: any }>;
-  timestamp: string;
-}
 
-// The catalogues already ship with nothing subscribed, hired or selected.
-const EMPTY_CONNECTORS = INITIAL_CONNECTORS;
-const EMPTY_MARKETPLACE_WORKFORCE = INITIAL_WORKFORCE_CATALOG;
+// Connectors and employees come from Registry only (GET /api/marketplace, GET /api/workforce); nothing is seeded.
+const EMPTY_CONNECTORS: MarketplaceConnector[] = [];
 const EMPTY_PLANS = INITIAL_PLANS;
 
 function EmptyAnalyticsState({
@@ -204,7 +188,6 @@ function EmptyAnalyticsState({
 
 // Tab views and modals are code-split: each loads only when first opened.
 const CustomerProfilesView = dynamic(() => import("@/components/views/CustomerProfilesView").then((m) => m.CustomerProfilesView), { loading: DashboardViewLoading });
-const AskWorkspaceView = dynamic(() => import("@/components/views/AskWorkspaceView").then((m) => m.AskWorkspaceView), { loading: DashboardViewLoading });
 const MarketplaceConnectorsView = dynamic(() => import("@/components/views/MarketplaceConnectorsView").then((m) => m.MarketplaceConnectorsView), { loading: DashboardViewLoading });
 const StudioMarketplaceHubView = dynamic(() => import("@/components/views/StudioMarketplaceHubView").then((m) => m.StudioMarketplaceHubView), { loading: DashboardViewLoading });
 const MarketplaceWorkforceView = dynamic(() => import("@/components/views/MarketplaceWorkforceView").then((m) => m.MarketplaceWorkforceView), { loading: DashboardViewLoading });
@@ -228,13 +211,10 @@ const TrendRadarView = dynamic(() => import("@/components/views/dashboard/TrendR
 const InviteMemberModal = dynamic(() => import("@/components/views/dashboard/InviteMemberModal").then((m) => m.InviteMemberModal), { loading: DashboardModalLoading });
 const ConnectorConfigModal = dynamic(() => import("@/components/views/dashboard/ConnectorConfigModal").then((m) => m.ConnectorConfigModal), { loading: DashboardModalLoading });
 const EscalationModal = dynamic(() => import("@/components/views/dashboard/EscalationModal").then((m) => m.EscalationModal), { loading: DashboardModalLoading });
-const CopilotConsoleModal = dynamic(() => import("@/components/views/dashboard/CopilotConsoleModal").then((m) => m.CopilotConsoleModal), { loading: DashboardModalLoading });
 const BroadcastModal = dynamic(() => import("@/components/views/dashboard/BroadcastModal").then((m) => m.BroadcastModal), { loading: DashboardModalLoading });
-const WorkAssignModal = dynamic(() => import("@/components/views/dashboard/WorkAssignModal").then((m) => m.WorkAssignModal), { loading: DashboardModalLoading });
 const VoiceProvisionModal = dynamic(() => import("@/components/views/dashboard/VoiceProvisionModal").then((m) => m.VoiceProvisionModal), { loading: DashboardModalLoading });
 const PermissionScopesModal = dynamic(() => import("@/components/views/dashboard/PermissionScopesModal").then((m) => m.PermissionScopesModal), { loading: DashboardModalLoading });
 const VoiceAgentEditModal = dynamic(() => import("@/components/views/dashboard/VoiceAgentEditModal").then((m) => m.VoiceAgentEditModal), { loading: DashboardModalLoading });
-const ForgeGwModal = dynamic(() => import("@/components/views/dashboard/ForgeGwModal").then((m) => m.ForgeGwModal), { loading: DashboardModalLoading });
 
 export default function SupportV8Dashboard() {
   // Global View Mode & Multi-Tenant Routing
@@ -283,22 +263,13 @@ export default function SupportV8Dashboard() {
   // Navigation & Active View
   const [activeTab, setActiveTab] = useState<string>("overview");
   const [studioSubTab, setStudioSubTab] = useState<"workflows" | "templates" | "simulator" | "sweeps" | "setup" | "fleet">("workflows");
-  const [studioEmployeeId, setStudioEmployeeId] = useState<string>("emp_support_lead");
+  const [studioEmployeeId, setStudioEmployeeId] = useState<string>("");
   // The tenant's stored AI mode from /api/policies; null means "Not set" (never a default).
   const [operatingMode, setOperatingMode] = useState<TenantOperatingMode | null>(null);
   const [isSavingOperatingMode, setIsSavingOperatingMode] = useState(false);
   const [selectedIssue, setSelectedIssue] = useState<Issue | null>(null);
   const [rawSourceIssue, setRawSourceIssue] = useState<Issue | null>(null);
   const [selectedProblem, setSelectedProblem] = useState<Problem | null>(null);
-
-  // Search & Multi-Turn Chat Modal with AI Employee selector
-  const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
-  const [showModalPrompts, setShowModalPrompts] = useState<boolean>(true);
-  const [chatQuery, setChatQuery] = useState<string>("");
-  const [chatLoading, setChatLoading] = useState<boolean>(false);
-  const [chatResponse, setChatResponse] = useState<any | null>(null);
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("emp_rag_intelligence");
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 
   // Web Crawler Form State
   const [crawlUrl, setCrawlUrl] = useState<string>("");
@@ -320,6 +291,10 @@ export default function SupportV8Dashboard() {
   const [problemsStatus, setProblemsStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [insights, setInsights] = useState<Insight[]>([]);
   const [workforce, setWorkforce] = useState<any[]>([]);
+  // Support's lead as Registry names her, and whether this workspace has her; null when not opened from Runtime.
+  const [workforceLead, setWorkforceLead] = useState<{ name: string; role: string; avatarUrl?: string; added: boolean } | null>(null);
+  // The escalation picker's AI employees: the active hires Registry holds.
+  const marketplaceWorkforce = workforce.map((w: any) => ({ name: String(w.name), role: String(w.role || ""), isHired: w.status === "active" }));
   const [voiceData, setVoiceData] = useState<{
     phoneConfigs: any[];
     sessions: any[];
@@ -332,12 +307,6 @@ export default function SupportV8Dashboard() {
   const [verticalDispatchLoading, setVerticalDispatchLoading] = useState<boolean>(false);
 
   // AI Workforce Roster & Work Assignment States
-  const [workforceFilter, setWorkforceFilter] = useState<"all" | "employees" | "interns" | "catalog">("all");
-  const [isWorkAssignModalOpen, setIsWorkAssignModalOpen] = useState<boolean>(false);
-  const [selectedEmployeeForAssign, setSelectedEmployeeForAssign] = useState<any | null>(null);
-  const [assignTicketId, setAssignTicketId] = useState<string>("");
-  const [assignDescription, setAssignDescription] = useState<string>("");
-  const [isAssigningWork, setIsAssigningWork] = useState<boolean>(false);
 
   // CX Manager Cockpit States (6 Core Pillars + Performance Funnel)
   const [cxSubView, setCxSubView] = useState<"funnel" | "sla" | "health" | "qa" | "voc" | "queue" | "standup">("funnel");
@@ -434,7 +403,7 @@ export default function SupportV8Dashboard() {
 
   // Voice Telephony & Bot Provisioning States (GrowthV8 Architecture)
   const [isVoiceProvisionModalOpen, setIsVoiceProvisionModalOpen] = useState<boolean>(false);
-  const [provEmployeeId, setProvEmployeeId] = useState<string>("emp_voice_specialist");
+  const [provEmployeeId, setProvEmployeeId] = useState<string>("");
   const [provProvider, setProvProvider] = useState<"vapi" | "twilio">("vapi");
   const [provPhoneNumber, setProvPhoneNumber] = useState<string>("+1 (800) 882-9900");
   const [provPhoneMode, setProvPhoneMode] = useState<string>("vapi_managed");
@@ -457,7 +426,7 @@ export default function SupportV8Dashboard() {
   const [isVoiceEditModalOpen, setIsVoiceEditModalOpen] = useState<boolean>(false);
   const [selectedConfigForEdit, setSelectedConfigForEdit] = useState<any | null>(null);
   const [editVoiceAgentName, setEditVoiceAgentName] = useState<string>("");
-  const [editVoiceEmployeeId, setEditVoiceEmployeeId] = useState<string>("emp_voice_specialist");
+  const [editVoiceEmployeeId, setEditVoiceEmployeeId] = useState<string>("");
   const [editVoiceProvider, setEditVoiceProvider] = useState<"vapi" | "twilio" | "retell" | "bland">("vapi");
   const [editVoicePhoneNumber, setEditVoicePhoneNumber] = useState<string>("");
   const [editVoiceServiceMode, setEditVoiceServiceMode] = useState<"customer" | "official">("customer");
@@ -499,7 +468,6 @@ export default function SupportV8Dashboard() {
 
   // Marketplace & Governance States
   const [connectors, setConnectors] = useState<MarketplaceConnector[]>(EMPTY_CONNECTORS);
-  const [marketplaceWorkforce, setMarketplaceWorkforce] = useState<MarketplaceWorkforceItem[]>(EMPTY_MARKETPLACE_WORKFORCE);
   const [plans, setPlans] = useState<MarketplacePlan[]>(EMPTY_PLANS);
   const [members, setMembers] = useState<TenantMember[]>([]);
   const [tenantSettings, setTenantSettings] = useState<TenantSettingConfig>(INITIAL_SETTINGS);
@@ -542,56 +510,14 @@ export default function SupportV8Dashboard() {
   const [workspaceDrafting, setWorkspaceDrafting] = useState<boolean>(false);
   const [preselectedCustomerForTicket, setPreselectedCustomerForTicket] = useState<CustomerProfile | null>(null);
 
-  // ForgeGW Managed vs BYOM Model Governance States (GrowthV8 Architecture)
-  const [isForgeGwModalOpen, setIsForgeGwModalOpen] = useState<boolean>(false);
-  const [modelProvider, setModelProvider] = useState<"forgegw" | "byom">("forgegw");
-  const [forgeGwCredits, setForgeGwCredits] = useState<number>(0);
-  const [byomApiKey, setByomApiKey] = useState<string>("");
-  const [byomModel, setByomModel] = useState<string>("gpt-4o");
+  // The workspace's shared credits as Runtime's hand-off reported them (read-only: Forge Gateway meters every model call).
+  const [sharedCredits, setSharedCredits] = useState<number | null>(null);
 
   useEffect(() => {
     if (!isEscalateModalOpen) return;
     setEscalateAssigneeType("human");
     setEscalateAssignee(operatorSession?.name || operatorSession?.email || "Authenticated operator");
   }, [isEscalateModalOpen, operatorSession?.email, operatorSession?.name]);
-
-  // Persistent ForgeGW Credit Helpers (Server Sync & Local Cache)
-  const handleDeductCredits = async (amount: number, reason: string) => {
-    setForgeGwCredits((prev) => {
-      const next = Math.max(0, prev - amount);
-      return next;
-    });
-    notify(`Deducted ${amount} ForgeGW Credits: ${reason}`, "info");
-
-    try {
-      await fetch("/api/marketplace", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "deduct_credits", amount, reason }),
-      });
-    } catch (err) {
-      console.error("Failed to persist credit deduction to server:", err);
-    }
-  };
-
-  const handleAddCredits = async (amount: number, packTitle: string, price: number) => {
-    // Credits change only when the server confirms the purchase.
-    try {
-      const res = await fetch("/api/marketplace", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "add_credits", amount, reason: `Purchased ${packTitle} ($${price})` }),
-      }).then((r) => r.json());
-      if (res.success && typeof res.data?.remaining === "number") {
-        setForgeGwCredits(res.data.remaining);
-        notify(res.message, "success");
-      } else {
-        notify(res.error || "Credit purchase failed", "error");
-      }
-    } catch {
-      notify("Credit purchase failed", "error");
-    }
-  };
 
   // Load all initial data scoped to active tenant
   const fetchData = async (overrideTenant?: string) => {
@@ -629,7 +555,6 @@ export default function SupportV8Dashboard() {
         setPolicy(null);
         setTrends({ series: [], anomalies: [] });
         setWorkforce([]);
-        setSelectedEmployeeId("");
         setVoiceData({ phoneConfigs: [], sessions: [] });
         setSelectedVoiceSession(null);
         setVerticals([]);
@@ -651,12 +576,11 @@ export default function SupportV8Dashboard() {
         });
         setQueueData({ overallCapacityPercentage: 0, totalActiveConversations: 0, channels: [], rules: [] });
         setConnectors(EMPTY_CONNECTORS);
-        setMarketplaceWorkforce(EMPTY_MARKETPLACE_WORKFORCE);
+        setWorkforceLead(null);
         setPlans(EMPTY_PLANS);
         setMembers([]);
         setComplianceReports([]);
         setAuditLogs([]);
-        setForgeGwCredits(0);
         setOperatingMode(null);
       }
       const tenantQuery = `?tenant=${encodeURIComponent(activeSlug)}`;
@@ -704,11 +628,9 @@ export default function SupportV8Dashboard() {
       if (swRes.success) setStaleWork(swRes.data);
       if (srcRes.success) setSources(srcRes.data);
       if (wfRes.success) {
-        const hiredWorkforce = Array.isArray(wfRes.data) ? wfRes.data.filter((member: any) => member.hired) : [];
-        setWorkforce(hiredWorkforce);
-        setSelectedEmployeeId((current) =>
-          hiredWorkforce.some((member: any) => member.id === current) ? current : (hiredWorkforce[0]?.id || "")
-        );
+        // Registry's hires for this workspace (GET /api/workforce); the lead's card shows "Not added" when she is absent.
+        setWorkforce(Array.isArray(wfRes.data) ? wfRes.data : []);
+        setWorkforceLead(wfRes.workspace && wfRes.lead ? wfRes.lead : null);
       }
       if (vertRes.success) setVerticals(vertRes.data);
       if (slaRes.success) setSlaData(slaRes.data);
@@ -717,13 +639,7 @@ export default function SupportV8Dashboard() {
       if (vocRes.success) setVocDigestData(vocRes.data);
       if (qRes.success) setQueueData(qRes.data);
       if (marketRes?.success && marketRes.data) {
-        if (typeof marketRes.data.credits === "number") {
-          setForgeGwCredits(marketRes.data.credits);
-          if (typeof window !== "undefined") {
-          }
-        }
         setConnectors(marketRes.data.connectors || EMPTY_CONNECTORS);
-        setMarketplaceWorkforce(marketRes.data.workforce || EMPTY_MARKETPLACE_WORKFORCE);
         setPlans(marketRes.data.plans || EMPTY_PLANS);
         setMembers(marketRes.data.members || []);
         setTenantSettings(marketRes.data.settings || INITIAL_SETTINGS);
@@ -903,7 +819,6 @@ export default function SupportV8Dashboard() {
       }
 
       await knowledgev8Connector.ingestResolvedTicket(ticketPayload);
-      await handleDeductCredits(20, `Indexed ticket ${selectedIssue.externalId} into pgvector RAG corpus`);
       const now = new Date().toLocaleTimeString();
       const event: TicketTimelineEvent = {
         id: "tl_" + Date.now(),
@@ -996,7 +911,7 @@ export default function SupportV8Dashboard() {
       setOperatorSession(session);
       setCurrentTenantSlug((session as any).tenantDomain || session.tenantSlug);
       if (typeof (session as any).credits === "number") {
-        setForgeGwCredits((session as any).credits);
+        setSharedCredits((session as any).credits);
       }
       setViewMode("cockpit");
       setIsSignInModalOpen(false);
@@ -1010,21 +925,13 @@ export default function SupportV8Dashboard() {
       setLoading(false);
     }
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setIsChatOpen((prev) => !prev);
-      }
-    };
     const handleTicketCreated = (e?: any) => {
       const tenantFromEvent = e?.detail?.tenantDomain;
       fetchData(tenantFromEvent || currentTenantSlug);
     };
 
-    window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("sv8_ticket_created", handleTicketCreated);
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("sv8_ticket_created", handleTicketCreated);
     };
   }, []);
@@ -1109,7 +1016,6 @@ export default function SupportV8Dashboard() {
       }).then((r) => r.json());
 
       if (res.success) {
-        handleDeductCredits(15, "Automated Insight Execution & Mitigation");
         notify(res.message, "success");
         fetchData();
       } else {
@@ -1132,7 +1038,6 @@ export default function SupportV8Dashboard() {
       ).then((r) => r.json());
 
       if (res.success) {
-        handleDeductCredits(20, "Published Knowledge Proposal to RAG Corpus");
         notify(res.message, "success");
         fetchData();
       } else {
@@ -1152,7 +1057,6 @@ export default function SupportV8Dashboard() {
       }).then((r) => r.json());
 
       if (res.success) {
-        handleDeductCredits(10, "Stale Ticket Automated Sweeper Execution");
         notify(res.message, "success");
         fetchData();
       } else {
@@ -1172,7 +1076,6 @@ export default function SupportV8Dashboard() {
       }).then((r) => r.json());
 
       if (res.success) {
-        handleDeductCredits(25, "Batch Safe Stale Sweeper Auto-Close Execution");
         notify(res.message, "success");
         fetchData();
       } else {
@@ -1197,7 +1100,6 @@ export default function SupportV8Dashboard() {
       }).then((r) => r.json());
 
       if (res.success) {
-        handleDeductCredits(30, "Agentic Triage Simulation (Multi-Action LLM Inference)");
         setSimResult(res.data);
         notify(`Agentic run completed in ${simMode.toUpperCase()} mode!`, "success");
       } else {
@@ -1249,115 +1151,10 @@ export default function SupportV8Dashboard() {
       }).then((r) => r.json());
 
       if (res.success) {
-        handleDeductCredits(10, "Policy Rule Evaluation Inference");
         setPolicySimResult(res.data);
       }
     } catch (err) {
       console.error(err);
-    }
-  };
-
-  /** Resolves true when a reply arrived; false keeps the draft (and drops the unanswered message) for a retry. */
-  const handleAskChat = async (e?: React.FormEvent, overrideQuery?: string): Promise<boolean> => {
-    if (e) e.preventDefault();
-    const queryToSend = overrideQuery || chatQuery;
-    if (!queryToSend.trim()) return false;
-    const targetEmployeeId = selectedEmployeeId || DEFAULT_RAG_ASSISTANT.id;
-
-    const userMsg: ChatMessage = {
-      id: `usr_${Date.now()}`,
-      role: "user",
-      content: queryToSend,
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    };
-
-    setChatMessages((prev) => [...prev, userMsg]);
-    setChatLoading(true);
-    let answered = false;
-
-    try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          query: queryToSend,
-          employeeId: targetEmployeeId,
-        }),
-      }).then((r) => r.json());
-
-      if (res.success) {
-        handleDeductCredits(15, "AI Workforce Query & Citation Synthesis");
-        const assistantMsg: ChatMessage = {
-          id: `ast_${Date.now()}`,
-          role: "assistant",
-          content: res.data.answer,
-          employeeId: res.data.employeeId,
-          employeeName: res.data.employeeName,
-          employeeRole: res.data.employeeRole,
-          employeeAvatar: res.data.employeeAvatar,
-          citations: res.data.citations,
-          suggestedActions: res.data.suggestedActions,
-          timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        };
-        setChatMessages((prev) => [...prev, assistantMsg]);
-        setChatResponse(res.data);
-        void soundAlertService.playChatAlert();
-        answered = true;
-      } else {
-        notify(res.error || "Chat query failed", "error");
-      }
-    } catch (err) {
-      console.error(err);
-      notify("Network error during chat query", "error");
-    } finally {
-      setChatLoading(false);
-    }
-    if (answered) {
-      // The console's draft clears only after a reply was accepted.
-      if (!overrideQuery) setChatQuery("");
-    } else {
-      setChatMessages((prev) => prev.filter((message) => message.id !== userMsg.id));
-    }
-    return answered;
-  };
-
-  const handleSelectEmployee = (empId: string) => {
-    setSelectedEmployeeId(empId);
-    const emp = workforce.find((w) => w.id === empId);
-    if (emp) {
-      const switchMsg: ChatMessage = {
-        id: `sys_${Date.now()}`,
-        role: "system",
-        content: `Switched active AI Employee persona to **${emp.name}** (${emp.role} • Autonomy: ${emp.autonomyLevel.toUpperCase()}).`,
-        employeeId: emp.id,
-        employeeName: emp.name,
-        employeeRole: emp.role,
-        employeeAvatar: emp.avatar,
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      };
-      setChatMessages((prev) => [...prev, switchMsg]);
-    }
-  };
-
-  const handleClearChat = () => {
-    setChatMessages([]);
-  };
-
-  const handleChatAction = (act: { label: string; action: string; targetTab?: string; payload?: any }) => {
-    if (act.action === "navigate" && act.targetTab) {
-      setActiveTab(act.targetTab);
-      setIsChatOpen(false);
-      notify(`Navigated to ${act.targetTab}`, "info");
-    } else if (act.action === "broadcast" && act.payload?.problemId) {
-      const prb = problems.find((p) => p.id === act.payload.problemId) || problems[0];
-      if (prb) {
-        setIsChatOpen(false);
-        openBroadcastModal(prb);
-      }
-    } else if (act.action === "publish" && act.payload?.proposalId) {
-      handlePublishKnowledge(act.payload.proposalId);
-    } else if (act.action === "stale_sweep") {
-      handleExecuteAllSafeStale();
     }
   };
 
@@ -1418,90 +1215,6 @@ export default function SupportV8Dashboard() {
     }
   };
 
-  const handleHireAgent = async (agentId: string) => {
-    try {
-      const res = await fetch("/api/marketplace", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "hire_agent", agentId }),
-      }).then((r) => r.json());
-
-      if (res.success) {
-        setMarketplaceWorkforce((prev) =>
-          prev.map((w) =>
-            w.id === agentId ? { ...w, isHired: true } : w
-          )
-        );
-        notify(res.message, "success");
-      }
-    } catch (err) {
-      notify("Failed to hire AI agent", "error");
-    }
-  };
-
-  const handleHireWorkforceEmployee = async (empId: string) => {
-    try {
-      const res = await fetch("/api/workforce", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "hire", employeeId: empId }),
-      }).then((r) => r.json());
-
-      if (res.success) {
-        notify(res.message || "Employee hired successfully!", "success");
-        fetchData();
-      } else {
-        notify(res.error || "Failed to hire employee", "error");
-      }
-    } catch (err) {
-      notify("Failed to hire employee", "error");
-    }
-  };
-
-  const handleOpenAssignWorkModal = (emp: any) => {
-    if (!emp.hired && emp.hired !== undefined) {
-      notify(`Architectural Rule: ${emp.name} must be HIRED first before receiving work assignments.`, "error");
-      return;
-    }
-    if (emp.level === "ai_intern") {
-      const supervisor = workforce.find((w) => w.id === emp.supervisorId);
-      notify(`Architectural Rule: Interns are paired sub-agents and cannot receive direct work. Please assign work to supervising AI Employee (${supervisor?.name || "Sophia"}), who will delegate sub-tasks.`, "error");
-      return;
-    }
-    setSelectedEmployeeForAssign(emp);
-    setAssignTicketId(issues[0]?.id || "TKT-8812");
-    setAssignDescription(issues[0]?.title || "Triage and resolve customer inquiry with pgvector knowledge grounding.");
-    setIsWorkAssignModalOpen(true);
-  };
-
-  const handleConfirmAssignWork = async () => {
-    if (!selectedEmployeeForAssign) return;
-    setIsAssigningWork(true);
-    try {
-      const res = await fetch("/api/workforce", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "assign_work",
-          employeeId: selectedEmployeeForAssign.id,
-          issueDescription: assignDescription,
-        }),
-      }).then((r) => r.json());
-
-      if (res.success) {
-        notify(res.message || `Work assigned to ${selectedEmployeeForAssign.name}!`, "success");
-        setIsWorkAssignModalOpen(false);
-        fetchData();
-      } else {
-        notify(res.message || res.error || "Failed to assign work", "error");
-      }
-    } catch (err) {
-      notify("Failed to assign work", "error");
-    } finally {
-      setIsAssigningWork(false);
-    }
-  };
-
   const handleProvisionVoiceBot = async () => {
     if (!provPhoneNumber.trim()) {
       notify("Phone number is required for telephony binding", "error");
@@ -1515,6 +1228,7 @@ export default function SupportV8Dashboard() {
         body: JSON.stringify({
           action: "provision",
           employeeId: provEmployeeId,
+          employeeName: workforce.find((w: any) => w.id === provEmployeeId)?.name,
           provider: provProvider,
           phoneNumber: provPhoneNumber,
           phoneMode: provPhoneMode,
@@ -1587,7 +1301,7 @@ export default function SupportV8Dashboard() {
   const handleOpenEditVoiceAgent = (cfg: any) => {
     setSelectedConfigForEdit(cfg);
     setEditVoiceAgentName(cfg.agentName || "");
-    setEditVoiceEmployeeId(cfg.employeeId || "emp_voice_specialist");
+    setEditVoiceEmployeeId(cfg.employeeId || "");
     setEditVoiceProvider(cfg.provider || "vapi");
     setEditVoicePhoneNumber(cfg.phoneNumber || "");
     setEditVoiceServiceMode(cfg.serviceMode || "customer");
@@ -1677,9 +1391,6 @@ export default function SupportV8Dashboard() {
 
       if (res.success) {
         setPlans((prev) => prev.map((p) => ({ ...p, isCurrent: p.id === planId })));
-        if (typeof res.data?.credits === "number") {
-          setForgeGwCredits(res.data.credits);
-        }
         notify(res.message, "success");
         fetchData();
       }
@@ -2287,7 +1998,7 @@ export default function SupportV8Dashboard() {
       userName={`${operatorSession?.name || currentTenantSlug} · ${currentRoleLabel}`}
       onNavigate={(id) => setActiveTab(supportEntryView(id, allowedViews))}
       onSignOut={handleLogout}
-      onTool={(id) => { if (id === "ask") setIsChatOpen(true); }}
+      onTool={(id) => { if (id === "ask") setActiveTab("ask"); }}
     >
       {/* Toast Notification */}
       {actionNotice && (
@@ -2377,34 +2088,38 @@ export default function SupportV8Dashboard() {
               })}
             </div>
 
-            {/* ForgeGW Credits Pill Button: standalone only; Runtime manages models and credits when embedded. */}
-            {shellMode === "standalone" && <button
-              type="button"
-              onClick={() => setIsForgeGwModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#101722] hover:bg-[#141E2B] border border-[var(--line)] hover:border-[#2ED8B6]/40 text-xs font-mono transition-all cursor-pointer"
-              title="Manage ForgeGW Credits & Compute Routing"
-            >
-              <Zap className="w-3.5 h-3.5 text-[#2ED8B6]" />
-              <span className="text-[#EAF1F8] font-bold">
-                {modelProvider === "forgegw" ? `${forgeGwCredits.toLocaleString()} Credits` : "BYOM Key"}
-              </span>
-            </button>}
+            {/* The workspace's shared credits (Runtime's pool, read-only here): every model call is metered by Forge Gateway. */}
+            {shellMode === "embedded" && sharedCredits !== null && (() => {
+              const runtimeUrl = runtimeShellUrl(operatorSession);
+              const pill = (
+                <>
+                  <Zap className="w-3.5 h-3.5 text-[#2ED8B6]" />
+                  <span className="text-[#EAF1F8] font-bold">{`${sharedCredits.toLocaleString()} shared credits`}</span>
+                </>
+              );
+              const className = "flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#101722] border border-[var(--line)] text-xs font-mono";
+              return runtimeUrl ? (
+                <a href={`${runtimeUrl}/settings/credits`} className={`${className} hover:border-[#2ED8B6]/40`} title={`Shared Credit Pool: ${sharedCredits.toLocaleString()} credits. Open credits in Runtime.`}>
+                  {pill}
+                </a>
+              ) : (
+                <span className={className} title={`Shared Credit Pool: ${sharedCredits.toLocaleString()} credits`}>{pill}</span>
+              );
+            })()}
           </div>
 
           {/* Right: Quick Search, Refresh, Audio & Unified User Profile Dropdown */}
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <SoundAlertToggle />
 
-            {/* Quick Ask / Command Trigger */}
+            {/* Chat: the shared AgenticOS chat page */}
             <button
-              onClick={() => setIsChatOpen(true)}
+              type="button"
+              onClick={() => setActiveTab("ask")}
               className="btn btn-secondary px-2 sm:px-3 py-1.5 text-xs flex items-center gap-1.5 sm:gap-2 cursor-pointer text-[#8E9AA8] hover:text-[#EAF1F8]"
             >
-              <Search className="w-3.5 h-3.5 text-[#2ED8B6]" />
-              <span className="hidden sm:inline text-[11px] font-mono">Ask / Search</span>
-              <kbd className="hidden lg:inline-block bg-[#121A24] px-1.5 py-0.5 rounded text-[10px] text-[#6B7C8D] font-mono border border-[var(--line)]">
-                ⌘K
-              </kbd>
+              <MessageSquare className="w-3.5 h-3.5 text-[#2ED8B6]" />
+              <span className="hidden sm:inline text-[11px] font-mono">Chat</span>
             </button>
 
             {/* Refresh Live Data Icon */}
@@ -2580,7 +2295,12 @@ export default function SupportV8Dashboard() {
         {/* TAB: AI WORKFORCE (ORDERV8 CANONICAL WORKFORCE HIERARCHY) */}
         {/* ========================================================================= */}
         {activeTab === "workforce" && (
-          <WorkforceDirectoryView {...{ handleOpenAssignWorkModal, setActiveTab, setIsChatOpen, setSelectedEmployeeId, setStudioEmployeeId, setStudioSubTab, setWorkforceFilter, workforce, workforceFilter }} />
+          <WorkforceDirectoryView
+            setActiveTab={setActiveTab}
+            workforce={workforce}
+            workforceLead={workforceLead}
+            runtimeMarketplaceUrl={runtimeShellUrl(operatorSession) ? new URL("/auth/marketplace", runtimeShellUrl(operatorSession)).toString() : undefined}
+          />
         )}
 
         {/* ========================================================================= */}
@@ -2604,7 +2324,7 @@ export default function SupportV8Dashboard() {
         {/* TAB: VOICE INTEGRATION (GROWTHV8 VOICE ARCHITECTURE) */}
         {/* ========================================================================= */}
         {activeTab === "voice" && (
-          <VoiceOperationsView {...{ fetchData, handleDeductCredits, handleDeleteVoiceAgent, handleOpenEditVoiceAgent, handleSyncVoiceBot, notify, selectedVoiceSession, setEditPermissionScopes, setIsEditPermissionsModalOpen, setIsVoiceProvisionModalOpen, setSelectedConfigForPermissions, setSelectedVoiceSession, setSimVoiceLoading, setSimVoiceName, setSimVoiceNumber, setSimVoiceProvider, setSimVoiceTier, setSimVoiceVerification, simVoiceLoading, simVoiceName, simVoiceNumber, simVoiceProvider, simVoiceTier, simVoiceVerification, voiceData, workforce }} />
+          <VoiceOperationsView {...{ fetchData, handleDeleteVoiceAgent, handleOpenEditVoiceAgent, handleSyncVoiceBot, notify, selectedVoiceSession, setEditPermissionScopes, setIsEditPermissionsModalOpen, setIsVoiceProvisionModalOpen, setSelectedConfigForPermissions, setSelectedVoiceSession, setSimVoiceLoading, setSimVoiceName, setSimVoiceNumber, setSimVoiceProvider, setSimVoiceTier, setSimVoiceVerification, simVoiceLoading, simVoiceName, simVoiceNumber, simVoiceProvider, simVoiceTier, simVoiceVerification, voiceData, workforce }} />
         )}
         {/* ========================================================================= */}
         {/* TAB: PROBLEMS (SYSTEMIC PROBLEM CORRELATION MATRIX - WORK DESK) */}
@@ -2754,9 +2474,7 @@ export default function SupportV8Dashboard() {
                 console.warn("[Workdesk] Failed to persist ticket to RAG:", e);
               }
               await knowledgev8Connector.ingestResolvedTicket(ticketPayload);
-              await handleDeductCredits(20, `Indexed ticket ${ticket.externalId} into pgvector RAG corpus`);
             }}
-            onDeductCredits={handleDeductCredits}
             onTriggerTemporalActivity={async (ticketId, activityType, payload) => {
               console.log(`[Temporal Orchestration Activity] Dispatched: ${activityType} for ${ticketId}`, payload);
               try {
@@ -2810,27 +2528,14 @@ export default function SupportV8Dashboard() {
         {/* ========================================================================= */}
         {/* TAB: ASK SUPPORTV8 AI WORKFORCE (DEDICATED CONVERSATIONAL WORKSPACE) */}
         {/* ========================================================================= */}
-        {activeTab === "ask" && (
-          <AskWorkspaceView
-            workforce={workforce}
-            selectedEmployeeId={selectedEmployeeId}
-            onSelectEmployee={handleSelectEmployee}
-            messages={chatMessages}
-            onSendMessage={(q) => handleAskChat(undefined, q)}
-            onClearChat={handleClearChat}
-            onChatAction={handleChatAction}
-            loading={chatLoading}
-            onNavigateToMarketplace={() => setActiveTab("market_workforce")}
-          />
-        )}
+        {activeTab === "ask" && <AgenticosChatMount />}
 
         {/* ========================================================================= */}
         {/* TAB: MARKETPLACE WORKFORCE / INSTALLED PRODUCTS */}
         {/* ========================================================================= */}
         {activeTab === "market_workforce" && (
           <MarketplaceWorkforceView
-            workforce={marketplaceWorkforce}
-            onHireAgent={handleHireAgent}
+            workforce={workforce}
             onNavigateToStudio={(subTab) => {
               if (subTab) setStudioSubTab(subTab as any);
               setActiveTab("studio");
@@ -2918,26 +2623,12 @@ export default function SupportV8Dashboard() {
         )}
 
       {/* ========================================================================= */}
-      {/* EXPANDED ASK SUPPORTV8 AI WORKFORCE MULTI-TURN COPILOT CONSOLE */}
-      {/* ========================================================================= */}
-      {isChatOpen && (
-          <CopilotConsoleModal {...{ chatLoading, chatMessages, chatQuery, handleAskChat, handleChatAction, handleClearChat, handleSelectEmployee, selectedEmployeeId, setChatQuery, setIsChatOpen, setShowModalPrompts, showModalPrompts, workforce }} />
-        )}
-
-
-      {/* ========================================================================= */}
       {/* PROACTIVE BROADCAST MODAL */}
       {/* ========================================================================= */}
       {isBroadcastModalOpen && broadcastProblem && broadcastDraft && (
           <BroadcastModal {...{ broadcastDraft, broadcastProblem, broadcastSuccessMsg, handleSendBroadcast, setBroadcastDraft, setIsBroadcastModalOpen }} />
         )}
 
-      {/* ========================================================================= */}
-      {/* DIRECT WORK ASSIGNMENT MODAL (AI EMPLOYEE ONLY) */}
-      {/* ========================================================================= */}
-      {isWorkAssignModalOpen && selectedEmployeeForAssign && (
-          <WorkAssignModal {...{ assignDescription, assignTicketId, handleConfirmAssignWork, isAssigningWork, issues, selectedEmployeeForAssign, setAssignDescription, setAssignTicketId, setIsWorkAssignModalOpen }} />
-        )}
       </div>
 
       {/* ========================================================================= */}
@@ -2959,11 +2650,6 @@ export default function SupportV8Dashboard() {
       {/* ========================================================================= */}
       {isVoiceEditModalOpen && selectedConfigForEdit && (
           <VoiceAgentEditModal {...{ editVoiceAgentName, editVoiceEmployeeId, editVoiceFirstMessage, editVoiceIsActive, editVoiceMinVerification, editVoicePhoneNumber, editVoiceProvider, editVoiceScopes, editVoiceServiceMode, editVoiceSystemPrompt, handleDeleteVoiceAgent, handleSaveEditVoiceAgent, isSavingVoiceEdit, selectedConfigForEdit, setEditVoiceAgentName, setEditVoiceEmployeeId, setEditVoiceFirstMessage, setEditVoiceIsActive, setEditVoiceMinVerification, setEditVoicePhoneNumber, setEditVoiceProvider, setEditVoiceScopes, setEditVoiceServiceMode, setEditVoiceSystemPrompt, setIsVoiceEditModalOpen, workforce }} />
-        )}
-
-      {/* ForgeGW Managed vs BYOM Configuration Modal (GrowthV8 Architecture) */}
-      {isForgeGwModalOpen && (
-          <ForgeGwModal {...{ byomApiKey, byomModel, forgeGwCredits, handleAddCredits, modelProvider, notify, setByomApiKey, setByomModel, setIsForgeGwModalOpen, setModelProvider }} />
         )}
 
       {/* KnowledgeV8-Inspired Floating ? Page Guide Dock */}

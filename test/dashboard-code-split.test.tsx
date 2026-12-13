@@ -56,7 +56,7 @@ it.each(TABS)("loads the %s tab view on demand", async (tab) => {
 it("keeps page.tsx as the shell: views live in their own modules", () => {
   const page = readFileSync(`${process.cwd()}/src/app/page.tsx`, "utf8");
   expect(page.length).toBeLessThan(220_000);
-  for (const view of ["OverviewAnalyticsView", "CxCockpitView", "VoiceOperationsView", "CopilotConsoleModal", "VoiceAgentEditModal"]) {
+  for (const view of ["OverviewAnalyticsView", "CxCockpitView", "VoiceOperationsView", "VoiceAgentEditModal"]) {
     expect(page).toContain(`import("@/components/views/dashboard/${view}")`);
   }
 });

@@ -144,8 +144,8 @@ export function OverviewAnalyticsView({
                   tier: w.tier || (w.autonomousMode ? "Tier 1 Full Autonomy" : "Tier 2 Copilot"),
                   specialty: w.description || w.specialty || "Support Automation",
                   handled: resolvedCount,
-                  status: w.status === "disabled" ? "Inactive" : "Active",
-                  avatarBg: w.id === "emp_sophia" || w.name?.toLowerCase().includes("sophia")
+                  status: w.status === "active" ? "Active" : "Inactive",
+                  avatarBg: w.lead
                     ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
                     : "bg-blue-500/20 text-blue-400 border-blue-500/30",
                 };
@@ -175,27 +175,13 @@ export function OverviewAnalyticsView({
               }))
             : [];
 
-          // Check whether Sophia Voice Telephony is enabled for this workspace
+          // Support's lead as Registry holds her (src/app/api/workforce/route.ts); no name or id is matched here.
+          const supportLead = workforce.find((w: any) => w.lead);
+          const leadName: string = supportLead?.name || "Support lead";
+          // Voice is on when this workspace has an active phone line or its lead is an active hire.
           const isSophiaVoiceEnabled = Boolean(
-            voiceData.phoneConfigs?.some(
-              (cfg: any) =>
-                (cfg.agentName?.toLowerCase().includes("sophia") ||
-                  cfg.employeeName?.toLowerCase().includes("sophia") ||
-                  cfg.employeeId === "emp_voice_specialist" ||
-                  cfg.employeeId === "emp_sophia") &&
-                cfg.isActive !== false
-            ) ||
-            (voiceData.phoneConfigs && voiceData.phoneConfigs.length > 0 && voiceData.phoneConfigs.some((c: any) => c.isActive !== false)) ||
-            workforce.some(
-              (w: any) =>
-                (w.id === "emp_voice_specialist" || w.id === "emp_sophia" || w.name?.toLowerCase().includes("sophia")) &&
-                w.hired !== false &&
-                w.status !== "disabled"
-            ) ||
-            overview?.aiWorkforce?.some(
-              (w: any) => w.name?.toLowerCase().includes("sophia") && w.status === "active"
-            ) ||
-            (hasOperationalAnalytics && activeWorkforce.some((w) => w.name.toLowerCase().includes("sophia") && w.status === "Active"))
+            (voiceData.phoneConfigs && voiceData.phoneConfigs.some((c: any) => c.isActive !== false)) ||
+            (supportLead && supportLead.status === "active")
           );
 
           return (
@@ -220,7 +206,7 @@ export function OverviewAnalyticsView({
                     <span>Open CX Cockpit</span>
                   </button>
 
-                  {/* Launch Voice Telephony (Linked to Sophia if enabled) */}
+                  {/* Launch Voice Telephony (linked to the Support lead when enabled) */}
                   {isSophiaVoiceEnabled ? (
                     <a
                       href="/api/voice/sophia/launch"
@@ -231,24 +217,24 @@ export function OverviewAnalyticsView({
                         }
                       }}
                       className="btn btn-secondary cursor-pointer inline-flex items-center gap-2 border-[#2ED8B6]/30 hover:border-[#2ED8B6]"
-                      title="Launch Sophia Voice Telephony &amp; Conversational AI"
+                      title={`Launch ${leadName} voice telephony`}
                     >
                       <PhoneCall className="w-3.5 h-3.5 text-[#2ED8B6]" />
                       <span>Launch Voice Telephony</span>
-                      <span className="pill ok text-[9px]"><i className="dot"></i> Sophia</span>
+                      <span className="pill ok text-[9px]"><i className="dot"></i> {leadName}</span>
                     </a>
                   ) : (
                     <button
                       onClick={() => {
-                        notify("Sophia Voice Telephony is not enabled. Opening Marketplace to configure...", "info");
+                        notify(`${leadName} voice telephony is not enabled. Opening Marketplace to configure...`, "info");
                         setActiveTab("studio_marketplace");
                       }}
                       className="btn btn-secondary cursor-pointer inline-flex items-center gap-2 opacity-75 hover:opacity-100"
-                      title="Sophia Voice Telephony is not enabled for this workspace. Click to hire or configure in Marketplace."
+                      title={`${leadName} voice telephony is not enabled for this workspace. Open Marketplace to set it up.`}
                     >
                       <PhoneCall className="w-3.5 h-3.5 text-[#6B7C8D]" />
                       <span>Launch Voice Telephony</span>
-                      <span className="pill warn text-[9px]"><i className="dot"></i> Sophia Inactive</span>
+                      <span className="pill warn text-[9px]"><i className="dot"></i> {leadName} inactive</span>
                     </button>
                   )}
 
@@ -499,7 +485,7 @@ export function OverviewAnalyticsView({
                         className={`p-3.5 rounded-lg bg-[#18222E]/80 border border-[var(--line)] space-y-2 hover:border-[#2ED8B6]/40 transition-all ${
                           ch.id === "voice" ? "cursor-pointer" : ""
                         }`}
-                        title={ch.id === "voice" ? (isSophiaVoiceEnabled ? "Launch Voice Telephony (Sophia)" : "Configure Voice in Marketplace") : undefined}
+                        title={ch.id === "voice" ? (isSophiaVoiceEnabled ? `Launch Voice Telephony (${leadName})` : "Configure Voice in Marketplace") : undefined}
                       >
                         <div className="flex items-center justify-between gap-1.5">
                           <div className="p-1.5 rounded-md bg-[#121A24] border border-[var(--line)]">
@@ -643,7 +629,7 @@ export function OverviewAnalyticsView({
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="font-bold text-[#EAF1F8] truncate">{emp.name}</span>
                                 <span className="text-[10px] text-[#6B7C8D] font-mono shrink-0">({emp.tier})</span>
-                                {emp.name.toLowerCase().includes("sophia") && isSophiaVoiceEnabled && (
+                                {emp.id === supportLead?.id && isSophiaVoiceEnabled && (
                                   <a
                                     href="/api/voice/sophia/launch"
                                     onClick={(e) => {
@@ -653,7 +639,7 @@ export function OverviewAnalyticsView({
                                       }
                                     }}
                                     className="pill ok text-[9px] hover:underline cursor-pointer flex items-center gap-1 shrink-0"
-                                    title="Launch Sophia Voice Telephony"
+                                    title={`Launch ${leadName} voice telephony`}
                                   >
                                     <PhoneCall className="w-2.5 h-2.5" />
                                     <span>Voice Live</span>

@@ -28,7 +28,7 @@ describe("ServiceV8 Marketplace, Workforce & Studio Architecture Linkages", () =
     expect(html).toContain("Installed Products");
 
     // Canonical Sophia Voice Support Onboarding
-    expect(html).toContain("Sophia — Customer Support Lead AI");
+    expect(html).toContain("Sophia — Support agent");
     expect(html).toContain("Hire or configure Sophia");
     expect(html).toContain('href="/api/voice/sophia/launch"');
 

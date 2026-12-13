@@ -8,7 +8,7 @@ import { PostgresClient } from '@/lib/db/pg-client';
 import { RuntimeSupportTicketReader } from '@/lib/service-app/runtime-ticket-reader';
 import { createSupportVoiceStore } from '@/lib/voice/support-voice-store';
 import { OperationalOutboxStore, drainOperationalOutbox } from '@/lib/signals/operational-outbox';
-import { canonicalJson, descriptorDigest } from '@/lib/signals/operational-contract';
+import { canonicalJson, descriptorDigest, supportedOutcomeSchemas, validateDeclaredEvent, validateSelectedCertificate } from '@/lib/signals/operational-contract';
 const enabled = !!process.env.SUPPORT_OPERATIONAL_TEST_ADMIN_URL;
 // A fresh, uniquely named database and restricted role are owned by this suite.
 const database = `support_outbox_${process.pid}`, role = "supportv8_app";
@@ -42,9 +42,9 @@ describe.skipIf(!enabled)('Support native transactional operational outbox', () 
         const initial = await readFile(new URL('../migrations/001_initial_schema.sql', import.meta.url), 'utf8');
         await owner.query(initial.slice(0, initial.indexOf('-- 3. Problems Table')).replace('CREATE EXTENSION IF NOT EXISTS "vector";', '').replace(/^    embedding vector.*\n/m, '').replace(/^CREATE INDEX IF NOT EXISTS idx_issues_embedding.*\n/m, ''));
         await owner.query("create function supportv8.current_tenant_id() returns text language sql stable as $$select current_setting('app.current_tenant_id',true)$$");
-        for (const file of ['003_voice_support_domain.sql', '005_runtime_support_workspaces.sql', '008_managed_support_registration_jobs.sql', '009_managed_support_permanent_lifecycle.sql', '011_operational_outbox.sql'])
+        for (const file of ['003_voice_support_domain.sql', '005_runtime_support_workspaces.sql', '008_managed_support_registration_jobs.sql', '009_managed_support_permanent_lifecycle.sql', '011_operational_outbox.sql', '019_support_outcome_transitions.sql'])
             await owner.query(await readFile(new URL('../migrations/' + file, import.meta.url), 'utf8'));
-        for (const t of [target, { accountId: 'account-b', tenantId: 'registry-b', installationId: 'install-b', workspaceId: 'tenant_native_b' }]) {
+        for (const t of [target, { accountId: 'account-c', tenantId: 'registry-c', installationId: 'install-c', workspaceId: 'tenant_native_c' }, { accountId: 'account-b', tenantId: 'registry-b', installationId: 'install-b', workspaceId: 'tenant_native_b' }]) {
             await owner.query('insert into supportv8.tenants(id,domain,name,servicev8_account_id) values($1,$2,$2,$3)', [t.workspaceId, 'fixture-' + t.installationId, t.accountId]);
             await owner.query("insert into supportv8.runtime_support_workspaces(installation_id,operation_id,account_id,registry_tenant_id,vertical_id,tenant_domain,subject,native_tenant_id,native_domain,state) values($1,$2,$3,$4,'runtime',$5,'owner',$6,$5,'workspace_created')", [t.installationId, 'acq-' + t.installationId, t.accountId, t.tenantId, 'fixture-' + t.installationId, t.workspaceId]);
             await owner.query("insert into supportv8.managed_support_registration_jobs(installation_id,acquisition_id,account_id,registry_tenant_id,vertical_id,native_workspace_id,state) values($1,$2,$3,$4,'runtime',$5,'ready')", [t.installationId, 'acq-' + t.installationId, t.accountId, t.tenantId, t.workspaceId]);
@@ -184,4 +184,40 @@ describe.skipIf(!enabled)('Support native transactional operational outbox', () 
       if(kind==='outbox'){const held=(await rows()).find(r=>r.id===row.id);expect(held.state).toBe('pending');expect(held.receipt).toBeNull();}
     });
 
+
+    it('qualifies v2 and records urgent intake, independent routing, elapsed time and reopen', async () => {
+      const t = { accountId: 'account-c', tenantId: 'registry-c', installationId: 'install-c', workspaceId: 'tenant_native_c' };
+      const v = '1.1.0';
+      const legacy = certificate(t);
+      const descriptor = { ...legacy.descriptor, productVersion: v, events: supportedOutcomeSchemas };
+      const cert = { ...legacy, productVersion: v, installation: { ...legacy.installation, productVersion: v },
+        descriptor, descriptorDigest: descriptorDigest(descriptor) };
+      const selected = { ...pin(t), productId: 'servicev8.service-app.supportv8', sourceBinding: 'urn:servicev8:app:supportv8', productVersion: v, descriptorDigest: cert.descriptorDigest } as const;
+      const schemas = validateSelectedCertificate(cert, selected, 'supportv8');
+      await owner.query("update supportv8.managed_support_registration_jobs set lease_owner='qualifier',lease_expires_at=now()+interval '2 minutes' where installation_id=$1", [t.installationId]);
+      await owner.query("select supportv8.qualify_operational_source('qualifier',$1,$2,$3)", [t.installationId, selected, cert]);
+      // One statement timestamp across this simple-query batch makes the boundaries exact.
+      await owner.query(`BEGIN;
+        SET LOCAL app.current_tenant_id='tenant_native_c';
+        INSERT INTO supportv8.issues(id,tenant_id,source,external_id,source_url,customer_ref,customer_name,summary,category,product,version,priority,created_at)
+        SELECT 'p'||n,'tenant_native_c','manual','T'||n,'x','x','private','private','x','x','x','urgent',statement_timestamp()-n*interval '1 second'
+        FROM unnest(ARRAY[14399,14400,14401,14402,18000]) n;
+        UPDATE supportv8.issues SET assigned_to='private' WHERE id='p14400';
+        UPDATE supportv8.issues SET source_status='closed' WHERE id='p14402';
+        UPDATE supportv8.issues SET source_status='resolved' WHERE id IN ('p14399','p14400','p14401','p18000');
+        UPDATE supportv8.issues SET source_status='open' WHERE id='p14401';
+        COMMIT;`);
+      const facts = (await rows()).filter(row => row.native_workspace_id === t.workspaceId).map(row => row.event);
+      expect(facts).toHaveLength(11);
+      for (const event of facts) {
+        validateDeclaredEvent(event, schemas);
+        expect(event.data.proofOfDeliveryDigest).toMatch(/^sha256:[a-f0-9]{64}$/);
+        expect(JSON.stringify(event)).not.toContain('private');
+      }
+      expect(facts.filter(e => e.data.eligibleCount === 1)).toHaveLength(5);
+      expect(facts.filter(e => e.type.endsWith('routed.v2'))).toHaveLength(1);
+      expect(facts.filter(e => e.data.invalidatesResult === 1)).toHaveLength(1);
+      expect(facts.filter(e => e.type.endsWith('resolved.v2')).map(e => [e.data.durationSeconds,e.data.resolvedWithinFourHours]).sort())
+        .toEqual([[14399,1],[14400,1],[14401,0],[18000,0]]);
+    });
 });

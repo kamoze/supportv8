@@ -33,12 +33,15 @@ export function sourceResolver(input: {
     if (origin.pathname !== '/')
         throw Error('signals_configuration_required');
     return async (target: SourceTarget, signal: AbortSignal): Promise<SourceResolution> => {
-        const selection = { ...target, ...publisherProducts.supportv8, sourceBinding: 'urn:servicev8:app:supportv8' };
+
         const url = new URL(`/v1/projections/installations/${encodeURIComponent(target.installationId)}/operational-sources`, origin);
         url.search = new URLSearchParams({ accountId: target.accountId, tenantId: target.tenantId }).toString();
         const observe = async () => { if (!await (input.local ?? ((t,s)=>currentLocalSource(t,pgClient,sqlBudgetForSignal(s))))(target,signal))
             throw new PublisherError(403, 'operational_source_denied'); const token = await input.credential(signal); signal.throwIfAborted(); const response = await (input.request ?? fetch)(url, { method: 'GET', redirect: 'error', cache: 'no-store', signal, headers: { authorization: `Bearer ${token}`, accept: 'application/json' } }); if (response.status !== 200 || response.redirected)
-            throw new PublisherError(503, 'operational_authority_unavailable'); const certificate = await readJson(response, signal); const schemas = validateSelectedCertificate(certificate, selection, 'supportv8'); const pin: OperationalProvenance = { contract: 'servicev8.operational-provenance.v1', ...selection, target: { kind: 'service', targetAppId: 'runtime' }, baseManifestDigest: certificate.baseManifestDigest, descriptorDigest: certificate.descriptorDigest, nativeBinding: { kind: 'support-permanent-tuple' } }; return { pin, schemas, certificate }; };
+            throw new PublisherError(503, 'operational_authority_unavailable'); const certificate = await readJson(response, signal); const selection = { accountId: target.accountId, tenantId: target.tenantId, installationId: target.installationId,
+            workspaceId: target.workspaceId, ...publisherProducts.supportv8, productVersion: certificate?.productVersion === '1.1.0' ? '1.1.0' : '1.0.0',
+            sourceBinding: 'urn:servicev8:app:supportv8' };
+        const schemas = validateSelectedCertificate(certificate, selection, 'supportv8'); const pin: OperationalProvenance = { contract: 'servicev8.operational-provenance.v1', ...selection, target: { kind: 'service', targetAppId: 'runtime' }, baseManifestDigest: certificate.baseManifestDigest, descriptorDigest: certificate.descriptorDigest, nativeBinding: { kind: 'support-permanent-tuple' } }; return { pin, schemas, certificate }; };
         const first = await observe(), current = await observe();
         if (canonicalJson(first.pin) !== canonicalJson(current.pin))
             throw new PublisherError(409, 'operational_provenance_conflict');

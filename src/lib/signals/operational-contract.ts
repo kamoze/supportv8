@@ -53,6 +53,15 @@ const support = [
     definition('support', 'ticket-escalated', 'ticket:', 'ticketId', { ticketId: opaque(), ticketRef: opaque(), priority: label() }),
     definition('support', 'ticket-resolved', 'ticket:', 'ticketId', { ticketId: opaque(), ticketRef: opaque(), status: label() }),
 ];
+const supportOutcomes: EventSchema[] = ['created', 'routed', 'resolved', 'reopened'].map(name => {
+    const fields: Record<string, Field> = { ticketId: opaque(), intakeAt: label(), priority: label(), status: label(),
+        durationSeconds: integer(), reason: label(), proofOfDeliveryDigest: opaque() };
+    if (name === 'created') fields.eligibleCount = integer();
+    if (name === 'resolved') fields.resolvedWithinFourHours = integer();
+    if (name === 'reopened') fields.invalidatesResult = integer();
+    for (const key of ['decisionId', 'recommendationId', 'situationId', 'delegationJobId', 'causationId']) fields[key] = opaque(false);
+    return { type: 'com.servicev8.business.support.ticket-' + name + '.v2', subject: { prefix: 'ticket:', idField: 'ticketId', maxIdLength: 192 }, fields };
+});
 const scopeKeys = ['accountId', 'tenantId', 'installationId', 'workspaceId'] as const;
 function boundedSchema(v: unknown, depth = 0): void {
     if (depth > 8)
@@ -101,16 +110,18 @@ export function validateSelectedCertificate(value: unknown, p: OperationalSource
         denied();
     if (!exact(value, ['status', 'installation', 'kind', 'productId', 'productVersion', 'baseManifestDigest', 'descriptorDigest', 'publisherId', 'descriptor', 'authority', 'requiredChecks']) || value.status !== 'supported' || value.kind !== 'operational-sources' || value.publisherId !== 'servicev8' || value.authority !== 'catalog-metadata-only' || canonicalJson(value.requiredChecks) !== canonicalJson(['current-native-workspace-binding', 'deployed-producer-qualification', 'source-owner-authority', 'human-read-policy']) || !digest(value.baseManifestDigest) || !digest(value.descriptorDigest))
         unavailable();
-    const expected = { accountId: p.accountId, tenantId: p.tenantId, installationId: p.installationId, ...publisherProducts[app], target: { kind: 'service', targetAppId: 'runtime' } };
+    if (!['1.0.0', '1.1.0'].includes(p.productVersion)) unavailable();
+    const product = { ...publisherProducts[app], productVersion: p.productVersion };
+    const expected = { accountId: p.accountId, tenantId: p.tenantId, installationId: p.installationId, ...product, target: { kind: 'service', targetAppId: 'runtime' } };
     if (canonicalJson(value.installation) !== canonicalJson(expected) || value.productId !== expected.productId || value.productVersion !== expected.productVersion)
         unavailable();
     const d = value.descriptor;
     if (!d || !Array.isArray(d.requiredCapabilities) || d.requiredCapabilities.length > 32 || !d.requiredCapabilities.every((value: unknown) => typeof value === 'string') || canonicalJson([...d.requiredCapabilities].sort()) !== canonicalJson(d.requiredCapabilities) || !Array.isArray(d.events) || d.events.length < 1 || d.events.length > 12)
         unavailable();
-    const expectedDescriptor = { contract: 'servicev8.operational-sources.v1', ...publisherProducts[app], target: expected.target, sourceBinding: `urn:servicev8:app:${app}`, producer: { appId: app, contract: 'servicev8.native-business-facts.v1' }, requiredCapabilities: d.requiredCapabilities, envelope: { specversion: '1.0', datacontenttype: 'application/json' }, compatibility: 'support-manual-ticket-scalar-projection', occurrence: 'cloudevents.time.native-transition', scopeFields: { accountId: 'verified.accountId', tenantId: 'verified.tenantId', installationId: 'verified.installationId', workspaceId: 'verified.workspaceId' }, projection: 'closed-scalar-facts', events: d.events };
+    const expectedDescriptor = { contract: 'servicev8.operational-sources.v1', ...product, target: expected.target, sourceBinding: `urn:servicev8:app:${app}`, producer: { appId: app, contract: 'servicev8.native-business-facts.v1' }, requiredCapabilities: d.requiredCapabilities, envelope: { specversion: '1.0', datacontenttype: 'application/json' }, compatibility: 'support-manual-ticket-scalar-projection', occurrence: 'cloudevents.time.native-transition', scopeFields: { accountId: 'verified.accountId', tenantId: 'verified.tenantId', installationId: 'verified.installationId', workspaceId: 'verified.workspaceId' }, projection: 'closed-scalar-facts', events: d.events };
     if (canonicalJson(d) !== canonicalJson(expectedDescriptor) || descriptorDigest(d) !== value.descriptorDigest)
         unavailable();
-    const allowed = support, seen = new Set<string>();
+    const allowed = p.productVersion === '1.1.0' ? supportOutcomes : support, seen = new Set<string>();
     for (const event of d.events) {
         if (!event || typeof event.type !== 'string' || seen.has(event.type) || !allowed.some(e => canonicalJson(e) === canonicalJson(event)))
             unavailable();
@@ -150,3 +161,4 @@ export function validateDeclaredEvent(event: CloudEventInput, schemas: EventSche
 }
 export const SUPPORT_READINESS_MANIFEST = { schemaVersion: 'servicev8.managed-support.v1', operations: [{ name: 'support_ticket_lookup', capability: 'ticket.read', access: 'read', approval: 'never', inputSchema: 'support.ticket-reference.v1', outputSchema: 'support.ticket-status.v1' }] };
 export const supportedSupportSchemas = support;
+export const supportedOutcomeSchemas = supportOutcomes;

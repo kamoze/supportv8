@@ -36,7 +36,7 @@ export function validateOperationalProvenance(value: unknown, tenantId: string, 
     const binding = value.nativeBinding;
     // Support's DB forbids rebinding, hard deletion and tombstone recovery. The
     // complete pinned tuple identifies its incarnation; no invented epoch/hash.
-    const support = value.productId === 'servicev8.service-app.supportv8' && value.productVersion === '1.0.0' && value.sourceBinding === 'urn:servicev8:app:supportv8' &&
+    const support = value.productId === 'servicev8.service-app.supportv8' && (value.productVersion === '1.0.0' || value.productVersion === '1.1.0') && value.sourceBinding === 'urn:servicev8:app:supportv8' &&
         exact(binding, ['kind']) && binding.kind === 'support-permanent-tuple';
     if (!support)
         throw Error('invalid_operational_provenance');

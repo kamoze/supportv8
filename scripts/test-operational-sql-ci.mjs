@@ -14,14 +14,16 @@ export function requireOperationalSqlFixture(raw) {
   return raw;
 }
 
+const expectedNativeTests = 24;
+
 export function validateOperationalSqlReport(path,exitCode) {
   const invalid=()=>{throw Error('operational_sql_ci_report_invalid');};
   if (exitCode!==0) invalid();
   let report;try { report=JSON.parse(readFileSync(path,'utf8')); } catch { invalid(); }
-  if (report?.success!==true||report.numTotalTests!==23||report.numPassedTests!==23||report.numFailedTests!==0||report.numPendingTests!==0||report.numTodoTests!==0||!Array.isArray(report.testResults)||report.testResults.length!==1) invalid();
+  if (report?.success!==true||report.numTotalTests!==expectedNativeTests||report.numPassedTests!==expectedNativeTests||report.numFailedTests!==0||report.numPendingTests!==0||report.numTodoTests!==0||!Array.isArray(report.testResults)||report.testResults.length!==1) invalid();
   const file=report.testResults[0],cases=file.assertionResults;
-  if (typeof file.name!=='string'||!file.name.replaceAll('\\','/').endsWith('/test/operational-outbox.postgres.test.ts')||file.status!=='passed'||file.message!==''||!Array.isArray(cases)||cases.length!==23) invalid();
-  if (cases.some(c=>c.status!=='passed'||typeof c.fullName!=='string'||!c.fullName.startsWith('Support native transactional operational outbox ')||!Array.isArray(c.failureMessages)||c.failureMessages.length!==0)||new Set(cases.map(c=>c.fullName)).size!==23) invalid();
+  if (typeof file.name!=='string'||!file.name.replaceAll('\\','/').endsWith('/test/operational-outbox.postgres.test.ts')||file.status!=='passed'||file.message!==''||!Array.isArray(cases)||cases.length!==expectedNativeTests) invalid();
+  if (cases.some(c=>c.status!=='passed'||typeof c.fullName!=='string'||!c.fullName.startsWith('Support native transactional operational outbox ')||!Array.isArray(c.failureMessages)||c.failureMessages.length!==0)||new Set(cases.map(c=>c.fullName)).size!==expectedNativeTests) invalid();
 }
 
 function main() {
@@ -34,7 +36,7 @@ function main() {
   if (result.error||result.signal||result.status===null) throw Error('operational_sql_ci_runner_failed');
   if (result.status!==0) return result.status;
   validateOperationalSqlReport(report,result.status);
-  console.log('Required native SQL gate: 23 unique passed, 0 skipped');
+  console.log(`Required native SQL gate: ${expectedNativeTests} unique passed, 0 skipped`);
   return 0;
 }
 if (process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {

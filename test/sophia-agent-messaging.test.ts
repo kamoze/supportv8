@@ -351,12 +351,18 @@ describe('answer runner', () => {
 });
 
 describe('Support permission, hire and model steps', () => {
-  const hireRow = { accountId: 'acc_1', tenantId: TENANT, productId: 'servicev8.ai-support-agent', productKind: 'ai_employee', entitlementStatus: 'active',
-    installationState: 'active', installationId: 'inst_sophia', hireId: 'hire_sophia_1' };
+  // A plan hire: Registry installation and Forge hire both live in vertical runtime.
+  const hireRow = { accountId: 'acc_1', tenantId: TENANT, productId: 'servicev8.ai-support-agent', productKind: 'ai_employee', verticalId: 'runtime',
+    entitlementStatus: 'active', installationState: 'active', installationId: 'inst_sophia', hireId: 'hire_sophia_1' };
+  const forgeHire = (over: Record<string, unknown> = {}) => ({ instanceId: 'hire_sophia_1', tenantId: 'acme', status: 'active', vertical: 'runtime', ...over }) as never;
 
   it('finds exactly one active, entitled, unexpired Sophia hire with a hire id', () => {
     const scope = { accountId: 'acc_1', tenantId: TENANT };
-    expect(activeSophiaHire([hireRow], scope)).toEqual({ installationId: 'inst_sophia', hireId: 'hire_sophia_1' });
+    expect(activeSophiaHire([hireRow], scope)).toEqual({ installationId: 'inst_sophia', hireId: 'hire_sophia_1', verticalId: 'runtime' });
+    expect(activeSophiaHire([{ ...hireRow, verticalId: 'supportv8' }], scope)).toEqual({ installationId: 'inst_sophia', hireId: 'hire_sophia_1', verticalId: 'supportv8' });
+    expect(activeSophiaHire([{ ...hireRow, verticalId: 'voicev8' }], scope)).toBeNull();
+    expect(activeSophiaHire([{ ...hireRow, verticalId: undefined }], scope)).toBeNull();
+    expect(activeSophiaHire([{ ...hireRow, accountId: 'acc_other' }], scope)).toBeNull();
     expect(activeSophiaHire([{ ...hireRow, entitlementStatus: 'revoked' }], scope)).toBeNull();
     expect(activeSophiaHire([{ ...hireRow, installationState: 'provisioning' }], scope)).toBeNull();
     expect(activeSophiaHire([{ ...hireRow, expiresAt: '2000-01-01T00:00:00Z' }], scope)).toBeNull();
@@ -373,7 +379,7 @@ describe('Support permission, hire and model steps', () => {
       access: async (scope) => { seen.access!.push(scope); return { capability: 'support:read', domain: 'acme' }; },
       installations: async () => [hireRow],
       forge: {
-        getHire: async () => ({ status: 'active', vertical: 'supportv8' }) as never,
+        getHire: async () => forgeHire(),
         complete: async (domain, input) => { seen.complete!.push({ domain, ...input }); return { text: 'Answer.' }; },
       },
       context: (async (workspace: string) => { seen.context!.push(workspace); return { prompt: '{}', issuesCount: 1, problemsCount: 0, trendsCount: 0 }; }) as never,
@@ -394,7 +400,14 @@ describe('Support permission, hire and model steps', () => {
 
   it('needs an active Support hire in the model gateway; an unreadable one is retried, not "not hired"', async () => {
     expect(await sophiaRunnerSteps(wiring()).findHire(ASKER)).toEqual({ instanceId: 'hire_sophia_1' });
-    expect(await sophiaRunnerSteps(wiring({ forge: { ...wiring().forge, getHire: async () => ({ status: 'paused', vertical: 'supportv8' }) as never } })).findHire(ASKER)).toBeNull();
+    expect(await sophiaRunnerSteps(wiring({ forge: { ...wiring().forge, getHire: async () => forgeHire({ status: 'paused' }) } })).findHire(ASKER)).toBeNull();
+    // Forge must hold the hire in the same vertical Registry does, for this workspace and this hire id.
+    expect(await sophiaRunnerSteps(wiring({ forge: { ...wiring().forge, getHire: async () => forgeHire({ vertical: 'supportv8' }) } })).findHire(ASKER)).toBeNull();
+    expect(await sophiaRunnerSteps(wiring({ forge: { ...wiring().forge, getHire: async () => forgeHire({ tenantId: 'other' }) } })).findHire(ASKER)).toBeNull();
+    expect(await sophiaRunnerSteps(wiring({ forge: { ...wiring().forge, getHire: async () => forgeHire({ instanceId: 'hire_other' }) } })).findHire(ASKER)).toBeNull();
+    // A hire made in Support itself (vertical supportv8 in both) still answers.
+    expect(await sophiaRunnerSteps(wiring({ installations: async () => [{ ...hireRow, verticalId: 'supportv8' }],
+      forge: { ...wiring().forge, getHire: async () => forgeHire({ vertical: 'supportv8' }) } })).findHire(ASKER)).toEqual({ instanceId: 'hire_sophia_1' });
     await expect(sophiaRunnerSteps(wiring({ forge: { ...wiring().forge, getHire: async () => null } })).findHire(ASKER)).rejects.toThrow();
     expect(await sophiaRunnerSteps(wiring({ installations: async () => [] })).findHire(ASKER)).toBeNull();
     await expect(sophiaRunnerSteps(wiring({ installations: async () => { throw new Error('registry down'); } })).findHire(ASKER)).rejects.toThrow();

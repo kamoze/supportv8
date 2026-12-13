@@ -90,18 +90,28 @@ type Row = Record<string, unknown>;
 const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 
 /**
+ * The verticals a Sophia hire can live in. A hire that arrives with a plan is acquired in Runtime (Registry installation
+ * `verticalId` and Forge hire vertical `runtime`, like Vivian's); `supportv8` is a hire made in Support itself. Forge Gateway's
+ * supportv8-model token is bound to exactly these two verticals.
+ */
+export const SOPHIA_HIRE_VERTICALS: readonly string[] = ['runtime', SUPPORT_VERTICAL_ID];
+
+/**
  * Sophia's active hire among an account and tenant's Registry installations: Support's own rule for an active Sophia hire
  * (src/lib/voice/support-platform.ts resolveSophiaLaunch: product servicev8.ai-support-agent, entitlement active, with an
  * installation and a hire id, exactly one) together with the rule Registry uses before it lists her `ready`
- * (servicev8-registry src/registry/delegation-employees.ts: an ai_employee installation, active and unexpired). Null when
- * none or more than one match.
+ * (servicev8-registry src/registry/delegation-employees.ts: an ai_employee installation, active and unexpired), in one of
+ * SOPHIA_HIRE_VERTICALS. Null when none or more than one match.
  */
-export function activeSophiaHire(rows: readonly Row[], scope: { accountId: string; tenantId: string }, now = Date.now()): { installationId: string; hireId: string } | null {
+export function activeSophiaHire(rows: readonly Row[], scope: { accountId: string; tenantId: string }, now = Date.now()):
+  { installationId: string; hireId: string; verticalId: string } | null {
   const matches = rows.filter((r) => r.accountId === scope.accountId && r.tenantId === scope.tenantId && r.productId === SOPHIA_PRODUCT_ID
-    && r.productKind === 'ai_employee' && r.entitlementStatus === 'active' && r.installationState === 'active'
+    && r.productKind === 'ai_employee' && typeof r.verticalId === 'string' && SOPHIA_HIRE_VERTICALS.includes(r.verticalId)
+    && r.entitlementStatus === 'active' && r.installationState === 'active'
     && (r.expiresAt === undefined || r.expiresAt === null || (typeof r.expiresAt === 'string' && Date.parse(r.expiresAt) > now))
     && nonEmpty(r.installationId) && nonEmpty(r.hireId));
-  return matches.length === 1 ? { installationId: matches[0]!.installationId as string, hireId: matches[0]!.hireId as string } : null;
+  const m = matches[0];
+  return matches.length === 1 && m ? { installationId: m.installationId as string, hireId: m.hireId as string, verticalId: m.verticalId as string } : null;
 }
 
 export interface SophiaWiring {
@@ -129,10 +139,12 @@ export function sophiaRunnerSteps(w: SophiaWiring): Pick<SophiaRunnerDeps, 'reso
     async findHire(asker) {
       const hire = activeSophiaHire(await w.installations(asker.accountId, asker.tenantId), asker);
       if (!hire) return null;
-      // The in-app chat's gate before any model call: the hire is active and Support's. Unreadable is retried, never "not hired".
+      // Forge's own record agrees before any model call: this workspace's hire, active, in the vertical Registry holds it in
+      // (runtime for a plan hire). Unreadable is retried, never "not hired".
       const forgeHire = await w.forge.getHire(asker.domain, hire.hireId);
       if (!forgeHire) throw new Error('sophia_hire_unavailable');
-      return forgeHire.status === 'active' && forgeHire.vertical === SUPPORT_VERTICAL_ID ? { instanceId: hire.hireId } : null;
+      return forgeHire.instanceId === hire.hireId && forgeHire.tenantId === asker.domain && forgeHire.status === 'active'
+        && forgeHire.vertical === hire.verticalId ? { instanceId: hire.hireId } : null;
     },
     async context(asker, questionText) {
       const c = await w.context(asker.workspaceId, questionText);

@@ -156,7 +156,7 @@ async function main() {
       const oldClient = new Client({ connection: clientConnection, namespace: TEMPORAL_DRAIN_NAMESPACE });
       const wf = await retireEach(
         SINGLETON_WORKFLOW_IDS,
-        (id) => oldClient.workflow.getHandle(id).cancel(),
+        async (id) => { await oldClient.workflow.getHandle(id).cancel(); },
         (e) => e instanceof WorkflowNotFoundError,
       );
       const sch = await retireEach(

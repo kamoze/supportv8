@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { WorkforceGovernance } from "../src/lib/workforce-spine/governance";
+import { activeSupportWorkforceForTesting, setSupportWorkforceForTesting } from "../src/lib/workforce/registry-workforce";
 import { AgentPlatform } from "../src/lib/chatbot/platform/agent-platform";
 import { InteractiveRunner } from "../src/lib/chatbot/platform/interactive-runner";
 import { AutonomousRunner } from "../src/lib/chatbot/platform/autonomous-runner";
@@ -16,12 +18,11 @@ describe("Dual-Modal Agent Platform: Interactive vs Autonomous Architecture", ()
       expect(roles).toContain("assistant");
     });
 
-    it("should register all 3 Autonomous Agent roles: AI Employee, AI Intern, Background Agent", () => {
+    it("lists the autonomous platform roles but no AI employee: employees come from Registry", () => {
       const autonomous = AgentPlatform.listByClass("autonomous");
-      expect(autonomous.length).toBeGreaterThanOrEqual(3);
-
       const roles = autonomous.map((a) => a.role);
-      expect(roles).toContain("ai_employee");
+      expect(roles).not.toContain("ai_employee");
+      expect(AgentPlatform.listAgents().some((a) => /agent_employee_/.test(a.id))).toBe(false);
       expect(roles).toContain("ai_intern");
       expect(roles).toContain("background_agent");
     });
@@ -31,9 +32,8 @@ describe("Dual-Modal Agent Platform: Interactive vs Autonomous Architecture", ()
       expect(chatbot?.executionEngine).toBe("realtime_sse");
       expect(chatbot?.tools).toContain("order_refund");
 
-      const employee = AgentPlatform.getAgent("agent_employee_alex");
-      expect(employee?.executionEngine).toBe("temporal_workflow");
-      expect(employee?.tools).toContain("site_access_pin");
+      expect(AgentPlatform.getAgent("agent_employee_alex")).toBeUndefined();
+      expect(AgentPlatform.getAgent("agent_employee_sophia")).toBeUndefined();
 
       const sweeper = AgentPlatform.getAgent("agent_bg_sweeper");
       expect(sweeper?.executionEngine).toBe("scheduled_cron");
@@ -72,14 +72,19 @@ describe("Dual-Modal Agent Platform: Interactive vs Autonomous Architecture", ()
   // 3. Autonomous Agent Runner Tests
   describe("Autonomous Agents Execution (AI Employee, AI Intern, Background Agent)", () => {
     it("should dispatch AI Employee objective through Temporal workflow spine", async () => {
+      setSupportWorkforceForTesting(async (scope) => (scope ? activeSupportWorkforceForTesting(["inst_lead"]) : { state: "no_workspace" }));
+      const employee = await WorkforceGovernance.resolveEmployee({ accountId: "acct_a", tenantId: "tenant_rt_a" });
+      setSupportWorkforceForTesting(null);
+      expect(employee).not.toBeNull();
       const res = await AutonomousRunner.runAiEmployee({
-        agentId: "agent_employee_sophia",
+        employee: employee!,
         tenantId: "tenant_acme",
         stream: "customers",
         objective: "Enforce VIP SLA compliance and audit overdue invoices",
       });
 
       expect(res.success).toBe(true);
+      expect(res.agentId).toBe("inst_lead");
       expect(res.workflowId).toBeDefined();
       expect(res.triageStatus).toBe("autonomous_resolved");
     });

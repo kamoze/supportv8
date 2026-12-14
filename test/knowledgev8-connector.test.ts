@@ -30,6 +30,7 @@ const REMOTE_CONCEPTS = [
 ];
 
 function stubKnowledgeV8() {
+  vi.stubEnv("KNOWLEDGEV8_API_KEY", "kv8_test_key");
   vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
     const path = new URL(String(input)).pathname;
     const body = path.endsWith("/v1/concepts") ? { concepts: REMOTE_CONCEPTS } : { results: REMOTE_CONCEPTS };
@@ -39,7 +40,18 @@ function stubKnowledgeV8() {
 
 describe("KnowledgeV8 as an Advanced RAG Source", () => {
   beforeEach(stubKnowledgeV8);
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+  it("fails closed with no configured key: no placeholder key, no request", async () => {
+    vi.stubEnv("KNOWLEDGEV8_API_KEY", "");
+    vi.stubEnv("KNOWLEDGEV8_QUERY_API_KEY", "");
+    expect(knowledgev8Connector.getTenantApiKey("any-workspace")).toBeNull();
+    expect(() => knowledgev8Connector.getTenantHeaders("any-workspace")).toThrow("knowledgev8_key_unconfigured");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    await knowledgev8Connector.queryFederated("refund policy", { tenantSlug: "any-workspace" });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 
   it("holds no seed concepts: with KnowledgeV8 unreachable, nothing is answered", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));

@@ -38,14 +38,17 @@ export class KnowledgeV8Connector {
     process.env.KNOWLEDGEV8_URL ||
     process.env.KNOWLEDGEV8_QUERY_URL ||
     "http://knowledgev8.default.svc.cluster.local:3000";
-  private defaultApiKey: string = process.env.KNOWLEDGEV8_API_KEY || "kv8_live_sec_token_enterprise";
   private defaultWorkspaceId: string = process.env.KNOWLEDGEV8_WORKSPACE_ID || "ws_enterprise_core";
   private lastSyncedAt: string = new Date(Date.now() - 3600000).toISOString();
   // Only concepts KnowledgeV8 actually returned (or Support submitted) are held here. No seed policies, names or
   // limits: an invented concept would be served as the workspace's own knowledge.
   private syncedConcepts: KnowledgeV8Concept[] = [];
 
-  public getTenantApiKey(tenantSlug?: string): string {
+  /**
+   * The workspace's KnowledgeV8 key from KNOWLEDGEV8_QUERY_API_KEY / KNOWLEDGEV8_API_KEY (a `slug=key` map, or one
+   * bare `kv8_` key). No placeholder: with no configured key this answers null and callers fail closed.
+   */
+  public getTenantApiKey(tenantSlug?: string): string | null {
     const slug = (tenantSlug || this.defaultWorkspaceId).toLowerCase().trim();
     const queryKeys = parseKnowledgeWorkspaceKeys(process.env.KNOWLEDGEV8_QUERY_API_KEY);
     const writeKeys = parseKnowledgeWorkspaceKeys(process.env.KNOWLEDGEV8_API_KEY);
@@ -58,12 +61,13 @@ export class KnowledgeV8Connector {
       return rawKey.trim();
     }
 
-    return this.defaultApiKey;
+    return null;
   }
 
   public getTenantHeaders(tenantSlug?: string): Record<string, string> {
     const slug = (tenantSlug || this.defaultWorkspaceId).toLowerCase().trim();
     const apiKey = this.getTenantApiKey(slug);
+    if (!apiKey) throw new Error("knowledgev8_key_unconfigured");
     return {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,

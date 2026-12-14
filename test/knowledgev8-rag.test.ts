@@ -30,6 +30,7 @@ const REMOTE_CONCEPTS = [
 ];
 
 function stubKnowledgeV8() {
+  vi.stubEnv("KNOWLEDGEV8_API_KEY", "kv8_test_key");
   vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
     const path = new URL(String(input)).pathname;
     const body = path.endsWith("/v1/concepts") ? { concepts: REMOTE_CONCEPTS } : { results: REMOTE_CONCEPTS };
@@ -39,7 +40,7 @@ function stubKnowledgeV8() {
 
 describe("KnowledgeV8-Aligned RAG Architecture", () => {
   beforeEach(stubKnowledgeV8);
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
   it("extracts hierarchical section paths with heading-based chunker", () => {
     const markdownDoc = `

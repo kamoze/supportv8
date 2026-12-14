@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { AgentPlatform, type AgentClass } from "@/lib/chatbot/platform/agent-platform";
 import { InteractiveRunner } from "@/lib/chatbot/platform/interactive-runner";
 import { AutonomousRunner } from "@/lib/chatbot/platform/autonomous-runner";
+import { WorkforceGovernance } from "@/lib/workforce-spine/governance";
+import { RequestAuthError, resolveRequestTenant } from "@/lib/auth/request-tenant";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -27,7 +29,8 @@ export async function GET(request: Request) {
         assistant: interactive.find((a) => a.role === "assistant"),
       },
       autonomous: {
-        aiEmployees: autonomous.filter((a) => a.role === "ai_employee"),
+        // AI employees are the workspace's Registry hires (GET /api/workforce), never a list held here.
+        aiEmployees: [],
         aiIntern: autonomous.find((a) => a.role === "ai_intern"),
         backgroundAgent: autonomous.find((a) => a.role === "background_agent"),
       },
@@ -95,9 +98,18 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: true, mode: "autonomous_background_agent", result: bgResult });
       }
 
+      // An AI employee acts only for the signed-in workspace, as its own active Registry hire.
+      const tenant = await resolveRequestTenant(request, { requireAuthentication: true });
+      const employee = await WorkforceGovernance.resolveEmployee(
+        tenant.registry ? { accountId: tenant.registry.accountId, tenantId: tenant.registry.tenantId } : undefined,
+        typeof body.employeeId === "string" && body.employeeId ? body.employeeId : undefined,
+      );
+      if (!employee) {
+        return NextResponse.json({ error: "No AI employee is hired for this workspace." }, { status: 409 });
+      }
       const empResult = await AutonomousRunner.runAiEmployee({
-        agentId: body.agentId || "agent_employee_sophia",
-        tenantId,
+        employee,
+        tenantId: tenant.tenantId,
         stream: body.stream || "customers",
         objective: body.objective || "Review open tickets and apply SLA retention voucher",
         customerEmail: body.customerEmail,
@@ -108,6 +120,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ error: "Invalid agentClass or role" }, { status: 400 });
   } catch (err: any) {
+    if (err instanceof RequestAuthError) return NextResponse.json({ error: err.message }, { status: err.status });
     return NextResponse.json({ error: err.message || "Platform dispatch error" }, { status: 500 });
   }
 }

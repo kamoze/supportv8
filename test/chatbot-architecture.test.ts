@@ -5,7 +5,7 @@ import { EdgeGateway } from "../src/lib/chatbot/api-edge/edge-gateway";
 import { PromptManager } from "../src/lib/chatbot/agent-runtime/prompt-manager";
 import { ContextBuilder } from "../src/lib/chatbot/agent-runtime/context-builder";
 import { LlmRouter } from "../src/lib/chatbot/agent-runtime/llm-router";
-import { ToolPlanner } from "../src/lib/chatbot/agent-runtime/tool-planner";
+import { ToolPlanner, requestedAmountUsd } from "../src/lib/chatbot/agent-runtime/tool-planner";
 import { Guardrails } from "../src/lib/chatbot/agent-runtime/guardrails";
 import { AgentRuntimeCore } from "../src/lib/chatbot/agent-runtime/agent-runtime-core";
 import { ChatbotTelemetry } from "../src/lib/chatbot/observability/telemetry";
@@ -129,6 +129,19 @@ describe("Expected Chatbot Architecture — 6-Layer Full Stack", () => {
       expect(routing.modelName).toContain("claude-3-5-sonnet");
     });
 
+    it("takes a refund amount only from the customer's own words", () => {
+      expect(requestedAmountUsd("Please refund $40, thanks")).toBe(40);
+      expect(requestedAmountUsd("refund $1,200.50 now")).toBe(1200.5);
+      expect(requestedAmountUsd("I want 25 dollars back")).toBe(25);
+      expect(requestedAmountUsd("refund 12.99 USD")).toBe(12.99);
+      expect(requestedAmountUsd("refund order #9021")).toBeUndefined();
+      const tools = ToolPlanner.planTools({
+        tenantId: "acme", sessionId: "s", stream: "customers", customer: { name: "C", sentimentScore: 0.8 },
+        conversationHistory: [{ role: "user", content: "Can I get a refund of $35 for order 77?" }], retrievedCitations: [],
+      });
+      expect(tools[0].arguments.amountUsd).toBe(35);
+    });
+
     it("should plan and execute tools through Action Gateway and Temporal via ToolPlanner", async () => {
       const context = {
         tenantId: "acme",
@@ -142,6 +155,9 @@ describe("Expected Chatbot Architecture — 6-Layer Full Stack", () => {
       const tools = ToolPlanner.planTools(context);
       expect(tools.length).toBeGreaterThan(0);
       expect(tools[0].name).toBe("order_refund");
+      // No amount was stated, so none is sent: the approving admin sets it.
+      expect("amountUsd" in tools[0].arguments).toBe(false);
+      expect("customerEmail" in tools[0].arguments).toBe(false);
 
       // Without a Registry workspace there is no hire to act as, so nothing runs.
       const unscoped = await ToolPlanner.executeTool(tools[0], context);

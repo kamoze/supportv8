@@ -40,7 +40,7 @@ import { createStaffQuestionVerifier, type StaffQuestionConfig } from './staff-q
 export const AGENT_MESSAGING_SCOPE = 'agent-messaging:call';
 // Sophia's hire rule and model call settings live in ./hire (safe for the web app); re-exported here unchanged.
 export { activeSophiaHire, SOPHIA_MODEL_FEATURE, SOPHIA_MODEL_MAX_TOKENS } from './hire';
-import { activeSophiaHire, SOPHIA_MODEL_FEATURE, SOPHIA_MODEL_MAX_TOKENS } from './hire';
+import { activeSophiaHire, sophiaHireInstallations, SOPHIA_MODEL_FEATURE, SOPHIA_MODEL_MAX_TOKENS } from './hire';
 
 export type Env = Readonly<Record<string, string | undefined>>;
 export type SophiaMessagingConfig = {
@@ -103,6 +103,7 @@ export interface SophiaWiring {
   /** resolveOperationalSupportAccess: current Registry membership and Support access, or null. */
   access(scope: { accountId: string; tenantId: string; verticalId: 'runtime'; installationId: string; workspaceId: string; subject: string }):
     Promise<{ capability: 'support:read' | 'support:manage'; domain: string } | null>;
+  /** The account and tenant's Registry installations among which Sophia's hire can be (sophiaHireInstallations). */
   installations(accountId: string, tenantId: string): Promise<Row[]>;
   forge: Pick<ForgeGateway, 'getHire' | 'complete'>;
   context: typeof buildSupportIntelligenceContext;
@@ -125,7 +126,7 @@ export function sophiaRunnerSteps(w: SophiaWiring): Pick<SophiaRunnerDeps, 'reso
       // Forge's own record agrees before any model call: this workspace's hire, active, in the vertical Registry holds it in
       // (runtime for a plan hire). Unreadable is retried, never "not hired".
       const forgeHire = await w.forge.getHire(asker.domain, hire.hireId);
-      if (!forgeHire) throw new Error('sophia_hire_unavailable');
+      if (!forgeHire) throw new Error('forge_hire_unreadable');
       return forgeHire.instanceId === hire.hireId && forgeHire.tenantId === asker.domain && forgeHire.status === 'active'
         && forgeHire.vertical === hire.verticalId ? { instanceId: hire.hireId } : null;
     },
@@ -173,8 +174,11 @@ export async function startSophiaMessaging(input: { env?: Env; fetcher?: typeof 
   const wiring: SophiaWiring = input.wiring ?? {
     workspace: (installationId, registryTenantId) => voiceStore.workspace(installationId, registryTenantId),
     access: (scope) => resolveOperationalSupportAccess(scope),
-    installations: (accountId, tenantId) => authority.installations(accountId, tenantId),
-    forge: new ForgeGateway({ ...forgeConfig, ...(fetcher ? { fetchImpl: fetcher } : {}), onError: (message) => log('sophia.model_gateway', { message: message.slice(0, 80) }) }),
+    installations: (accountId, tenantId) => sophiaHireInstallations((a, t, v) => authority.installationsInVertical(a, t, v), accountId, tenantId),
+    forge: new ForgeGateway({ ...forgeConfig, ...(fetcher ? { fetchImpl: fetcher } : {}), onError: (message, detail) => {
+      const status = detail && typeof detail === 'object' && typeof (detail as { status?: unknown }).status === 'number' ? (detail as { status: number }).status : undefined;
+      log('sophia.model_gateway', { message: message.slice(0, 80), ...(status !== undefined ? { status } : {}) });
+    } }),
     context: buildSupportIntelligenceContext,
   };
   const runner = new SophiaAnswerRunner({

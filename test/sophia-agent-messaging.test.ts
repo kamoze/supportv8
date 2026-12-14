@@ -8,6 +8,8 @@ import { SophiaInbox, runtimeChatAddress, sophiaAddress } from '@/lib/sophia-mes
 import { questionDigest, type AnswerJobLeases, type AnswerJobRow, type NewAnswerJob, type PersistedReply } from '@/lib/sophia-messaging/jobs';
 import { SophiaAnswerRunner, type SophiaAsker, type SophiaRunnerDeps } from '@/lib/sophia-messaging/runner';
 import { activeSophiaHire, readSophiaMessagingSetting, sophiaRunnerSteps, startSophiaMessaging, type SophiaWiring } from '@/lib/sophia-messaging/start';
+import { failureCause, sophiaHireInstallations } from '@/lib/sophia-messaging/hire';
+import { RegistryReadError, RegistrySupportAuthority } from '@/lib/service-app/runtime-access';
 import { checkStaffQuestionProof, createStaffQuestionVerifier, type StaffQuestionProof } from '@/lib/sophia-messaging/staff-question';
 
 const root = new URL('../', import.meta.url);
@@ -316,6 +318,10 @@ describe('answer runner', () => {
     h.r.kick(TENANT); await h.r.idle();
     expect(h.rows[0]).toMatchObject({ state: 'queued', reason: 'hire_unavailable' });
     expect(h.sent).toEqual([]);
+    // The failure's own reason code is logged with the retry, so a hire lookup that keeps failing says why.
+    const r401 = runner([jobRow()], { findHire: async () => { throw new RegistryReadError(401); } });
+    r401.r.kick(TENANT); await r401.r.idle();
+    expect(r401.logs.find((l) => l.startsWith('sophia.retry_scheduled'))).toContain('"cause":"registry_http_401"');
     const late = runner([jobRow({ deadline_at: '2026-12-10T10:00:30.000Z' })]);
     late.r.kick(TENANT); await late.r.idle();
     expect(late.rows[0]).toMatchObject({ state: 'expired', reason: 'deadline' });
@@ -432,5 +438,51 @@ describe('Support permission, hire and model steps', () => {
     expect(user!.content.match(/QUESTION>>>/g)).toHaveLength(1);
     expect(sanitizeSophiaAnswer('See ![x](https://i.test/a.png) [docs](https://d.test) <https://e.test>\u0007 ok')).toBe('See  docs  ok');
     expect(sanitizeSophiaAnswer('   ')).toBe('');
+  });
+});
+
+describe('Sophia hire lookup reads Registry the way Support\'s client is admitted for', () => {
+  const env = { REGISTRY_URL: 'https://registry.example/', SERVICEV8_OIDC_ISSUER: 'https://id.example/realms/servicev8',
+    SUPPORTV8_RUNTIME_REGISTRY_CLIENT_ID: 'supportv8-runtime-registry', SUPPORTV8_RUNTIME_REGISTRY_CLIENT_SECRET: 'secret' };
+  const sophia = { accountId: 'acc_1', tenantId: TENANT, productId: 'servicev8.ai-support-agent', productKind: 'ai_employee', verticalId: 'runtime',
+    entitlementStatus: 'active', installationState: 'active', installationId: 'inst:acq_sophia', hireId: 'hire_sophia_1' };
+
+  // Registry's general projection reader (servicev8-registry src/registry/workload-auth.ts): exactly one of verticalId or
+  // installationId, or 401. Only servicev8-runtime may read the untargeted account and tenant roster.
+  function registry() {
+    const urls: URL[] = [];
+    const request = (async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/openid-connect/token')) return Response.json({ access_token: 'token' });
+      urls.push(url);
+      const selectors = ['verticalId', 'installationId'].filter((k) => url.searchParams.has(k));
+      if (selectors.length !== 1) return new Response('unauthorized', { status: 401 });
+      const vertical = url.searchParams.get('verticalId');
+      // A stray row from another vertical is never trusted.
+      return Response.json({ installations: vertical === 'runtime' ? [sophia, { ...sophia, verticalId: 'other', hireId: 'hire_x' }] : [] });
+    }) as typeof fetch;
+    return { urls, authority: new RegistrySupportAuthority({ env, request }) };
+  }
+
+  it('the untargeted roster read is refused, which is why Sophia was hire_unavailable', async () => {
+    const { authority } = registry();
+    const error = await authority.installations('acc_1', TENANT).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RegistryReadError);
+    expect(failureCause(error)).toBe('registry_http_401');
+  });
+
+  it('finds a Runtime plan hire through one read per hire vertical', async () => {
+    const { urls, authority } = registry();
+    const rows = await sophiaHireInstallations((a, t, v) => authority.installationsInVertical(a, t, v), 'acc_1', TENANT);
+    expect(urls.map((u) => u.searchParams.get('verticalId')).sort()).toEqual(['runtime', 'supportv8']);
+    for (const u of urls) expect(Object.fromEntries(u.searchParams)).toMatchObject({ accountId: 'acc_1', tenantId: TENANT });
+    expect(rows).toEqual([sophia]);
+    expect(activeSophiaHire(rows, { accountId: 'acc_1', tenantId: TENANT })).toEqual({ installationId: 'inst:acq_sophia', hireId: 'hire_sophia_1', verticalId: 'runtime' });
+  });
+
+  it('keeps the failure reason bounded and secret-free', () => {
+    expect(failureCause(new Error('forge_hire_unreadable'))).toBe('forge_hire_unreadable');
+    expect(failureCause(new Error('Bearer abc.def secret leaked in a sentence'))).toBe('error');
+    expect(failureCause('nope')).toBe('error');
   });
 });

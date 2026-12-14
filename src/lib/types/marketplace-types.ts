@@ -5,7 +5,7 @@
 export interface MarketplaceConnector {
   id: string;
   name: string;
-  category: "helpdesk" | "crm" | "telephony" | "commerce" | "devops" | "knowledge" | "storage";
+  category: "helpdesk" | "crm" | "telephony" | "commerce" | "devops" | "knowledge" | "storage" | "connector";
   icon: string;
   description: string;
   tier: "included" | "pro" | "enterprise";
@@ -150,7 +150,7 @@ export interface ConnectorConnection {
   id: string; // e.g. "conn_stripe_default"
   connectorKey: string; // "stripe", "zendesk", "twilio", "vapi", "orderv8", "intercom"
   name: string;
-  category: "helpdesk" | "crm" | "telephony" | "commerce" | "devops" | "knowledge" | "storage";
+  category: "helpdesk" | "crm" | "telephony" | "commerce" | "devops" | "knowledge" | "storage" | "connector";
   status: "active" | "error" | "disconnected" | "configuring";
   ssmPath: string; // "/servicev8/action-gateway/tenants/:tenant/connectors/:key"
   capabilities: string[]; // ["refund.execute", "customer.lookup", "call.receive", ...]

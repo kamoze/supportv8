@@ -2,15 +2,11 @@
  * supportV8 Marketplace & Governance Service
  * Manages subscribed connectors, workforce catalog, billing plans, and tenant governance.
  *
- * Holds product configuration only (connector, workforce and plan catalogues,
- * neutral setting defaults). No workspace starts with members, audit logs,
+ * Holds product configuration only (plan catalogue, neutral setting defaults). No workspace starts with members, audit logs,
  * reports, connections, hires, credits or a plan.
  */
 
-import { acquireScenarioForTenant } from "@/lib/platform/scenarios";
 import type {
-  MarketplaceConnector,
-  MarketplaceWorkforceItem,
   MarketplacePlan,
   TenantMember,
   TenantSettingConfig,
@@ -18,300 +14,11 @@ import type {
   TenantAuditLog,
   ConnectorConnection,
   ConnectorAssignment,
-  EmployeeOnboardingState,
 } from "../types/marketplace-types";
 
-// Connector catalogue. Nothing is subscribed, configured or measured by default.
-export const INITIAL_CONNECTORS: MarketplaceConnector[] = [
-  {
-    id: "conn_zendesk",
-    name: "Zendesk Support Enterprise",
-    category: "helpdesk",
-    icon: "fi fi-rr-headset",
-    description: "Bi-directional ticket ingestion, automated macro synchronization, and webhook dispatch.",
-    tier: "included",
-    isSubscribed: false,
-    status: "available",
-    syncFrequencyMinutes: 1,
-    eventsPerDay: 0,
-    configFields: [
-      { key: "subdomain", label: "Zendesk Subdomain", type: "text" },
-      { key: "adminEmail", label: "Admin Email", type: "text" },
-      { key: "apiToken", label: "API Token", type: "password" },
-    ],
-  },
-  {
-    id: "conn_intercom",
-    name: "Intercom Messenger & Fin",
-    category: "helpdesk",
-    icon: "fi fi-rr-comment-alt-middle",
-    description: "Live customer chat ingress, session handoffs, and omnichannel sentiment tracking.",
-    tier: "included",
-    isSubscribed: false,
-    status: "available",
-    syncFrequencyMinutes: 1,
-    eventsPerDay: 0,
-    configFields: [
-      { key: "appId", label: "Intercom App ID", type: "text" },
-      { key: "accessToken", label: "Access Token", type: "password" },
-    ],
-  },
-  {
-    id: "conn_twilio",
-    name: "Twilio Voice Telephony & SIP",
-    category: "telephony",
-    icon: "fi fi-rr-phone-call",
-    description: "Real-time streaming audio ingestion, dual-channel transcription, and IVR automation.",
-    tier: "included",
-    isSubscribed: false,
-    status: "available",
-    syncFrequencyMinutes: 1,
-    eventsPerDay: 0,
-    configFields: [
-      { key: "accountSid", label: "Account SID", type: "text" },
-      { key: "authToken", label: "Auth Token", type: "password" },
-    ],
-  },
-  {
-    id: "conn_kv8",
-    name: "KnowledgeV8 RAG Vector Hub",
-    category: "knowledge",
-    icon: "fi fi-rr-brain",
-    description: "Semantic search over pgvector documentation embeddings with live knowledge deficit detection.",
-    tier: "included",
-    isSubscribed: false,
-    status: "available",
-    syncFrequencyMinutes: 5,
-    eventsPerDay: 0,
-    configFields: [
-      { key: "tenantId", label: "KV8 Tenant ID", type: "text" },
-      { key: "vectorDim", label: "Embedding Dimensions", type: "text" },
-    ],
-  },
-  {
-    id: "conn_shopify",
-    name: "Shopify / OrderV8 Commerce",
-    category: "commerce",
-    icon: "fi fi-rr-shopping-cart",
-    description: "Customer order lookup, delivery status verification, and automated refund processing.",
-    tier: "pro",
-    isSubscribed: false,
-    status: "available",
-    syncFrequencyMinutes: 2,
-    eventsPerDay: 0,
-    configFields: [
-      { key: "shopUrl", label: "Store URL", type: "url" },
-      { key: "apiKey", label: "Admin API Key", type: "password" },
-    ],
-  },
-  {
-    id: "conn_stripe",
-    name: "Stripe Billing & Payments Gateway",
-    category: "commerce",
-    icon: "fi fi-rr-credit-card",
-    description: "Real-time payment failure ingestion, dispute management, automated refund dispatch, and subscription webhook synchronization.",
-    tier: "included",
-    isSubscribed: false,
-    status: "available",
-    syncFrequencyMinutes: 1,
-    eventsPerDay: 0,
-    configFields: [
-      { key: "publishableKey", label: "Publishable Key", type: "text" },
-      { key: "secretKey", label: "Secret API Key", type: "password" },
-      { key: "webhookSecret", label: "Webhook Signing Secret", type: "password" },
-      { key: "autoRefundThreshold", label: "Autonomous Refund Limit ($)", type: "text" },
-    ],
-  },
-  {
-    id: "conn_salesforce",
-    name: "Salesforce Service Cloud CRM",
-    category: "crm",
-    icon: "fi fi-rr-cloud",
-    description: "Account health aggregation, VIP contract SLA sync, and enterprise case routing.",
-    tier: "enterprise",
-    isSubscribed: false,
-    status: "available",
-    syncFrequencyMinutes: 15,
-    eventsPerDay: 0,
-    configFields: [
-      { key: "instanceUrl", label: "Instance URL", type: "url", placeholder: "https://yourinstance.salesforce.com" },
-      { key: "clientId", label: "Connected App Client ID", type: "text", placeholder: "3MVG9..." },
-      { key: "clientSecret", label: "Client Secret", type: "password", placeholder: "••••••••" },
-    ],
-  },
-  {
-    id: "conn_slack",
-    name: "Slack Connect & Internal Triage",
-    category: "helpdesk",
-    icon: "fi fi-rr-comments",
-    description: "VIP shared Slack channels, automated bot triage, and on-call escalation alerts.",
-    tier: "pro",
-    isSubscribed: false,
-    status: "available",
-    syncFrequencyMinutes: 1,
-    eventsPerDay: 0,
-    configFields: [
-      { key: "botToken", label: "Bot User OAuth Token", type: "password" },
-      { key: "escalationChannel", label: "On-Call Channel", type: "text" },
-    ],
-  },
-  {
-    id: "conn_github",
-    name: "GitHub Issues & Incident SRE",
-    category: "devops",
-    icon: "fi fi-rr-code-branch",
-    description: "Bi-directional incident sync, bug report auto-creation, and PR deployment triggers.",
-    tier: "pro",
-    isSubscribed: false,
-    status: "available",
-    syncFrequencyMinutes: 10,
-    eventsPerDay: 0,
-    configFields: [
-      { key: "repoOwner", label: "Repository Owner / Org", type: "text", placeholder: "your-organisation" },
-      { key: "repoName", label: "Repository Name", type: "text", placeholder: "your-repository" },
-      { key: "pat", label: "Personal Access Token", type: "password", placeholder: "ghp_••••••••" },
-    ],
-  },
-  {
-    id: "conn_s3",
-    name: "Amazon S3 Knowledge Document Ingestion",
-    category: "storage",
-    icon: "fi fi-rr-database",
-    description: "Continuous ingestion of PDF runbooks, OpenAPI specs, and markdown guides into pgvector.",
-    tier: "pro",
-    isSubscribed: false,
-    status: "available",
-    syncFrequencyMinutes: 30,
-    eventsPerDay: 0,
-    configFields: [
-      { key: "bucketName", label: "S3 Bucket Name", type: "text" },
-      { key: "region", label: "AWS Region", type: "text" },
-    ],
-  },
-  {
-    id: "conn_webhook",
-    name: "Generic Ingress Webhook Hub",
-    category: "helpdesk",
-    icon: "fi fi-rr-plug",
-    description: "Custom JSON payload ingestion endpoint with HMAC signature verification.",
-    tier: "included",
-    isSubscribed: false,
-    status: "available",
-    syncFrequencyMinutes: 1,
-    eventsPerDay: 0,
-    configFields: [
-      { key: "webhookSecret", label: "HMAC Secret Key", type: "password" },
-    ],
-  },
-];
-
-// Hireable AI employee catalogue. Nobody is hired by default; rating and hiredCount carry no data.
-export const INITIAL_WORKFORCE_CATALOG: MarketplaceWorkforceItem[] = [
-  {
-    id: "emp_support_lead",
-    name: "Sophia",
-    role: "Support Intelligence Lead",
-    avatarUrl: "/avatars/beaver-manager.jpg",
-    level: "ai_employee",
-    priceMonthly: 199,
-    skills: ["Multi-Channel Triage", "Problem Correlation", "Supervisor Handoffs", "SLA Guard"],
-    isHired: false,
-    rating: 0,
-    hiredCount: 0,
-    description: "AI Support Lead that analyzes real-time queue patterns, correlates systemic outages, and delegates tasks.",
-  },
-  {
-    id: "emp_incident_analyst",
-    name: "Penelope",
-    role: "Incident & Business Impact Analyst",
-    avatarUrl: "/avatars/beaver-analyst.jpg",
-    level: "ai_employee",
-    priceMonthly: 249,
-    skills: ["Financial Risk Modeling", "ARR Blast Radius", "Proactive Broadcasts", "Root Cause Analysis"],
-    isHired: false,
-    rating: 0,
-    hiredCount: 0,
-    description: "Computes financial exposure, identifies affected customer tiers, and authors proactive incident notifications.",
-  },
-  {
-    id: "emp_kb_refresh",
-    name: "Knowledge Refresh Specialist",
-    role: "Knowledge Refresh Specialist",
-    avatarUrl: "/avatars/beaver-curator.jpg",
-    level: "ai_employee",
-    priceMonthly: 149,
-    skills: ["Knowledge Deficit Radar", "Resolution Mining", "Proposal Authoring", "Vector Graph Sync"],
-    isHired: false,
-    rating: 0,
-    hiredCount: 0,
-    description: "Continuously scans closed tickets for undocumented solutions and generates reusable knowledge base articles.",
-  },
-  {
-    id: "emp_compliance_officer",
-    name: "Eleanor",
-    role: "AI Governance & Policy Auditor",
-    avatarUrl: "/avatars/beaver-eleanor.jpg",
-    level: "ai_employee",
-    priceMonthly: 299,
-    skills: ["Hallucination Auditing", "GDPR / HIPAA Safety", "Autonomy Boundary Enforcement", "QA Scoring"],
-    isHired: false,
-    rating: 0,
-    hiredCount: 0,
-    description: "Audits AI conversations for hallucination drift, sensitive PII redaction, and compliance scorecards.",
-  },
-  {
-    id: "emp_voice_coordinator",
-    name: "Vivian",
-    role: "Lead Voice Telephony Concierge",
-    avatarUrl: "/avatars/beaver-vivian.jpg",
-    level: "ai_employee",
-    priceMonthly: 249,
-    skills: ["Real-Time Telephony", "IVR Handoffs", "Caller Sentiment Calibration", "Voice Biometrics"],
-    isHired: false,
-    rating: 0,
-    hiredCount: 0,
-    description: "Directs high-volume voice contact centers with human-level cadence, voice tone matching, and seamless SIP transfers.",
-  },
-  {
-    id: "intern_tagger",
-    name: "Chip",
-    role: "Auto-Tagger & Categorizer",
-    avatarUrl: "/avatars/beaver-intern.jpg",
-    level: "ai_intern",
-    priceMonthly: 49,
-    skills: ["Intent Tagging", "Sentiment Classification", "Routing Labels"],
-    isHired: false,
-    rating: 0,
-    hiredCount: 0,
-    description: "High-speed intern that applies sentiment and classification tags to incoming tickets.",
-  },
-  {
-    id: "intern_stale_sweeper",
-    name: "Rusty",
-    role: "Stale Ticket Sweeper",
-    avatarUrl: "/avatars/beaver-arthur.jpg",
-    level: "ai_intern",
-    priceMonthly: 49,
-    skills: ["Dormant Ticket Detection", "Safety Verification", "Polite Auto-Close"],
-    isHired: false,
-    rating: 0,
-    hiredCount: 0,
-    description: "Performs hourly automated sweeps across external helpdesks to close inactive tickets safely.",
-  },
-  {
-    id: "intern_summarizer",
-    name: "Echo",
-    role: "Transcript & Voice Summarizer",
-    avatarUrl: "/avatars/beaver-receptionist.jpg",
-    level: "ai_intern",
-    priceMonthly: 49,
-    skills: ["Call Transcription", "Bullet Summarization", "Action Item Extraction"],
-    isHired: false,
-    rating: 0,
-    hiredCount: 0,
-    description: "Generates structured, clean bullet-point summaries and caller timeline context from live phone recordings.",
-  },
-];
+// No connector or employee catalogue lives here (owner, 2026-11-27 and 2026-12-13): Support's employees are read
+// from Registry (src/lib/workforce/registry-workforce.ts) and its connectors from the workspace's Registry
+// installations (src/lib/connectors/registry-connectors.ts). Nothing here names, prices or seeds either.
 
 export const PLAN_CREDIT_ALLOWANCES: Record<string, number> = {
   plan_starter: 5000,
@@ -474,8 +181,6 @@ export const INITIAL_SETTINGS: TenantSettingConfig = {
 
 export class MarketplaceService {
   private readonly tenantStates = new Map<string, {
-    connectors: MarketplaceConnector[];
-    workforce: MarketplaceWorkforceItem[];
     plans: MarketplacePlan[];
     members: TenantMember[];
     settings: TenantSettingConfig;
@@ -484,7 +189,6 @@ export class MarketplaceService {
     credits: number;
     connectorConnections: ConnectorConnection[];
     connectorAssignments: ConnectorAssignment[];
-    employeeOnboarding: Record<string, EmployeeOnboardingState>;
   }>();
 
   private readonly accountPools = new Map<string, number>();
@@ -521,8 +225,6 @@ export class MarketplaceService {
     if (existing) return existing;
 
     const state = {
-      connectors: this.clone(INITIAL_CONNECTORS),
-      workforce: this.clone(INITIAL_WORKFORCE_CATALOG),
       plans: this.clone(INITIAL_PLANS),
       members: [] as TenantMember[],
       settings: {
@@ -536,7 +238,6 @@ export class MarketplaceService {
       credits: 0,
       connectorConnections: [] as ConnectorConnection[],
       connectorAssignments: [] as ConnectorAssignment[],
-      employeeOnboarding: {} as Record<string, EmployeeOnboardingState>,
     };
     this.tenantStates.set(clean, state);
     return state;
@@ -801,18 +502,10 @@ export class MarketplaceService {
       process.env.SERVICEV8_GATEWAY_URL ||
       ""
     ).trim();
-    const token = (
-      process.env.RUNTIME_FORGE_BILLING_TOKEN ||
-      process.env.FORGE_BILLING_TOKEN ||
-      process.env.RUNTIME_FORGE_TOKEN ||
-      process.env.FORGE_GATEWAY_MODEL_TOKEN ||
-      process.env.FORGE_GATEWAY_TOKEN ||
-      process.env.SERVICEV8_GATEWAY_TOKEN ||
-      process.env.FORGE_TOKEN ||
-      process.env.RUNTIME_GATEWAY_TOKEN ||
-      ""
-    ).trim();
-    if (!baseUrl) return null;
+    // A read of the workspace's shared credit pool with Forge's billing read token only (secret
+    // forge-runtime-billing). Never a model token or another service's key, and never unauthenticated.
+    const token = (process.env.RUNTIME_FORGE_BILLING_TOKEN || process.env.FORGE_BILLING_TOKEN || "").trim();
+    if (!baseUrl || !token) return null;
 
     try {
       const endpoints = [
@@ -826,7 +519,7 @@ export class MarketplaceService {
           const r = await fetchImpl(url, {
             method: "GET",
             headers: {
-              ...(token ? { authorization: `Bearer ${token}` } : {}),
+              authorization: `Bearer ${token}`,
               accept: "application/json",
             },
           });
@@ -923,86 +616,6 @@ export class MarketplaceService {
     return state.credits;
   }
 
-  public deductCredits(
-    amount: number,
-    reason: string,
-    tenantSlug = "default",
-    context?: {
-      accountId?: string;
-      runtimeLinked?: boolean;
-      sourceApp?: string;
-      sourceVertical?: string;
-      boundApp?: string;
-    }
-  ): { remaining: number; deducted: number; reason: string } {
-    const accountId = this.resolveAccountId(tenantSlug, context);
-    if (accountId) {
-      const current = this.resolveAccountBalance(accountId);
-      const deducted = Math.min(current, Math.max(0, amount));
-      const remaining = Math.max(0, current - deducted);
-      this.accountPools.set(accountId, remaining);
-      return { remaining, deducted, reason };
-    }
-    if (this.isRuntimeTenant(tenantSlug, context)) {
-      const current = this.getCommonPoolCredits();
-      const deducted = Math.min(current, Math.max(0, amount));
-      const remaining = Math.max(0, current - deducted);
-      return { remaining, deducted, reason };
-    }
-    const state = this.stateFor(tenantSlug);
-    const deducted = Math.min(state.credits, Math.max(0, amount));
-    state.credits = Math.max(0, state.credits - deducted);
-    return {
-      remaining: state.credits,
-      deducted,
-      reason,
-    };
-  }
-
-  public addCredits(
-    amount: number,
-    reason: string,
-    tenantSlug = "default",
-    context?: {
-      accountId?: string;
-      runtimeLinked?: boolean;
-      sourceApp?: string;
-      sourceVertical?: string;
-      boundApp?: string;
-    }
-  ): { remaining: number; added: number; reason: string } {
-    const accountId = this.resolveAccountId(tenantSlug, context);
-    if (accountId) {
-      const current = this.resolveAccountBalance(accountId);
-      const added = Math.max(0, amount);
-      const remaining = current + added;
-      this.accountPools.set(accountId, remaining);
-      return { remaining, added, reason };
-    }
-    if (this.isRuntimeTenant(tenantSlug, context)) {
-      const current = this.getCommonPoolCredits();
-      const added = Math.max(0, amount);
-      const remaining = current + added;
-      return { remaining, added, reason };
-    }
-    const state = this.stateFor(tenantSlug);
-    const added = Math.max(0, amount);
-    state.credits += added;
-    return {
-      remaining: state.credits,
-      added,
-      reason,
-    };
-  }
-
-  public getConnectors(tenantSlug = "default"): MarketplaceConnector[] {
-    return this.clone(this.stateFor(tenantSlug).connectors);
-  }
-
-  public getWorkforceCatalog(tenantSlug = "default"): MarketplaceWorkforceItem[] {
-    return this.clone(this.stateFor(tenantSlug).workforce);
-  }
-
   public getPlans(
     tenantSlug = "default",
     context?: {
@@ -1066,57 +679,6 @@ export class MarketplaceService {
     };
     state.auditLogs.unshift(newLog);
     return newLog;
-  }
-
-  public toggleConnector(id: string, isSubscribed: boolean, tenantSlug = "default"): MarketplaceConnector {
-    const conn = this.stateFor(tenantSlug).connectors.find((c) => c.id === id);
-    if (!conn) throw new Error(`Connector ${id} not found`);
-    conn.isSubscribed = isSubscribed;
-    conn.status = isSubscribed ? "active" : "available";
-    return { ...conn };
-  }
-
-  public hireWorkforceAgent(id: string, tenantSlug = "default"): MarketplaceWorkforceItem {
-    const item = this.stateFor(tenantSlug).workforce.find((w) => w.id === id);
-    if (!item) throw new Error(`Workforce item ${id} not found`);
-    item.isHired = true;
-
-    // Automatically bind canonical scenario execution and connector assignment for hired workforce agents
-    const cleanTenant = tenantSlug.toLowerCase();
-    const scenarioMap: Record<string, string[]> = {
-      emp_support_lead: ["sc_support_triage", "sc_support_escalation"],
-      emp_incident_analyst: ["sc_support_escalation"],
-      emp_kb_refresh: ["sc_support_sweep"],
-    };
-    const scenarios = scenarioMap[id] || ["sc_support_triage"];
-    for (const scId of scenarios) {
-      acquireScenarioForTenant(cleanTenant, scId, {
-        dispatcherId: `wf_disp_${id}_${cleanTenant}`,
-        assignedConnectors: [`conn_${cleanTenant}_default`],
-      });
-    }
-
-    const state = this.stateFor(tenantSlug);
-    const existingAssignment = state.connectorAssignments.find((a) => a.employeeId === id);
-    if (!existingAssignment) {
-      state.connectorAssignments.push({
-        id: `asgn_${id}_${Date.now()}`,
-        connectionId: `conn_${cleanTenant}_default`,
-        connectorKey: "orderv8",
-        employeeId: id,
-        employeeName: item.name,
-        grantedCapabilities: ["order.lookup", "shipping.track", "return.initiate"],
-        status: "active",
-        assignedAt: new Date().toISOString(),
-      });
-    }
-
-    return { ...item };
-  }
-
-  public isAgentHired(id: string, tenantSlug = "default"): boolean {
-    const item = this.stateFor(tenantSlug).workforce.find((w) => w.id === id);
-    return Boolean(item?.isHired);
   }
 
   public selectPlan(
@@ -1184,7 +746,9 @@ export class MarketplaceService {
 
   public updateSettings(updates: Partial<TenantSettingConfig>, tenantSlug = "default"): TenantSettingConfig {
     const state = this.stateFor(tenantSlug);
-    state.settings = { ...state.settings, ...updates };
+    // Support calls no model provider and holds no provider or gateway key: those fields are never stored.
+    const { byomApiKey: _byomKey, embeddingApiKey: _embeddingKey, forgeGwApiKey: _forgeKey, ...safe } = updates ?? {};
+    state.settings = { ...state.settings, ...safe };
     return { ...state.settings };
   }
 
@@ -1234,70 +798,6 @@ export class MarketplaceService {
       }
       return { assigned: true, assignment: this.clone(newAssignment) };
     }
-  }
-
-  // Canonical Employee 3-Step Onboarding Methods (Voice -> Connections -> Review & Activate)
-  public getEmployeeOnboarding(employeeId: string, tenantSlug = "default"): EmployeeOnboardingState {
-    const state = this.stateFor(tenantSlug);
-    const existing = state.employeeOnboarding[employeeId];
-    if (existing) return this.clone(existing);
-
-    const initial: EmployeeOnboardingState = {
-      employeeId,
-      currentStep: "voice",
-      voice: {
-        enabled: false,
-        mode: "managed_v8",
-        monthlyPriceUsd: 59,
-        includedMinutes: 100,
-        overflowCreditsPerMin: 90,
-        consentGiven: false,
-      },
-      assignments: {},
-      review: {
-        billingVerified: false,
-        paidInvoiceConfirmed: false,
-        serviceReady: false,
-        termsAccepted: false,
-      },
-    };
-    state.employeeOnboarding[employeeId] = initial;
-    return this.clone(initial);
-  }
-
-  public updateEmployeeOnboarding(
-    employeeId: string,
-    updates: Partial<EmployeeOnboardingState>,
-    tenantSlug = "default"
-  ): EmployeeOnboardingState {
-    const state = this.stateFor(tenantSlug);
-    const current = this.getEmployeeOnboarding(employeeId, tenantSlug);
-    const merged: EmployeeOnboardingState = {
-      ...current,
-      ...updates,
-      voice: { ...current.voice, ...(updates.voice || {}) },
-      assignments: { ...current.assignments, ...(updates.assignments || {}) },
-      review: { ...current.review, ...(updates.review || {}) },
-    };
-    state.employeeOnboarding[employeeId] = merged;
-    return this.clone(merged);
-  }
-
-  public activateEmployee(employeeId: string, tenantSlug = "default"): EmployeeOnboardingState {
-    const state = this.stateFor(tenantSlug);
-    const current = this.getEmployeeOnboarding(employeeId, tenantSlug);
-    current.review.billingVerified = true;
-    current.review.paidInvoiceConfirmed = true;
-    current.review.serviceReady = true;
-    current.review.termsAccepted = true;
-    current.review.activatedAt = new Date().toISOString();
-    state.employeeOnboarding[employeeId] = current;
-
-    const emp = state.workforce.find((w) => w.id === employeeId);
-    if (emp) {
-      emp.isHired = true;
-    }
-    return this.clone(current);
   }
 }
 

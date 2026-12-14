@@ -12,7 +12,6 @@ import { admitAgenticTurn, getThreadTurnHistory, clearConversationStoreForTestin
 import { saveScenarioConfig, getScenarioConfig, startScenarioRun, clearScenarioStoreForTesting } from '@/lib/platform/scenarios';
 import { createInMemoryDomainOutboxStore, validateOlgReceipt, sanitizeDomainEventPayload } from '@/lib/platform/event-outbox';
 import { normalizeRuntimeWorkspaceView } from '@/lib/service-app/runtime-workspace-view';
-import { dispatchAgenticTurn } from '@/lib/chat/agenticos-chat-client';
 import { safeEmitSignal } from '@/lib/signals/signal-agent';
 import { otpStore } from '@/lib/auth/otp-store';
 import { tenantSignupRegistry, TenantRegistryUnavailableError } from '@/lib/auth/tenant-signup-registry';
@@ -146,15 +145,15 @@ it('U3: select_plan does not refill zero account balance for customer tenant wit
   expect(marketplaceService.getCredits('tenant-a', context)).toBe(0);
 });
 
-it('U3: duplicate debit retries settle once using idempotencyKey', async () => {
+it('U3: Support never debits the shared pool itself; Forge Gateway meters', async () => {
   const context = { accountId: 'acct-a', runtimeLinked: true };
   marketplaceService.setCredits(100, 'tenant-a', context);
   const body = { action: 'deduct_credits', amount: 10, idempotencyKey: randomUUID() };
   const first = await marketplace(tenantRequest('tenant-a', body));
   const second = await marketplace(tenantRequest('tenant-a', body));
-  expect(first.status).toBe(200);
-  expect(second.status).toBe(200);
-  expect(marketplaceService.getCredits('tenant-a', context)).toBe(90);
+  expect(first.status).toBe(403);
+  expect(second.status).toBe(403);
+  expect(marketplaceService.getCredits('tenant-a', context)).toBe(100);
 });
 
 // U4: Conversation / AgenticOS Chat
@@ -175,22 +174,6 @@ it('U4: foreign tenant cannot append to existing private thread', () => {
   expect(history.turns?.map(t => t.tenantSlug)).toEqual(['tenant-a']);
 });
 
-it('U4: dispatchAgenticTurn passes clientTurnId and instanceId in request body', async () => {
-  let body: any;
-  await dispatchAgenticTurn(
-    { tenantSlug: 'tenant-a', tenantId: 'canonical-a', prompt: 'synthetic', clientTurnId: 'turn-123', instanceId: 'inst-123' },
-    {
-      env: { SERVICEV8_RUNTIME_URL: 'https://runtime.example.test' },
-      fetchImpl: async (_u, init) => {
-        body = JSON.parse(String(init?.body));
-        return Response.json({ turnId: 't', threadId: 'h' });
-      },
-    }
-  );
-  expect(body.clientTurnId).toBe('turn-123');
-  expect(body.instanceId).toBe('inst-123');
-  expect(body.recipientId).toBe('support_lead');
-});
 
 // U5: Scenarios
 it('U5: foreign tenant cannot overwrite scenario configuration by ID', () => {

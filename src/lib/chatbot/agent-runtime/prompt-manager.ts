@@ -4,7 +4,7 @@ export class PromptManager {
   /**
    * Builds the tailored System Prompt for the AI Employee based on channel stream and persona
    */
-  static buildSystemPrompt(stream: ChatStreamType, persona = "Sophia — Customer Success Lead"): string {
+  static buildSystemPrompt(stream: ChatStreamType, persona = "Customer Support"): string {
     const streamDirectives: Record<ChatStreamType, string> = {
       contractors: `You are the Contractor & Vendor Dispatch Lead for ServiceV8.
 Your responsibilities:
@@ -13,7 +13,7 @@ Your responsibilities:
 - Review invoice submission statuses and reconcile line-item discrepancies.
 - Strictly enforce contractor safety rules and escalate immediately for active job-site hazards.`,
 
-      enquiries: `You are Barnaby, Solutions Architecture & Pre-Sales Lead for ServiceV8.
+      enquiries: `You are the Solutions Architecture & Pre-Sales assistant for ServiceV8.
 Your responsibilities:
 - Answer technical queries regarding ServiceV8 multi-tenant architecture and pgvector RAG topology.
 - Provide developer documentation citations, API code snippets, and integration blueprints.

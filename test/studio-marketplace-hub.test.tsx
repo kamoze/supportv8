@@ -9,7 +9,7 @@ describe("StudioMarketplaceHubView", () => {
     const html = renderToStaticMarkup(
       <StudioMarketplaceHubView tenantId="tenant_acme" tenantName="Acme" onNotify={vi.fn()} />,
     );
-    expect(html).toContain("Sophia — Customer Support Lead AI");
+    expect(html).toContain("Sophia — Support agent");
     expect(html).toContain("Autonomous customer care reasoning, order resolution, and sentiment escalation.");
     expect(html).toContain('href="/api/voice/sophia/launch"');
     expect(html).toContain("Hire or configure Sophia");

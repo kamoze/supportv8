@@ -514,7 +514,7 @@ export interface ChatWorkflowConfig {
   description: string;
   intakeFields: PreChatIntakeField[];
   defaultAssignedGroupId: string;
-  defaultAiEmployeeId: string;
+  defaultAiEmployeeId?: string;
   autoEscalateKeywords: string[];
 }
 
@@ -586,17 +586,6 @@ export interface AiChatGuardrailConfig {
   enableRAGGrounding: boolean;
 }
 
-export const DEFAULT_RAG_ASSISTANT = {
-  id: "emp_rag_intelligence",
-  name: "SupportV8 RAG Intelligence",
-  role: "Knowledge Retrieval & Vector Copilot",
-  level: "copilot",
-  status: "active",
-  autonomyLevel: "L2 Assisted",
-  avatarUrl: "/avatars/beaver-curator.jpg",
-  isHired: false,
-  hired: false
-};
 
 export type CustomerTier = "standard" | "premium" | "enterprise" | "vip";
 

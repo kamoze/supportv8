@@ -68,7 +68,7 @@ describe("portrait files", () => {
   });
 
   it("keeps the old fallbacks out of the UI", () => {
-    for (const file of ["GovernanceAuditLogsView.tsx", "dashboard/WorkforceDirectoryView.tsx", "AskWorkspaceView.tsx", "dashboard/WorkAssignModal.tsx", "KnowledgeGraphCanvas.tsx", "dashboard/VoiceProvisionModal.tsx", "dashboard/VoiceAgentEditModal.tsx", "dashboard/VoiceOperationsView.tsx", "WorkforceApprovalsView.tsx"]) {
+    for (const file of ["GovernanceAuditLogsView.tsx", "dashboard/WorkforceDirectoryView.tsx", "KnowledgeGraphCanvas.tsx", "dashboard/VoiceProvisionModal.tsx", "dashboard/VoiceAgentEditModal.tsx", "dashboard/VoiceOperationsView.tsx", "WorkforceApprovalsView.tsx"]) {
       const text = readFileSync(join(root, "src/components/views", file), "utf8");
       expect(text, file).not.toMatch(/\/avatars\/beaver-[a-z]+\.jpg/);
       // WorkforceApprovalsView shows no portrait; its sample rows only lost their stock avatar URLs.

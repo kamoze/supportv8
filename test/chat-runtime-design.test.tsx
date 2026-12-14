@@ -7,9 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatMessage, PlainChatText } from "@/components/chat-ui/ChatMessage";
 import { ChatTranscript, FOLLOW_THRESHOLD_PX, isNearBottom } from "@/components/chat-ui/ChatTranscript";
 import { FormattedChatMessage } from "@/components/chat-ui/FormattedChatMessage";
-import { handleChatComposerKeyDown } from "@/components/chat-ui/composer-keys";
-import { AskWorkspaceView } from "@/components/views/AskWorkspaceView";
-import { CopilotConsoleModal } from "@/components/views/dashboard/CopilotConsoleModal";
 import { SupportChatWidget } from "@/components/chat/SupportChatWidget";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -104,102 +101,10 @@ describe("transcript", () => {
   });
 });
 
-describe("composer keys", () => {
-  const event = (init: { key: string; shiftKey?: boolean; isComposing?: boolean }) => {
-    const preventDefault = vi.fn();
-    return { key: init.key, shiftKey: !!init.shiftKey, preventDefault, nativeEvent: { isComposing: !!init.isComposing } } as any;
-  };
-  it("sends on Enter, keeps Shift+Enter and IME composition for the text, and never sends while pending", () => {
-    const send = vi.fn();
-    handleChatComposerKeyDown(event({ key: "Enter" }), send);
-    expect(send).toHaveBeenCalledTimes(1);
-    handleChatComposerKeyDown(event({ key: "Enter", shiftKey: true }), send);
-    handleChatComposerKeyDown(event({ key: "Enter", isComposing: true }), send);
-    expect(send).toHaveBeenCalledTimes(1);
-    const pending = event({ key: "Enter" });
-    handleChatComposerKeyDown(pending, send, true);
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(pending.preventDefault).toHaveBeenCalled();
-  });
-});
 
 // Portrait resolution and files: test/portraits-canonical.test.tsx.
 
-describe("AgenticOS chat (AskWorkspaceView)", () => {
-  const employee = { id: "emp_support_lead", name: "Sophia — Support Intelligence Lead", role: "Senior Support Employee", level: "ai_employee", autonomyLevel: "high" };
-  const view = (props: Partial<React.ComponentProps<typeof AskWorkspaceView>>) => (
-    <AskWorkspaceView workforce={[employee]} selectedEmployeeId="emp_support_lead" onSelectEmployee={vi.fn()} messages={[]} onSendMessage={vi.fn()} onClearChat={vi.fn()} onChatAction={vi.fn()} loading={false} {...props} />
-  );
 
-  it("names the recipient in the header and the To: summary, and attributes You and the employee", () => {
-    const c = mount(view({ messages: [
-      { id: "u1", role: "user", content: "Status?", timestamp: "09:00" },
-      { id: "a1", role: "assistant", content: "**All clear**", employeeId: "emp_support_lead", employeeName: "Sophia — Support Intelligence Lead", employeeRole: "Senior Support Employee", timestamp: "09:01" },
-      { id: "s1", role: "system", content: "Switched persona", timestamp: "09:02" },
-    ] }));
-    expect(c.querySelector('[data-testid="chat-room-heading"]')!.textContent).toBe("Speak with Sophia");
-    expect(c.querySelector(".chat-recipient-summary")!.textContent).toBe("To: Sophia");
-    expect(c.querySelector("label[for='ask-chat-message']")!.textContent).toBe("Message your AI team");
-    const log = c.querySelector('[role="log"]')!;
-    expect(log.querySelector(".chat-bubble.user .chat-author-name")!.textContent).toBe("You");
-    expect(log.querySelector(".chat-bubble.assistant .chat-author-name")!.textContent).toBe("Sophia");
-    expect(log.querySelector(".chat-bubble.assistant img")!.getAttribute("alt")).toBe("");
-    expect(log.querySelector(".chat-bubble.system")).not.toBeNull();
-    // Roster rows: 40px portrait, name and muted role.
-    const row = c.querySelector(".chat-person[aria-pressed='true']")!;
-    expect(row.querySelector("img")!.getAttribute("width")).toBe("40");
-    expect(row.textContent).toContain("Senior Support Employee");
-  });
-
-  it("sends on Enter, keeps the draft read-only while pending, clears it on success", async () => {
-    let resolve!: (v: boolean) => void;
-    const onSendMessage = vi.fn(() => new Promise<boolean>((r) => { resolve = r; }));
-    const c = mount(view({ onSendMessage }));
-    const textarea = c.querySelector("textarea")!;
-    type(textarea, "Line one");
-    key(textarea, { key: "Enter", shiftKey: true });
-    expect(onSendMessage).not.toHaveBeenCalled();
-    key(textarea, { key: "Enter" });
-    expect(onSendMessage).toHaveBeenCalledWith("Line one");
-    await flush();
-    expect(textarea.readOnly).toBe(true);
-    expect(textarea.value).toBe("Line one");
-    expect(c.querySelector(".chat-recipient-summary")!.textContent).toBe("Sending to Sophia…");
-    expect(c.querySelector(".chat-pending")!.getAttribute("role")).toBe("status");
-    await act(async () => { resolve(true); });
-    await flush();
-    expect(textarea.readOnly).toBe(false);
-    expect(textarea.value).toBe("");
-  });
-
-  it("keeps the draft and shows the error beside it when no reply arrives", async () => {
-    const c = mount(view({ onSendMessage: vi.fn(async () => false) }));
-    const textarea = c.querySelector("textarea")!;
-    type(textarea, "Will this fail?");
-    key(textarea, { key: "Enter" });
-    await flush();
-    expect(textarea.value).toBe("Will this fail?");
-    expect(textarea.getAttribute("aria-invalid")).toBe("true");
-    expect(c.querySelector(".chat-compose-error[role='alert']")!.textContent).toContain("Your draft is still here");
-  });
-});
-
-describe("Workforce Chat console (CopilotConsoleModal)", () => {
-  it("is read-only while a reply is pending and keeps the draft on failure", async () => {
-    const handleAskChat = vi.fn(async () => false);
-    const props = { chatMessages: [], handleChatAction: vi.fn(), handleClearChat: vi.fn(), handleSelectEmployee: vi.fn(), selectedEmployeeId: "", setChatQuery: vi.fn(), setIsChatOpen: vi.fn(), setShowModalPrompts: vi.fn(), showModalPrompts: false, workforce: [] };
-    const pending = mount(<CopilotConsoleModal {...props} chatLoading chatQuery="draft" handleAskChat={handleAskChat} />);
-    expect(pending.querySelector("textarea")!.readOnly).toBe(true);
-    expect(pending.querySelector('[data-testid="chat-room-heading"]')!.textContent).toBe("Speak with SupportV8 RAG Intelligence");
-    document.body.innerHTML = "";
-    const c = mount(<CopilotConsoleModal {...props} chatLoading={false} chatQuery="draft" handleAskChat={handleAskChat} />);
-    key(c.querySelector("textarea")!, { key: "Enter" });
-    await flush();
-    expect(handleAskChat).toHaveBeenCalled();
-    expect(props.setChatQuery).not.toHaveBeenCalledWith("");
-    expect(c.querySelector(".chat-compose-error")!.textContent).toContain("Your draft is still here");
-  });
-});
 
 describe("customer chat widget", () => {
   const storage = new Map<string, string>();
@@ -235,7 +140,10 @@ describe("customer chat widget", () => {
     await openWidget();
     const textarea = document.body.querySelector("#support-widget-message") as HTMLTextAreaElement;
     type(textarea, "My order is late");
+    // No keyboard shortcut sends (owner rule): Enter adds a line; only the Send button sends.
     key(textarea, { key: "Enter" });
+    expect(textarea.readOnly).toBe(false);
+    act(() => { (document.body.querySelector('button[aria-label="Send message"]') as HTMLButtonElement).click(); });
     await flush();
     expect(textarea.readOnly).toBe(true);
     expect(textarea.value).toBe("My order is late");
@@ -256,9 +164,10 @@ describe("operator workdesk conversation", () => {
     expect(view).toMatch(/kind="user"\s+author=\{!msg.senderName \|\| msg.senderName === operatorName \? "You" : msg.senderName\}/);
     expect(view).toContain('portrait={isAi ? { name: msg.senderName || "", src: (msg as { senderAvatar?: string }).senderAvatar } : null}');
   });
-  it("keeps the live reply draft on failure and sends on Enter only on the chat channel", () => {
+  it("keeps the live reply draft on failure and sends only from the Send button", () => {
     expect(view).toContain('setLiveReplyError("Your reply was not sent. Your draft is still here; try again.")');
-    expect(view).toContain('if (commChannel === "chat") handleChatComposerKeyDown(e, () => void sendLiveReply(), isSendingOperatorReply);');
+    expect(view).not.toContain("handleChatComposerKeyDown");
+    expect(view).not.toContain("Enter to send");
     expect(view).toContain("readOnly={isSendingOperatorReply}");
   });
 });

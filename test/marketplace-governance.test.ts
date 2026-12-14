@@ -2,63 +2,37 @@ import { describe, it, expect } from "vitest";
 import { marketplaceService } from "../src/lib/services/marketplace-service";
 
 describe("Marketplace & Governance Suite", () => {
+  it("keeps no local connector or employee catalog, and cannot move credits", () => {
+    for (const removed of ["getConnectors", "getWorkforceCatalog", "hireWorkforceAgent", "isAgentHired", "toggleConnector", "deductCredits", "addCredits"]) {
+      expect(removed in marketplaceService).toBe(false);
+    }
+  });
+
   it("starts a customer tenant with no plan, credits, subscriptions, hires, or members", () => {
     const tenant = `clean-market-${Date.now()}`;
     expect(marketplaceService.getCredits(tenant)).toBe(0);
     expect(marketplaceService.getPlans(tenant).some((plan) => plan.isCurrent)).toBe(false);
-    expect(marketplaceService.getConnectors(tenant).some((connector) => connector.isSubscribed)).toBe(false);
-    expect(marketplaceService.getWorkforceCatalog(tenant).some((employee) => employee.isHired)).toBe(false);
     expect(marketplaceService.getMembers(tenant)).toEqual([]);
   });
 
   it("starts the unresolved default tenant empty like any other workspace", () => {
     expect(marketplaceService.getCredits("default")).toBe(0);
     expect(marketplaceService.getPlans("default").some((plan) => plan.isCurrent)).toBe(false);
-    expect(marketplaceService.getConnectors("default").some((connector) => connector.isSubscribed)).toBe(false);
-    expect(marketplaceService.getWorkforceCatalog("default").some((employee) => employee.isHired)).toBe(false);
     expect(marketplaceService.getMembers("default")).toEqual([]);
   });
 
   it("keeps marketplace mutations isolated to one tenant", () => {
     const alpha = `market-alpha-${Date.now()}`;
     const beta = `market-beta-${Date.now()}`;
-    marketplaceService.addCredits(500, "test", alpha);
-    marketplaceService.hireWorkforceAgent("emp_support_lead", alpha);
+    marketplaceService.setCredits(500, alpha);
     marketplaceService.selectPlan("plan_growth", alpha);
 
     expect(marketplaceService.getCredits(alpha)).toBe(500);
     expect(marketplaceService.getCredits(beta)).toBe(0);
-    expect(marketplaceService.getWorkforceCatalog(beta).some((employee) => employee.isHired)).toBe(false);
     expect(marketplaceService.getPlans(beta).some((plan) => plan.isCurrent)).toBe(false);
   });
 
-  it("should list all available connectors and support 1-click subscription", () => {
-    const connectors = marketplaceService.getConnectors();
-    expect(connectors.length).toBeGreaterThanOrEqual(8);
 
-    const zendesk = connectors.find((c) => c.id === "conn_zendesk");
-    expect(zendesk).toBeDefined();
-    expect(zendesk?.isSubscribed).toBe(false);
-    expect(zendesk?.status).toBe("available");
-    expect(zendesk?.eventsPerDay).toBe(0);
-    expect(zendesk?.endpointUrl).toBeUndefined();
-
-    const salesforce = marketplaceService.toggleConnector("conn_salesforce", true);
-    expect(salesforce.isSubscribed).toBe(true);
-    expect(salesforce.status).toBe("active");
-  });
-
-  it("should allow hiring specialized AI Employees & Interns", () => {
-    const workforce = marketplaceService.getWorkforceCatalog();
-    expect(workforce.length).toBeGreaterThanOrEqual(6);
-
-    const eleanor = workforce.find((w) => w.id === "emp_compliance_officer");
-    expect(eleanor).toBeDefined();
-
-    const hired = marketplaceService.hireWorkforceAgent("emp_compliance_officer");
-    expect(hired.isHired).toBe(true);
-    expect(hired.avatarUrl).toContain("beaver-eleanor.jpg");
-  });
 
   it("should switch subscription tiers between Starter, Growth, Scale, and Enterprise", () => {
     const plans = marketplaceService.getPlans();

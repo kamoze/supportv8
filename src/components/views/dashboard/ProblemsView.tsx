@@ -139,7 +139,7 @@ export function ProblemsView({
                       <span>Terminal Operations</span>
                     </div>
                     <p className="text-[11px] text-[#B4C2D0] leading-relaxed">
-                      SRE AI Employees (Barnaby) and operators trigger failover circuit breakers, launch proactive broadcasts, or 1-click mass-resolve all linked cases.
+                      AI employees and operators trigger failover circuit breakers, launch proactive broadcasts, or 1-click mass-resolve all linked cases.
                     </p>
                     <div className="text-[10px] font-mono text-[#6B7C8D]">Actions: Broadcast • Escalate • Mass Resolve</div>
                   </div>

@@ -34,6 +34,7 @@ export async function POST(req: NextRequest) {
       const provisioningReq: VoiceProvisioningRequest = {
         tenantId: ctx.tenantId,
         employeeId: body.employeeId,
+        employeeName: typeof body.employeeName === "string" ? body.employeeName.slice(0, 120) : undefined,
         provider: body.provider || "vapi",
         phoneNumber: body.phoneNumber,
         phoneMode: body.phoneMode,

@@ -1,0 +1,4 @@
+@kamoze/servicev8-agenticos-chat 0.2.0
+source kamoze/servicev8-agentic-runtime@ccb75e65f88a30876081ef26ae5533841c3ab692 packages/agenticos-chat
+sha256 79b2487bcc98a823c7c3956d1a7cf232e6b728480f7f767ddc60a3a98254a791 agenticos-chat.js
+sha256 a1e556218c7bc61c9d5717fa493ea6bdcd32ef3be3d336c80a841ea954a6d8c3 agenticos-chat.css

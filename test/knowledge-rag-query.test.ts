@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { RagIngestionService } from "@/lib/services/rag-ingestion-service";
 import { POST as queryPost } from "@/app/api/knowledge/query/route";
-import { POST as chatPost } from "@/app/api/chat/route";
 import { NextRequest } from "next/server";
 
 describe("SupportV8 RAG Semantic Retrieval & Query Engine", () => {
@@ -62,28 +61,4 @@ describe("SupportV8 RAG Semantic Retrieval & Query Engine", () => {
     expect(json.data.results[0].content).toContain("Ticket Resolution");
   });
 
-  it("handles POST /api/chat with employeeId 'emp_rag_intelligence' for runtime tenant", async () => {
-    const req = new NextRequest("https://runtime-acceptance.support.servicev8.com/api/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-tenant-slug": "runtime-acceptance",
-      },
-      body: JSON.stringify({
-        query: "Want to check on your inventory",
-        employeeId: "emp_rag_intelligence",
-      }),
-    });
-
-    const res = await chatPost(req);
-    const json = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(json.success).toBe(true);
-    expect(json.data.employeeId).toBe("emp_rag_intelligence");
-    expect(json.data.employeeName).toBe("SupportV8 RAG Intelligence");
-    expect(json.data.runtime).toBe("pgvector_rag");
-    expect(json.data.answer).toContain("Based on semantic retrieval from the SupportV8 Knowledge Base");
-    expect(json.data.citations.length).toBeGreaterThanOrEqual(1);
-  });
 });

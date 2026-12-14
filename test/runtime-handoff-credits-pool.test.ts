@@ -124,8 +124,10 @@ describe("Runtime Handoff Common Pool Credits", () => {
     });
     const deductRes = await postCredits(deductReq);
     const deductData = await deductRes.json();
-    expect(deductData.success).toBe(true);
-    expect(deductData.data.remaining).toBe(4700);
+    // Support never debits the pool itself; Forge Gateway meters the work and the pool reflects its balance.
+    expect(deductRes.status).toBe(403);
+    expect(deductData.success).toBe(false);
+    marketplaceService.setCredits(4700, domainA, { accountId, runtimeLinked: true });
 
     // Switch auth to workspace B under SAME account
     auth.mockResolvedValue({
@@ -198,7 +200,7 @@ describe("Runtime Handoff Common Pool Credits", () => {
     });
 
     vi.stubEnv("FORGE_GATEWAY_URL", "https://forge.test");
-    vi.stubEnv("FORGE_GATEWAY_TOKEN", "test-token");
+    vi.stubEnv("FORGE_BILLING_TOKEN", "test-token");
 
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -232,7 +234,7 @@ describe("Runtime Handoff Common Pool Credits", () => {
     });
 
     vi.stubEnv("FORGE_GATEWAY_URL", "https://forge.test");
-    vi.stubEnv("FORGE_GATEWAY_TOKEN", "test-token");
+    vi.stubEnv("FORGE_BILLING_TOKEN", "test-token");
 
     // 1. Sync with active "growth" tier without an explicit credits.available -> strictly 0, NEVER fabricate 27,500
     let fetchMock = vi.fn().mockResolvedValue({
@@ -297,7 +299,7 @@ describe("Runtime Handoff Common Pool Credits", () => {
     });
 
     vi.stubEnv("FORGE_GATEWAY_URL", "https://forge.test");
-    vi.stubEnv("FORGE_GATEWAY_TOKEN", "test-token");
+    vi.stubEnv("FORGE_BILLING_TOKEN", "test-token");
 
     const fetchMock = vi.fn().mockRejectedValue(new Error("Network connection refused"));
     vi.stubGlobal("fetch", fetchMock);
@@ -329,11 +331,11 @@ describe("Runtime Handoff Common Pool Credits", () => {
     expect(marketplaceService.getCredits(domain)).toBe(5000);
     expect(marketplaceService.getCredits(workspaceId)).toBe(5000);
 
-    marketplaceService.deductCredits(400, "deduct via domain", domain);
+    marketplaceService.setCredits(4600, domain);
     expect(marketplaceService.getCredits(domain)).toBe(4600);
     expect(marketplaceService.getCredits(workspaceId)).toBe(4600);
 
-    marketplaceService.addCredits(100, "topup via workspaceId", workspaceId);
+    marketplaceService.setCredits(4700, workspaceId);
     expect(marketplaceService.getCredits(domain)).toBe(4700);
     expect(marketplaceService.getCredits(workspaceId)).toBe(4700);
   });

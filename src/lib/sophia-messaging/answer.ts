@@ -14,7 +14,7 @@ export const SOPHIA_UNAVAILABLE_TEXT = "Sorry, I couldn't answer just now. Pleas
 
 export const SOPHIA_ANSWER_MAX_CHARS = 3_500;
 
-/** The in-app chat's instructions for Sophia (src/app/api/chat/route.ts), with the untrusted-data and plain-text rules. */
+/** The in-app chat's instructions for Sophia (also used by the shared AgenticOS chat, src/lib/agenticos-chat/handler.ts), with the untrusted-data and plain-text rules. */
 export const SOPHIA_SYSTEM_PROMPT = [
   'You are Sophia, the Support Intelligence Lead in ServiceV8 Support. A colleague has asked you a question.',
   'Answer only from the TENANT_CONTEXT in the DATA section. That data was read for this colleague and is everything you know. Never infer data from another workspace.',

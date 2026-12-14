@@ -82,7 +82,6 @@ export const DEFAULT_CHAT_WORKFLOWS: Record<ChatStreamType, ChatWorkflowConfig> 
       },
     ],
     defaultAssignedGroupId: "group_contractors",
-    defaultAiEmployeeId: "emp_support_lead",
     autoEscalateKeywords: ["hazard", "injury", "lawsuit", "stop work", "lien", "emergency"],
   },
 
@@ -142,7 +141,6 @@ export const DEFAULT_CHAT_WORKFLOWS: Record<ChatStreamType, ChatWorkflowConfig> 
       },
     ],
     defaultAssignedGroupId: "group_enquiries",
-    defaultAiEmployeeId: "emp_kb_refresh",
     autoEscalateKeywords: ["rfp", "custom pricing", "enterprise security", "procurement", "dpa"],
   },
 
@@ -210,7 +208,6 @@ export const DEFAULT_CHAT_WORKFLOWS: Record<ChatStreamType, ChatWorkflowConfig> 
       },
     ],
     defaultAssignedGroupId: "group_support",
-    defaultAiEmployeeId: "emp_kb_refresh",
     autoEscalateKeywords: ["outage", "chargeback", "cancel subscription", "talk to human", "fraud"],
   },
 };

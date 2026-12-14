@@ -43,6 +43,8 @@ export interface VoicePhoneConfig {
 export interface VoiceProvisioningRequest {
   tenantId: string;
   employeeId: string;
+  /** The employee's name as Registry holds it (the caller reads it from GET /api/workforce). */
+  employeeName?: string;
   provider: VoiceProvider;
   phoneNumber: string;
   phoneMode?: "vapi_managed" | "vapi_existing" | "twilio_sip";

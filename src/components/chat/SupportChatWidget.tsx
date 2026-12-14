@@ -51,7 +51,6 @@ import { ChatMessage as ChatMessageView, PlainChatText } from "@/components/chat
 import { ChatTranscript } from "@/components/chat-ui/ChatTranscript";
 import { EmployeeAvatar } from "@/components/chat-ui/EmployeeAvatar";
 import { FormattedChatMessage } from "@/components/chat-ui/FormattedChatMessage";
-import { handleChatComposerKeyDown } from "@/components/chat-ui/composer-keys";
 
 interface SupportChatWidgetProps {
   tenantSlug?: string;
@@ -115,7 +114,7 @@ function createClientChatSession(
   intakeData?: Record<string, string>,
   tenantName?: string,
 ): CustomerChatSession {
-  const assignedTo = tenantName ? `${tenantName} Support` : "Sophia — Customer Success";
+  const assignedTo = tenantName ? `${tenantName} Support` : "Support";
   return {
     id: `sess_client_${crypto.randomUUID().replace(/-/g, "")}`,
     tenantDomain: tenantKey || "default",
@@ -128,7 +127,7 @@ function createClientChatSession(
       ...(intakeData || {}),
     },
     assignedType: "ai",
-    assignedId: "emp_support_lead",
+    assignedId: "support",
     assignedName: assignedTo,
     assignedTo,
     status: "active",
@@ -857,20 +856,31 @@ export function SupportChatWidget({
                       </label>
 
                       {field.type === "select" ? (
-                        <select
-                          value={formData[field.name] || ""}
-                          onChange={(e) => handleInputChange(field.name, e.target.value)}
-                          className={`w-full bg-[#141C26] border rounded-xl px-3 py-2.5 text-sm sm:text-xs text-[#EAF1F8] focus:outline-none focus:border-[var(--chat-brand)] ${
-                            formErrors[field.name] ? "border-[#E5484D]" : "border-[var(--line)]"
-                          }`}
+                        // Buttons, never a dropdown (owner rule): one button per option, the chosen one pressed.
+                        <div
+                          role="group"
+                          aria-label={field.label}
+                          className={`flex flex-wrap gap-1.5 rounded-xl ${formErrors[field.name] ? "ring-1 ring-[#E5484D]" : ""}`}
                         >
-                          <option value="">-- Select an option --</option>
-                          {field.options?.map((opt, i) => (
-                            <option key={i} value={opt} className="bg-[#141C26]">
-                              {opt}
-                            </option>
-                          ))}
-                        </select>
+                          {field.options?.map((opt, i) => {
+                            const chosen = formData[field.name] === opt;
+                            return (
+                              <button
+                                key={i}
+                                type="button"
+                                aria-pressed={chosen}
+                                onClick={() => handleInputChange(field.name, opt)}
+                                className={`px-3 py-2 rounded-xl border text-sm sm:text-xs cursor-pointer ${
+                                  chosen
+                                    ? "bg-[var(--chat-brand)] text-[var(--chat-on-brand)] border-[var(--chat-brand)]"
+                                    : "bg-[#141C26] text-[#EAF1F8] border-[var(--line)]"
+                                }`}
+                              >
+                                {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
                       ) : field.type === "textarea" ? (
                         <textarea
                           rows={3}
@@ -1021,7 +1031,7 @@ export function SupportChatWidget({
                 {isTyping && <p className="chat-pending" role="status">Sending your message securely…</p>}
               </ChatTranscript>
 
-              {/* Composer: label, Enter/Shift+Enter, read-only while sending, draft kept on error */}
+              {/* Composer: label, the Send button only (no keyboard shortcut), read-only while sending, draft kept on error */}
               <div className="chat-compose compact chat-widget-compose shrink-0 pb-[max(env(safe-area-inset-bottom),12px)] sm:pb-3">
                 <form onSubmit={handleSendMessage}>
                   <label htmlFor="support-widget-message">Message {tenantName} Support</label>
@@ -1031,10 +1041,9 @@ export function SupportChatWidget({
                       rows={2}
                       value={inputMessage}
                       onChange={(e) => { setInputMessage(e.target.value); if (chatError) setChatError(null); }}
-                      onKeyDown={(e) => handleChatComposerKeyDown(e, () => void handleSendMessage(), sendingDraft)}
                       readOnly={sendingDraft}
                       aria-invalid={chatError ? true : undefined}
-                      aria-describedby={chatError ? "support-widget-error support-widget-help" : "support-widget-help"}
+                      aria-describedby={chatError ? "support-widget-error" : undefined}
                       placeholder="Type a message, ask about PINs, or status..."
                     />
                     <button
@@ -1051,7 +1060,6 @@ export function SupportChatWidget({
                       {chatError}
                     </p>
                   )}
-                  <span id="support-widget-help" className="chat-compose-help">Enter to send; Shift+Enter for a new line.</span>
                 </form>
               </div>
             </div>

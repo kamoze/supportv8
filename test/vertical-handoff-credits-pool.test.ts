@@ -85,10 +85,8 @@ describe("Cross-Vertical Source Handoff & Bound Apps Shared Credit Pool", () => 
       planId: "plan_starter", // 5,000 credits
     });
 
-    // 1. orderv8 performs an action and deducts 500 credits
-    const orderDeduction = marketplaceService.deductCredits(500, "Order fulfillment inference", "orderv8");
-    expect(orderDeduction.deducted).toBe(500);
-    expect(orderDeduction.remaining).toBe(4500);
+    // 1. Forge Gateway meters 500 credits of orderv8 work and reports the pool's new balance
+    marketplaceService.setCredits(4500, "orderv8");
 
     // 2. supportv8 immediately observes the deducted balance
     expect(marketplaceService.getCredits("supportv8")).toBe(4500);
@@ -107,7 +105,7 @@ describe("Cross-Vertical Source Handoff & Bound Apps Shared Credit Pool", () => 
     expect(marketplaceService.getCredits("carev8")).toBe(4500);
 
     // carev8 then spends 300 credits on work that did run
-    expect(marketplaceService.deductCredits(300, "Care appointment inference", "carev8").remaining).toBe(4200);
+    marketplaceService.setCredits(4200, "carev8");
 
     // 4. dominion and servicev8-runtime reflect 4,200 remaining credits
     expect(marketplaceService.getCredits("dominion")).toBe(4200);
@@ -132,7 +130,7 @@ describe("Cross-Vertical Source Handoff & Bound Apps Shared Credit Pool", () => 
     expect(marketplaceService.getCredits("workerv8")).toBe(5000);
 
     // Add 1,200 credits via supportv8
-    marketplaceService.addCredits(1200, "Enterprise top-up", "supportv8", { accountId });
+    marketplaceService.setCredits(6200, "supportv8", { accountId });
 
     expect(marketplaceService.getCredits("growthv8")).toBe(6200);
     expect(marketplaceService.getCredits("workerv8")).toBe(6200);
@@ -200,7 +198,7 @@ describe("Cross-Vertical Source Handoff & Bound Apps Shared Credit Pool", () => 
     expect(marketplaceService.getCredits(domainB)).toBe(27500);
 
     // Deduct 1,000 from account A
-    marketplaceService.deductCredits(1000, "Account A usage", domainA, { accountId: acctA });
+    marketplaceService.setCredits(4000, domainA, { accountId: acctA });
 
     expect(marketplaceService.getCredits(domainA)).toBe(4000);
     expect(marketplaceService.getCredits(domainB)).toBe(27500); // unaffected
@@ -252,7 +250,7 @@ describe("Cross-Vertical Source Handoff & Bound Apps Shared Credit Pool", () => 
     expect(checkData.data.boundApps).toContain("orderv8");
   });
 
-  it("handles credit checks and deductions through /api/credits when authenticated with source vertical headers", async () => {
+  it("reads credits through /api/credits with source vertical headers, and refuses to deduct (Forge meters)", async () => {
     const accountId = `acct_hdr_${Date.now()}`;
     const tenantDomain = `hdr-tenant-${Date.now()}`;
 
@@ -296,12 +294,12 @@ describe("Cross-Vertical Source Handoff & Bound Apps Shared Credit Pool", () => 
     const deductRes = await postCredits(deductReq);
     const deductData = await deductRes.json();
 
-    expect(deductData.success).toBe(true);
-    expect(deductData.data.remaining).toBe(4250);
+    expect(deductRes.status).toBe(403);
+    expect(deductData.success).toBe(false);
 
-    // Both carev8 and propv8 and the domain reflect 4,250
-    expect(marketplaceService.getCredits(tenantDomain)).toBe(4250);
-    expect(marketplaceService.getCredits("carev8")).toBe(4250);
-    expect(marketplaceService.getCredits("propv8")).toBe(4250);
+    // Nothing moved: Support never deducts credits itself
+    expect(marketplaceService.getCredits(tenantDomain)).toBe(5000);
+    expect(marketplaceService.getCredits("carev8")).toBe(5000);
+    expect(marketplaceService.getCredits("propv8")).toBe(5000);
   });
 });

@@ -14,9 +14,17 @@ import { resolveRequestTenant } from "../src/lib/auth/request-tenant";
 import { chatRepository } from "../src/lib/db/chat-repository";
 import { POST } from "../src/app/api/chat/draft/route";
 
-vi.mock("@/lib/workforce/hire-instances", () => ({
-  hireInstanceIdFor: (slug: string) => ({ acme: "hi_test_workspace", meridian: "hi_test_workspace_2" } as Record<string, string>)[slug],
-}));
+// The draft is Sophia's work on her own Forge hire: Registry holds her installation for the Runtime workspace.
+vi.mock("../src/lib/service-app/runtime-access", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/lib/service-app/runtime-access")>();
+  class RegistrySupportAuthority {
+    async installations(accountId: string, tenantId: string) {
+      return [{ accountId, tenantId, productKind: "ai_employee", productId: "servicev8.ai-support-agent", verticalId: "supportv8",
+        entitlementStatus: "active", installationState: "active", installationId: "inst_sophia", hireId: "hi_test_workspace" }];
+    }
+  }
+  return { ...actual, RegistrySupportAuthority };
+});
 
 
 const session = {
@@ -64,6 +72,7 @@ describe("tenant-scoped live chat draft generation", () => {
       userId: "operator_1",
       displayName: "David",
       roles: ["support_operator"],
+      registry: { accountId: "acct_acme", tenantId: "reg_acme", installationId: "inst_support", tenantDomain: "tenant_acme" },
     });
     vi.mocked(chatRepository.getSessionPage).mockResolvedValue({
       session: session as never,

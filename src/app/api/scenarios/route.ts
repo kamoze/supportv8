@@ -5,13 +5,12 @@ import {
   saveScenarioConfig,
   startScenarioRun,
   getScenarioConfig,
-  CANONICAL_WORKFORCE_AGENT_IDS,
   isScenarioAcquiredForTenant,
   getAcquiredScenarioForTenant,
   getScenarioRunByIdempotencyKey,
 } from "@/lib/platform/scenarios";
 
-import { marketplaceService } from "@/lib/services/marketplace-service";
+import { readSupportWorkforce } from "@/lib/workforce/registry-workforce";
 
 export const dynamic = "force-dynamic";
 
@@ -70,11 +69,14 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const unverifiedParticipants = config.participants.filter(
-        (p) =>
-          !CANONICAL_WORKFORCE_AGENT_IDS.has(p.employeeId) ||
-          !marketplaceService.isAgentHired(p.employeeId, tenant.tenantSlug)
+      // Participants are the workspace's active employees as Registry holds them, never a local list.
+      const workforce = await readSupportWorkforce(
+        tenant.registry ? { accountId: tenant.registry.accountId, tenantId: tenant.registry.tenantId } : undefined,
       );
+      const hiredEmployees = workforce.state === "ready"
+        ? workforce.employees.filter((employee) => employee.status === "active").map((employee) => employee.id)
+        : [];
+      const unverifiedParticipants = config.participants.filter((p) => !hiredEmployees.includes(p.employeeId));
       if (unverifiedParticipants.length > 0) {
         return NextResponse.json(
           {
@@ -84,11 +86,6 @@ export async function POST(request: NextRequest) {
           { status: 403 }
         );
       }
-
-      const hiredEmployees = marketplaceService
-        .getWorkforceCatalog(tenant.tenantSlug)
-        .filter((employee) => employee.isHired)
-        .map((employee) => employee.id);
 
       // Pre-dispatch: check that all required participants are currently hired in active hires
       const missingParticipants = config.participants.filter(

@@ -98,7 +98,7 @@ export function GovernanceReportsView({
         <div className="card p-4 rounded-xl border-[var(--line)] bg-[#121A24] space-y-1">
           <span className="text-[10px] font-mono text-[#6B7C8D] uppercase">Hallucination Drift Rate</span>
           <div className="text-xl font-extrabold font-mono text-[#4D9FFF]">{hallucinationDrift.toFixed(2)}%</div>
-          <span className="text-[10px] text-[#4CC38A] font-mono">Audited by Eleanor (AI Compliance)</span>
+          <span className="text-[10px] text-[#4CC38A] font-mono">Automated compliance audit</span>
         </div>
 
         <div className="card p-4 rounded-xl border-[var(--line)] bg-[#121A24] space-y-1">

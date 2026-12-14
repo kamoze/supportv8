@@ -75,8 +75,9 @@ export class ConversationManager {
         customerPhone: payload.senderPhone,
         intakeData: payload.metadata as Record<string, string> || {},
         assignedType: "ai",
-        assignedId: "beaver-sophia",
-        assignedName: payload.stream === "contractors" ? "Contractor Dispatch" : payload.stream === "enquiries" ? "Barnaby — Solutions Lead" : "Sophia — Customer Success",
+        // The stream's team, never a named employee Support did not read from Registry.
+        assignedId: "support",
+        assignedName: payload.stream === "contractors" ? "Contractor Dispatch" : payload.stream === "enquiries" ? "Solutions" : "Customer Support",
         assignedAvatar: payload.stream === "contractors" ? "/avatars/beaver-manager.jpg" : payload.stream === "enquiries" ? "/avatars/beaver-curator.jpg" : "/avatars/beaver-sophia.jpg",
         status: "active",
         priority: "normal",

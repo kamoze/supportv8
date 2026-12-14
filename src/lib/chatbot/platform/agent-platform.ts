@@ -80,7 +80,7 @@ export const AGENT_REGISTRY: AgentDescriptor[] = [
   },
   {
     id: "agent_employee_sophia",
-    name: "Sophia — Customer Success Lead",
+    name: "Customer Success Agent",
     role: "ai_employee",
     agentClass: "autonomous",
     description: "Autonomous AI Employee managing customer onboarding, VIP SLA retention, and automated refund vouchers.",

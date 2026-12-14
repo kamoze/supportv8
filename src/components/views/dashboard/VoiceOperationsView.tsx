@@ -6,7 +6,6 @@ import { EmployeeAvatar } from "@/components/chat-ui/EmployeeAvatar";
 
 export interface VoiceOperationsViewProps {
   fetchData: (overrideTenant?: string) => Promise<void>;
-  handleDeductCredits: (amount: number, reason: string) => Promise<void>;
   handleDeleteVoiceAgent: (configId: string, phone: string) => Promise<void>;
   handleOpenEditVoiceAgent: (cfg: any) => void;
   handleSyncVoiceBot: (configId: string) => Promise<void>;
@@ -35,7 +34,6 @@ export interface VoiceOperationsViewProps {
 
 export function VoiceOperationsView({
   fetchData,
-  handleDeductCredits,
   handleDeleteVoiceAgent,
   handleOpenEditVoiceAgent,
   handleSyncVoiceBot,
@@ -163,7 +161,7 @@ export function VoiceOperationsView({
                                 className="w-6 h-6 rounded-lg object-cover border border-[#2ED8B6]/40 shrink-0"
                               />
                               <span className="font-bold text-[#EAF1F8] text-[11px] truncate">
-                                {localEmp.name?.split("—")[0]?.trim() || "Sophia"}
+                                {localEmp.name?.split("—")[0]?.trim() || "AI employee"}
                               </span>
                             </div>
                             <span className="font-mono text-[10px] text-[#2ED8B6] bg-[#121A24] px-2 py-0.5 rounded border border-[var(--line)] truncate max-w-[120px] shrink-0" title={cfg.remoteAgentId}>
@@ -379,7 +377,6 @@ export function VoiceOperationsView({
                         }).then((r) => r.json());
 
                         if (res.success) {
-                          handleDeductCredits(25, "Voice test session");
                           notify("Test session started. No phone call was placed.", "success");
                           setSelectedVoiceSession(res.data.session);
                           fetchData();

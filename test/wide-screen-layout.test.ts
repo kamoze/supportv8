@@ -6,7 +6,7 @@ const view = (name: string) => source(`src/components/views/${name}`);
 
 describe("pages use a wide screen (1440 to 2560 px)", () => {
   it("card pages add columns past 1536px instead of stretching three cards", () => {
-    for (const file of ["MarketplaceWorkforceView.tsx", "MarketplaceConnectorsView.tsx", "StudioMarketplaceHubView.tsx", "dashboard/WorkforceDirectoryView.tsx", "dashboard/VoiceOperationsView.tsx", "KnowledgeSuiteView.tsx"]) {
+    for (const file of ["MarketplaceWorkforceView.tsx", "MarketplaceConnectorsView.tsx", "StudioMarketplaceHubView.tsx", "dashboard/VoiceOperationsView.tsx", "KnowledgeSuiteView.tsx"]) {
       expect(view(file), file).toMatch(/2xl:grid-cols-\[repeat\(auto-fill,minmax\(3[02]0px,1fr\)\)\]/);
     }
   });

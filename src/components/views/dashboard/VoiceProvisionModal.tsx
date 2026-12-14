@@ -221,7 +221,7 @@ export function VoiceProvisionModal({
                   rows={2}
                   value={provSystemPrompt}
                   onChange={(e) => setProvSystemPrompt(e.target.value)}
-                  placeholder="You are Sophia, frontline conversational support specialist. Triage inbound callers..."
+                  placeholder="You are this workspace's frontline conversational support specialist. Triage inbound callers..."
                   className="w-full bg-[#18222E] text-[#EAF1F8] p-2.5 rounded-xl border border-[var(--line-2)] text-xs leading-relaxed focus:outline-none focus:border-[#2ED8B6]"
                 />
               </div>

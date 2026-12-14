@@ -16,7 +16,6 @@ import type {
   VoicePermissionScope,
 } from "./types";
 import { db } from "../db/mock-data";
-import { workforceManager } from "../workforce";
 import { globalActionGateway } from "../runtime/action-gateway-client";
 import { kv8RetrievalEngine } from "../rag/retrieval";
 import { tenantSlugFromId } from "../auth/request-tenant";
@@ -63,11 +62,12 @@ export class VoiceService {
       ],
     } = request;
 
-    // 1. Resolve Local AI Employee
-    const localEmployee = workforceManager.getById(employeeId);
+    // 1. The employee's name as the caller read it from Registry; Support keeps no local roster.
+    const localEmployee = request.employeeName ? { name: request.employeeName } : null;
     const employeeName = localEmployee?.name || "AI Employee";
 
-    const configId = `phone_${Date.now().toString(36)}`;
+    // Unique even when two configs are saved in the same millisecond.
+    const configId = `phone_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 8)}`;
     const effectivePrompt =
       systemPrompt ||
       `You are ${localEmployee?.name || "a support assistant"}. Handle customer inquiries using the workspace knowledge base and the tools you are granted.`;
@@ -107,7 +107,7 @@ export class VoiceService {
       matchedLocalEmployee: {
         id: employeeId,
         name: employeeName,
-        role: localEmployee?.role || "Support AI",
+        role: "Support AI",
       },
     };
   }
@@ -153,9 +153,8 @@ export class VoiceService {
     }
 
     if (updates.employeeId && updates.employeeId !== config.employeeId) {
-      const localEmployee = workforceManager.getById(updates.employeeId);
       config.employeeId = updates.employeeId;
-      config.employeeName = localEmployee?.name || updates.employeeName || config.employeeName;
+      config.employeeName = updates.employeeName || config.employeeName;
     }
 
     if (updates.phoneNumber !== undefined) config.phoneNumber = updates.phoneNumber;

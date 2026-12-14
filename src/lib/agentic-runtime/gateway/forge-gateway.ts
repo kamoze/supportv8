@@ -110,10 +110,11 @@ export function forgeGatewayConfigFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): ForgeGatewayConfig | null {
   const baseUrl = env.FORGE_GATEWAY_URL?.trim();
+  // Support's own Forge model token only (secret support-forge-model). No generic platform gateway token:
+  // a model call that is not Support's is never metered as Support's.
   const token =
     env.FORGE_GATEWAY_MODEL_TOKEN?.trim() ||
-    env.FORGE_GATEWAY_TOKEN?.trim() ||
-    env.SERVICEV8_GATEWAY_TOKEN?.trim();
+    env.FORGE_GATEWAY_TOKEN?.trim();
   if (!baseUrl || !token) return null;
   return { baseUrl, token };
 }

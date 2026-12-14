@@ -201,21 +201,6 @@ export function listScenarioConfigs(
   return results;
 }
 
-export const CANONICAL_WORKFORCE_AGENT_IDS = new Set([
-  "emp_support_lead",
-  "emp_incident_analyst",
-  "emp_kb_refresh",
-  "emp_compliance_officer",
-  "emp_voice_coordinator",
-  "emp_rag_intelligence",
-  "emp_intern_triage",
-  "emp_tier2_finance",
-  "emp_voice_specialist",
-  "emp_1",
-  "emp_2",
-  "emp_3",
-]);
-
 // Canonical acquired scenarios for SupportV8
 export const CANONICAL_ACQUIRED_SCENARIO_IDS = new Set([
   "sc_support_triage",
@@ -272,18 +257,7 @@ export function startScenarioRun(options: {
     };
   }
 
-  // Authorized exact workforce resource check
-  const unauthorizedParticipants = config.participants.filter(
-    (p) => !CANONICAL_WORKFORCE_AGENT_IDS.has(p.employeeId)
-  );
-  if (unauthorizedParticipants.length > 0) {
-    return {
-      success: false,
-      status: 403,
-      error: `Participants not verified or authorized workforce agents for scenario: ${unauthorizedParticipants.map((m) => m.employeeId).join(", ")}`,
-    };
-  }
-
+  // Every participant must be one of the workspace's active hires as Registry holds them (activeHires).
   // Participants check
   const missingParticipants = config.participants.filter(
     (p) => !activeHires.includes(p.employeeId)

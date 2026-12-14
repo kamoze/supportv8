@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { WorkforceSpine } from "@/lib/workforce-spine/orchestrator";
 import { WarmVoiceTransferEngine } from "@/lib/workforce-spine/voice-transfer";
-import { marketplaceService } from "@/lib/services/marketplace-service";
+import { readSupportWorkforce } from "@/lib/workforce/registry-workforce";
 import { RequestAuthError, resolveRequestTenant } from "@/lib/auth/request-tenant";
 
 function workforceError(error: unknown) {
@@ -40,9 +40,11 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { actionType, employeeId } = body;
     const payload = body.payload && typeof body.payload === "object" ? body.payload : {};
-    const hiredEmployee = marketplaceService
-      .getWorkforceCatalog(tenant.tenantSlug)
-      .some((employee) => employee.isHired && employee.id === employeeId);
+    const workforce = await readSupportWorkforce(
+      tenant.registry ? { accountId: tenant.registry.accountId, tenantId: tenant.registry.tenantId } : undefined,
+    );
+    const hiredEmployee = workforce.state === "ready"
+      && workforce.employees.some((employee) => employee.status === "active" && employee.id === employeeId);
     if (!hiredEmployee) {
       return NextResponse.json(
         { success: false, error: "No AI employee is hired for this workspace." },

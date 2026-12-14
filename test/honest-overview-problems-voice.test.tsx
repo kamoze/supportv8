@@ -274,7 +274,8 @@ describe("Voice shows a test session as a test, not as a call", () => {
   });
 
   it("the chat page has no pretend voice call", () => {
-    const file = source("src/components/views/AskWorkspaceView.tsx");
+    // Support's chat page mounts only the shared AgenticOS chat element.
+    const file = source("src/components/views/AgenticosChatMount.tsx");
     for (const gone of ["Managed Voice WebCall", "Live Inbound Call", "Connecting to Carrier SIP", "TLS ENCRYPTED", "handleStartVoiceCall", "voiceSeconds", "Daily.co"]) {
       expect(file).not.toContain(gone);
     }

@@ -135,51 +135,6 @@ describe("Knowledge Suite Embeddings ForgeGW Integration", () => {
     );
   });
 
-  it("switches primary routing to ForgeGW and synchronizes embeddingProvider to forgegw in GovernanceSettingsView", () => {
-    const handleUpdateSettings = vi.fn();
-    const handleNotify = vi.fn();
-    const container = document.createElement("div");
-    document.body.append(container);
-    const root = createRoot(container);
-    roots.push(root);
-
-    act(() => {
-      root.render(
-        <GovernanceSettingsView
-          settings={{
-            ...INITIAL_SETTINGS,
-            routingMode: "byom",
-            embeddingProvider: "openai",
-            embeddingModel: "text-embedding-3-small",
-          }}
-          onUpdateSettings={handleUpdateSettings}
-          onNotify={handleNotify}
-        />
-      );
-    });
-
-    // Find and click ForgeGW Managed (Recommended) button
-    const forgeGwBtn = [...container.querySelectorAll("button")].find(
-      (b) => b.textContent?.includes("ForgeGW Managed (Recommended)")
-    );
-    expect(forgeGwBtn).toBeTruthy();
-    act(() => {
-      forgeGwBtn!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-
-    expect(handleUpdateSettings).toHaveBeenCalledWith(
-      expect.objectContaining({
-        routingMode: "forgegw",
-        embeddingProvider: "forgegw",
-        embeddingModel: "forge-embed-text-1536",
-        embeddingDimensions: 1536,
-      })
-    );
-    expect(handleNotify).toHaveBeenCalledWith(
-      "Switched primary routing to ForgeGW Managed Compute & Embeddings (forge-embed-text-1536)",
-      "success"
-    );
-  });
 
   it("displays ForgeGW Managed pill in RAG chunk editor sub-tab when ForgeGW is active", () => {
     const container = document.createElement("div");

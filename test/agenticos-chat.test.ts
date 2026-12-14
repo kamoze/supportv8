@@ -116,6 +116,24 @@ describe("shared AgenticOS chat host backend", () => {
     expect((await handleChatRequest(get("/history"), actor, false, null, d)).status).toBe(503);
   });
 
+  it("answerTurn answers for a shared-credit hire whose own allowance reads 0 remaining", async () => {
+    const poolHire = { ...hire, hire: { ...hire.hire, budget: { remaining: 0, exhausted: false } } };
+    const d = deps({ hire: async () => poolHire });
+    const begun = await d.store.beginTurn({ tenantId: actor.workspaceId, subject: actor.subject }, { clientTurnId: "p", recipient: "sophia", text: "q" });
+    await answerTurn(actor, (begun as any).turn, d);
+    expect(d.forge!.complete).toHaveBeenCalled();
+    expect(d.store.turns[0]).toMatchObject({ state: "answered" });
+  });
+
+  it("answerTurn refuses with no credits when Forge marks the hire exhausted", async () => {
+    const spent = { ...hire, hire: { ...hire.hire, budget: { remaining: 0, exhausted: true } } };
+    const d = deps({ hire: async () => spent });
+    const begun = await d.store.beginTurn({ tenantId: actor.workspaceId, subject: actor.subject }, { clientTurnId: "e", recipient: "sophia", text: "q" });
+    await answerTurn(actor, (begun as any).turn, d);
+    expect(d.forge!.complete).not.toHaveBeenCalled();
+    expect(d.store.turns[0]).toMatchObject({ state: "not_answered", reason: "could_not_answer" });
+  });
+
   it("answerTurn writes could_not_answer when the model returns nothing", async () => {
     const d = deps({ forge: { complete: vi.fn(async () => null) } as any });
     const begun = await d.store.beginTurn({ tenantId: actor.workspaceId, subject: actor.subject }, { clientTurnId: "x", recipient: "sophia", text: "q" });

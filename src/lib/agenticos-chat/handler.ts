@@ -147,7 +147,9 @@ export async function answerTurn(actor: ChatActor, turn: StoredTurn, deps: ChatD
     if (!deps.hire || !deps.forge) return await finish({ reason: "could_not_answer" }, "model_unconfigured");
     const hire = await deps.hire({ accountId: actor.accountId, tenantId: actor.registryTenantId, tenantDomain: actor.tenantDomain });
     if (!hire) return await finish({ reason: "not_hired" }, "not_hired");
-    if (hire.hire.budget.exhausted || hire.hire.budget.remaining <= 0) return await finish({ reason: "could_not_answer" }, "no_credits");
+    // Forge derives `exhausted` for every funding mode. `remaining` is the hire's own allowance only: a hire
+    // paid from the workspace's shared credits (account_pool) always reads 0 there while it can still answer.
+    if (hire.hire.budget.exhausted) return await finish({ reason: "could_not_answer" }, "no_credits");
     const context = await deps.context(actor.workspaceId, turn.text);
     const now = (deps.now ?? (() => new Date()))();
     const completion = await deps.forge.complete(actor.tenantDomain, {

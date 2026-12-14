@@ -426,7 +426,7 @@ describe('Support permission, hire and model steps', () => {
     expect(w.seen.context).toEqual(['tenant_acme']);
     const messages = buildSophiaMessages('{}', QUESTION, new Date(NOW));
     expect(await steps.complete(ASKER, { instanceId: 'hire_sophia_1', messages })).toEqual({ content: 'Answer.' });
-    expect(w.seen.complete).toEqual([{ domain: 'acme', instanceId: 'hire_sophia_1', feature: 'agent_narrative', maxTokens: 700, messages }]);
+    expect(w.seen.complete).toEqual([{ domain: 'acme', instanceId: 'hire_sophia_1', feature: 'runs', maxTokens: 700, messages }]);
     expect(await sophiaRunnerSteps(wiring({ forge: { ...w.forge, complete: async () => ({ paused: true }) } })).complete(ASKER, { instanceId: 'h', messages })).toEqual({ budgetExhausted: true });
     await expect(sophiaRunnerSteps(wiring({ forge: { ...w.forge, complete: async () => null } })).complete(ASKER, { instanceId: 'h', messages })).rejects.toThrow();
   });

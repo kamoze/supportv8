@@ -65,7 +65,7 @@ describe("Temporal Infrastructure & Inter-Service Mesh", () => {
     expect(res.broadcastId).toBeDefined();
   });
 
-  it("should query KnowledgeV8 vector embeddings via client adapter", async () => {
+  it("reports KnowledgeV8 as unavailable with no citation, never a made-up match", async () => {
     const res = await KnowledgeV8Client.searchEmbeddings({
       tenantId: "acme",
       query: "Okta SAML configuration runbook",
@@ -73,10 +73,10 @@ describe("Temporal Infrastructure & Inter-Service Mesh", () => {
       topK: 3,
     });
 
-    expect(res.success).toBe(true);
+    // No KnowledgeV8 key or service here: the client degrades honestly.
+    expect(res.success).toBe(false);
     expect(res.service).toBe("knowledgev8");
-    expect(res.data?.citations.length).toBeGreaterThan(0);
-    expect(res.data?.citations[0].similarity).toBeGreaterThan(0.9);
+    expect(res.data?.citations).toEqual([]);
   });
 
   it("should attribute customer interactions via GrowthV8 client adapter", async () => {

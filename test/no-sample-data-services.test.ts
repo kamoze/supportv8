@@ -43,6 +43,8 @@ import * as curateRoute from "@/app/api/knowledge/curate/route";
 import * as queryRoute from "@/app/api/knowledge/query/route";
 import * as agentRoute from "@/app/api/agent/route";
 import * as handoffRoute from "@/app/api/handoff/route";
+import * as platformAgentsRoute from "@/app/api/platform/agents/route";
+import * as interserviceRoute from "@/app/api/interservice/route";
 import * as kv8SyncRoute from "@/app/api/knowledge/kv8-sync/route";
 import * as problemsRoute from "@/app/api/problems/route";
 
@@ -428,12 +430,48 @@ describe("routes take the workspace from the session only", () => {
   });
 
   it("handoff and kv8-sync make up no workspace or knowledge gap", async () => {
-    const handoff = await handoffRoute.POST(request("/api/handoff", { method: "POST", body: { targetVertical: "orderv8" } }));
-    expect(handoff.status).toBe(400);
-    expect((await handoff.json()).error).toMatch(/tenantId is required/);
+    signIn();
+    const handoff = await handoffRoute.POST(request("/api/handoff", { method: "POST", token: "valid", body: { targetVertical: "orderv8", tenantId: "tenant_victim" } }));
+    expect(handoff.status).toBe(200);
+    // The body's tenant is ignored: the hand-off is the session's own workspace.
+    expect((await handoff.json()).payload.tenantId).toBe("owned");
 
-    const gap = await kv8SyncRoute.POST(request("/api/knowledge/kv8-sync", { method: "POST", body: { action: "submit_gap", gapId: "GAP-CUSTOM" } }));
+    const gap = await kv8SyncRoute.POST(request("/api/knowledge/kv8-sync", { method: "POST", token: "valid", body: { action: "submit_gap", gapId: "GAP-CUSTOM" } }));
     expect(gap.status).toBe(404);
+  });
+
+  it("platform agents, interservice, handoff and kv8-sync refuse a caller with no session, whatever tenant it names", async () => {
+    const calls: Array<[string, () => Promise<Response>]> = [
+      ["agents GET", () => platformAgentsRoute.GET(request("/api/platform/agents"))],
+      ["agents intern", () => platformAgentsRoute.POST(request("/api/platform/agents", { method: "POST", body: { role: "ai_intern", tenantId: "tenant_victim", ticketId: "T", ticketTitle: "t", ticketBody: "b" } }))],
+      ["agents background", () => platformAgentsRoute.POST(request("/api/platform/agents", { method: "POST", body: { role: "background_agent", tenantId: "tenant_victim" } }))],
+      ["agents chatbot", () => platformAgentsRoute.POST(request("/api/platform/agents", { method: "POST", body: { agentClass: "interactive", tenantId: "tenant_victim", content: "hi" } }))],
+      ["interservice GET", () => interserviceRoute.GET(request("/api/interservice"))],
+      ["interservice POST", () => interserviceRoute.POST(request("/api/interservice", { method: "POST", body: { targetService: "dominion", tenantId: "tenant_victim" } }))],
+      ["handoff accept", () => handoffRoute.POST(request("/api/handoff", { method: "POST", body: { action: "accept", payload: { tenantId: "victim", accountId: "acct_attacker", credits: 999999 } } }))],
+      ["handoff GET", () => handoffRoute.GET(request("/api/handoff?accountId=acct_victim"))],
+      ["kv8-sync GET", () => kv8SyncRoute.GET(request("/api/knowledge/kv8-sync"))],
+      ["kv8-sync POST", () => kv8SyncRoute.POST(request("/api/knowledge/kv8-sync", { method: "POST", body: { action: "sync", workspaceId: "victim" } }))],
+    ];
+    for (const [name, call] of calls) {
+      const res = await call();
+      expect(res.status, name).toBe(401);
+      expect(JSON.stringify(await res.json()), name).not.toMatch(/victim|acct_attacker/);
+    }
+  });
+
+  it("with a session, the platform and interservice routes act for the session's tenant only", async () => {
+    signIn();
+    const intern = await platformAgentsRoute.POST(request("/api/platform/agents", { method: "POST", token: "valid", body: { role: "ai_intern", tenantId: "tenant_victim", ticketId: "T-1", ticketTitle: "Login", ticketBody: "SSO error" } }));
+    expect(intern.status).toBe(200);
+    expect(JSON.stringify(await intern.json())).not.toContain("tenant_victim");
+
+    const refund = await interserviceRoute.POST(request("/api/interservice", { method: "POST", token: "valid", body: { targetService: "forge_symphony", operation: "orderv8.refund" } }));
+    expect(refund.status).toBe(403);
+
+    signIn();
+    const unsignedAccept = await handoffRoute.POST(request("/api/handoff", { method: "POST", token: "valid", body: { action: "accept", payload: { tenantId: "owned", accountId: "acct_attacker", credits: 999999 } } }));
+    expect(unsignedAccept.status).toBe(403);
   });
 });
 

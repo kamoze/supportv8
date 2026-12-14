@@ -30,7 +30,7 @@ const REMOTE_CONCEPTS = [
 ];
 
 function stubKnowledgeV8() {
-  vi.stubEnv("KNOWLEDGEV8_API_KEY", "kv8_test_key");
+  vi.stubEnv("KNOWLEDGEV8_API_KEY", "acme=kv8_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
   vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
     const path = new URL(String(input)).pathname;
     const body = path.endsWith("/v1/concepts") ? { concepts: REMOTE_CONCEPTS } : { results: REMOTE_CONCEPTS };
@@ -41,6 +41,15 @@ function stubKnowledgeV8() {
 describe("KnowledgeV8 as an Advanced RAG Source", () => {
   beforeEach(stubKnowledgeV8);
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+  it("refuses a bare key with no workspace: one tenant's question never goes to another's workspace", async () => {
+    vi.stubEnv("KNOWLEDGEV8_API_KEY", "kv8_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+    vi.stubEnv("KNOWLEDGEV8_QUERY_API_KEY", "kv8_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+    expect(knowledgev8Connector.getTenantApiKey("tenant-a")).toBeNull();
+    vi.stubEnv("KNOWLEDGEV8_QUERY_API_KEY", "tenant-a=kv8_cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc");
+    expect(knowledgev8Connector.getTenantApiKey("tenant-a")).toBe("kv8_cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc");
+    expect(knowledgev8Connector.getTenantApiKey("tenant-b")).toBeNull();
+  });
 
   it("fails closed with no configured key: no placeholder key, no request", async () => {
     vi.stubEnv("KNOWLEDGEV8_API_KEY", "");
@@ -55,12 +64,13 @@ describe("KnowledgeV8 as an Advanced RAG Source", () => {
 
   it("holds no seed concepts: with KnowledgeV8 unreachable, nothing is answered", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
-    const results = await knowledgev8Connector.queryFederated("refund authorization policy");
+    const results = await knowledgev8Connector.queryFederated("refund authorization policy", { tenantSlug: "acme" });
+    expect(results).toEqual([]);
     expect(results.some((c) => /Sophia|Penelope|Refund Authorization Matrix/.test(`${c.title} ${c.body}`))).toBe(false);
   });
 
   it("queries remote KnowledgeV8 enterprise concepts with federated ranking", async () => {
-    const results = await knowledgev8Connector.queryFederated("circuit breaker database pool failover");
+    const results = await knowledgev8Connector.queryFederated("circuit breaker database pool failover", { tenantSlug: "acme" });
 
     expect(results.length).toBeGreaterThanOrEqual(1);
     const dbRunbook = results.find((c) => c.conceptId === "KV8-TEST-1");
@@ -71,6 +81,7 @@ describe("KnowledgeV8 as an Advanced RAG Source", () => {
 
   it("filters remote concepts by trust-tier floor (human-reviewed vs machine-confirmed)", async () => {
     const humanOnly = await knowledgev8Connector.queryFederated("refund authorization policy", {
+      tenantSlug: "acme",
       minTrust: "human-reviewed",
     });
 
@@ -79,6 +90,7 @@ describe("KnowledgeV8 as an Advanced RAG Source", () => {
     expect(machineOnlyDoc).toBeUndefined();
 
     const machineAllowed = await knowledgev8Connector.queryFederated("refund authorization policy", {
+      tenantSlug: "acme",
       minTrust: "machine-confirmed",
     });
     const found = machineAllowed.find((c) => c.conceptId === "KV8-TEST-2");
@@ -86,7 +98,7 @@ describe("KnowledgeV8 as an Advanced RAG Source", () => {
   });
 
   it("synchronizes concepts from KnowledgeV8 workspace into local KB articles", async () => {
-    const syncResult = await knowledgev8Connector.syncWorkspaceConcepts("ws_enterprise_core");
+    const syncResult = await knowledgev8Connector.syncWorkspaceConcepts("acme");
     expect(syncResult.syncedCount).toBeGreaterThanOrEqual(1);
     expect(syncResult.timestamp).toBeDefined();
   });
@@ -103,14 +115,14 @@ describe("KnowledgeV8 as an Advanced RAG Source", () => {
       firstDetected: new Date().toISOString(),
     };
 
-    const escalation = await knowledgev8Connector.submitKnowledgeGapProposal(gap);
+    const escalation = await knowledgev8Connector.submitKnowledgeGapProposal(gap, "acme");
     expect(escalation.proposalId).toBeDefined();
     expect(escalation.status).toBe("submitted");
-    expect(escalation.targetWorkspace).toBe("ws_enterprise_core");
+    expect(escalation.targetWorkspace).toBe("acme");
   });
 
   it("seamlessly blends local support articles and remote KnowledgeV8 concepts in unified retrieval", async () => {
-    const unifiedResults = await kv8RetrievalEngine.query("circuit breaker failover 504", { topK: 5 });
+    const unifiedResults = await kv8RetrievalEngine.query("circuit breaker failover 504", { topK: 5, tenantId: "tenant_acme" });
     expect(unifiedResults.length).toBeGreaterThanOrEqual(1);
 
     const kv8Match = unifiedResults.find((r) => r.title.includes("KnowledgeV8"));

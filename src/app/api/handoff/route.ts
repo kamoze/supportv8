@@ -1,110 +1,63 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verticalHandoff, type HandoffPayload } from "@/lib/verticals/handoff";
 import { marketplaceService } from "@/lib/services/marketplace-service";
+import { sessionContext } from "@/lib/api/session-tenant";
+
+// Signed-in workspace only. An unsigned hand-off token or payload is never accepted: it would let any caller bind a
+// workspace to an account or set its credits. Runtime hands users over through its verified session instead.
+const UNSIGNED_REFUSED = { success: false, error: "Unsigned hand-offs are not accepted. Open Support from Runtime." };
 
 export async function POST(req: NextRequest) {
+  const ctx = await sessionContext(req);
+  if (ctx instanceof NextResponse) return ctx;
   try {
-    const body = await req.json();
+    const body = (await req.json().catch(() => ({}))) as Record<string, any>;
 
-    // 1. Accept an incoming handoff token or payload
     if (body.action === "accept" || (body.token && !body.targetVertical)) {
-      const tokenOrPayload = body.token || body.payload || body;
-      const accepted = verticalHandoff.acceptHandoff(tokenOrPayload);
-      return NextResponse.json({
-        success: true,
-        message: "Handoff accepted and bound apps linked to shared credit pool",
-        data: accepted.payload,
-        sharedCredits: accepted.sharedCredits,
-        boundApps: accepted.boundApps,
-      });
+      return NextResponse.json(UNSIGNED_REFUSED, { status: 403 });
     }
 
-    // 2. Create an outbound or cross-vertical handoff
-    const {
-      sourceVertical = "supportv8",
-      targetVertical = "orderv8",
-      customerRef,
-      issueId,
-      problemId,
-      summary,
-      requestedAction,
-      accountId,
-      boundApps,
-      planId,
-    } = body;
-
-    if (!body.tenantId) {
-      return NextResponse.json({ success: false, error: "tenantId is required" }, { status: 400 });
-    }
-
+    // An outbound hand-off from this workspace: tenant and account are the session's; plan, credits and bound
+    // apps are never taken from the caller.
+    const { sourceVertical = "supportv8", targetVertical = "orderv8", customerRef, issueId, problemId, summary, requestedAction } = body;
     const payload: HandoffPayload = {
       sourceVertical,
       targetVertical,
-      tenantId: body.tenantId,
-      accountId,
-      boundApps,
-      planId,
+      tenantId: ctx.tenantSlug,
+      ...(ctx.accountId ? { accountId: ctx.accountId } : {}),
       customerRef,
       issueId,
       problemId,
       summary: summary || `Customer issue transferred from ${sourceVertical}`,
       requestedAction,
-      authUserId: body.authUserId,
+      authUserId: ctx.userId,
       timestamp: new Date().toISOString(),
     };
 
     const handoff = verticalHandoff.createHandoffToken(payload);
-
-    return NextResponse.json({
-      success: true,
-      data: handoff,
-      payload: handoff.payload,
-      sharedCredits: handoff.sharedCredits,
-    });
-  } catch (err: unknown) {
-    return NextResponse.json(
-      { success: false, error: err instanceof Error ? err.message : "Handoff failed" },
-      { status: 400 }
-    );
+    return NextResponse.json({ success: true, data: handoff, payload: handoff.payload, sharedCredits: handoff.sharedCredits });
+  } catch {
+    return NextResponse.json({ success: false, error: "Handoff failed" }, { status: 400 });
   }
 }
 
 export async function GET(req: NextRequest) {
-  try {
-    const searchParams = new URL(req.url).searchParams;
-    const token = searchParams.get("token");
-    const payloadParam = searchParams.get("payload");
-    const accountId = searchParams.get("accountId");
-
-    if (token || payloadParam) {
-      const accepted = verticalHandoff.acceptHandoff(payloadParam || token!);
-      return NextResponse.json({
-        success: true,
-        data: accepted.payload,
-        sharedCredits: accepted.sharedCredits,
-        boundApps: accepted.boundApps,
-      });
-    }
-
-    if (accountId) {
-      return NextResponse.json({
-        success: true,
-        data: {
-          accountId,
-          boundApps: marketplaceService.getBoundApps(accountId),
-          sharedCredits: marketplaceService.getCredits(undefined, { accountId }),
-        },
-      });
-    }
-
-    return NextResponse.json(
-      { success: false, error: "Missing token or accountId parameter" },
-      { status: 400 }
-    );
-  } catch (err: unknown) {
-    return NextResponse.json(
-      { success: false, error: err instanceof Error ? err.message : "Handoff query failed" },
-      { status: 400 }
-    );
+  const ctx = await sessionContext(req);
+  if (ctx instanceof NextResponse) return ctx;
+  const searchParams = new URL(req.url).searchParams;
+  if (searchParams.get("token") || searchParams.get("payload")) {
+    return NextResponse.json(UNSIGNED_REFUSED, { status: 403 });
   }
+  // Only the session's own account; an account named in the query is ignored.
+  if (!ctx.accountId) {
+    return NextResponse.json({ success: false, error: "No shared account is linked to this workspace." }, { status: 404 });
+  }
+  return NextResponse.json({
+    success: true,
+    data: {
+      accountId: ctx.accountId,
+      boundApps: marketplaceService.getBoundApps(ctx.accountId),
+      sharedCredits: marketplaceService.getCredits(ctx.tenantSlug, ctx),
+    },
+  });
 }

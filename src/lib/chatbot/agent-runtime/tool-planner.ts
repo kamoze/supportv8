@@ -38,15 +38,9 @@ export class ToolPlanner {
       });
     }
 
-    const tenantStr = (context.tenantId || "").toLowerCase();
-    const isRetailOrderTenant =
-      tenantStr.includes("asun-palace") ||
-      tenantStr === "apalace" ||
-      tenantStr.includes("asun") ||
-      tenantStr.includes("store");
-
+    // Order intent plans a lookup for any workspace (no fixed tenant list, rule 5). It runs only as the workspace's
+    // own Registry hire, and Forge answers it only where the workspace has an order source.
     if (
-      isRetailOrderTenant &&
       (lower.includes("order") ||
         lower.includes("track") ||
         lower.includes("delivery") ||

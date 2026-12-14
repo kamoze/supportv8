@@ -671,7 +671,7 @@ export function PoliciesAndRulesView({
                   <option value="none">None (Deny all autonomous actions)</option>
                   <option value="read">Read-only (Lookups, telemetry queries)</option>
                   <option value="low">Low Risk (Tagging, prioritization, notes)</option>
-                  <option value="medium">Medium Risk (Standard refunds &lt; $150, dispatches)</option>
+                  <option value="medium">Medium Risk (Dispatches; refunds always wait for approval)</option>
                   <option value="high">High Risk (Full automated state mutations)</option>
                 </select>
               </div>
@@ -1252,7 +1252,7 @@ export function PoliciesAndRulesView({
                   <span className="pill ok text-[9px] font-mono">AUTONOMOUS</span>
                 </div>
                 <p className="text-[11px] text-[#B4C2D0]">
-                  Medium-risk threshold, 85% confidence floor, auto-refunds up to $150, sentiment auto-escalation enabled.
+                  Medium-risk threshold, 85% confidence floor, refunds sent for approval, sentiment auto-escalation enabled.
                 </p>
               </div>
 

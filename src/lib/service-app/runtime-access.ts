@@ -57,6 +57,12 @@ async function boundedJson(response:Response,limit=64_000):Promise<unknown>{
   return JSON.parse(new TextDecoder().decode(Buffer.concat(chunks))) as unknown;
 }
 
+/** Registry answered with a non-OK status. Same message as every other authority failure; `code` names the status for logs. */
+export class RegistryReadError extends Error {
+  readonly code:string;
+  constructor(status:number){super("authority_unavailable");this.name="RegistryReadError";this.code=`registry_http_${Math.trunc(status)}`;}
+}
+
 export class RegistrySupportAuthority {
   private readonly env:Environment; private readonly request:typeof fetch;
   constructor(deps:{env?:Environment;request?:typeof fetch}={}){this.env=deps.env??process.env;this.request=deps.request??fetch;}
@@ -69,7 +75,7 @@ export class RegistrySupportAuthority {
   }
   private async get(url:URL):Promise<unknown>{
     const token=await this.token(); const response=await this.request(url,{method:"GET",headers:{authorization:`Bearer ${token}`,accept:"application/json"},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(5_000)});
-    if(!response.ok) throw new Error("authority_unavailable"); return boundedJson(response);
+    if(!response.ok) throw new RegistryReadError(response.status); return boundedJson(response);
   }
   async read(scope:SupportRuntimeScope):Promise<CurrentAuthority|null>{
     const parsed=parseSupportRuntimeScope(scope); const origin=configuredUrl(this.env.REGISTRY_URL,true); if(!parsed||!origin) return null;
@@ -94,6 +100,19 @@ export class RegistrySupportAuthority {
     const url=new URL("/v1/projections/installations",origin); url.searchParams.set("accountId",accountId); url.searchParams.set("tenantId",tenantId);
     const value=await this.get(url); if(!object(value)||!Array.isArray(value.installations)) throw new Error("authority_unavailable");
     return value.installations.filter(object);
+  }
+  /**
+   * The account and tenant's current Registry installations in one vertical. This single-selector read is the one
+   * Support's workload client (supportv8-runtime-registry) is admitted for: Registry keeps the untargeted roster read
+   * above for servicev8-runtime with registry:installations:tenant-read only (servicev8-registry
+   * src/registry/workload-auth.ts) and answers anyone else 401. Rows are kept only when they are in the vertical asked for.
+   * Throws when Registry cannot be read.
+   */
+  async installationsInVertical(accountId:string,tenantId:string,verticalId:string):Promise<Record<string,unknown>[]>{
+    const origin=configuredUrl(this.env.REGISTRY_URL,true); if(!origin||!reference.test(accountId)||!reference.test(tenantId)||!reference.test(verticalId)) throw new Error("authority_unavailable");
+    const url=new URL("/v1/projections/installations",origin); url.searchParams.set("accountId",accountId); url.searchParams.set("tenantId",tenantId); url.searchParams.set("verticalId",verticalId);
+    const value=await this.get(url); if(!object(value)||!Array.isArray(value.installations)) throw new Error("authority_unavailable");
+    return value.installations.filter(object).filter(row=>row.verticalId===verticalId);
   }
 }
 

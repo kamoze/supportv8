@@ -29,3 +29,25 @@ export function activeSophiaHire(rows: readonly Row[], scope: { accountId: strin
   return matches.length === 1 && m ? { installationId: m.installationId as string, hireId: m.hireId as string, verticalId: m.verticalId as string } : null;
 }
 
+
+/**
+ * The installations Sophia's hire can be among: one Registry read per hire vertical (SOPHIA_HIRE_VERTICALS), the same
+ * per-vertical reads Sophia's launch makes (src/lib/voice/support-platform.ts). Support's Registry client may not read
+ * the untargeted account and tenant roster (Registry answers 401), so the hire is never looked up that way.
+ */
+export async function sophiaHireInstallations(
+  readVertical: (accountId: string, tenantId: string, verticalId: string) => Promise<Row[]>,
+  accountId: string,
+  tenantId: string,
+): Promise<Row[]> {
+  const byVertical = await Promise.all(SOPHIA_HIRE_VERTICALS.map((verticalId) => readVertical(accountId, tenantId, verticalId)));
+  return byVertical.flat();
+}
+
+/** A bounded, secret-free reason code for a failed lookup, for logs: a Registry status code or a known error message. */
+export function failureCause(error: unknown): string {
+  const candidate = error && typeof error === 'object'
+    ? (typeof (error as { code?: unknown }).code === 'string' ? (error as { code: string }).code : (error as { message?: unknown }).message)
+    : undefined;
+  return typeof candidate === 'string' && /^[a-z0-9_.:-]{1,64}$/.test(candidate) ? candidate : 'error';
+}

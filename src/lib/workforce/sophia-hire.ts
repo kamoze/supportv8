@@ -9,7 +9,7 @@
  */
 import { ForgeGateway, forgeGatewayConfigFromEnv, type HiredInstance } from "@/lib/agentic-runtime/gateway/forge-gateway";
 import { RegistrySupportAuthority } from "@/lib/service-app/runtime-access";
-import { activeSophiaHire } from "@/lib/sophia-messaging/hire";
+import { activeSophiaHire, sophiaHireInstallations } from "@/lib/sophia-messaging/hire";
 
 export type SophiaHireScope = { accountId: string; tenantId: string; tenantDomain: string };
 export type SophiaHire = { instanceId: string; verticalId: string; hire: HiredInstance };
@@ -24,7 +24,7 @@ export async function findActiveSophiaHire(scope: SophiaHireScope, deps: SophiaH
   const hire = activeSophiaHire(await deps.installations(scope.accountId, scope.tenantId), scope, now);
   if (!hire) return null;
   const forgeHire = await deps.forge.getHire(scope.tenantDomain, hire.hireId);
-  if (!forgeHire) throw new Error("sophia_hire_unavailable");
+  if (!forgeHire) throw new Error("forge_hire_unreadable");
   return forgeHire.instanceId === hire.hireId && forgeHire.tenantId === scope.tenantDomain && forgeHire.status === "active"
     && forgeHire.vertical === hire.verticalId ? { instanceId: hire.hireId, verticalId: hire.verticalId, hire: forgeHire } : null;
 }
@@ -34,5 +34,5 @@ export function defaultSophiaHireDeps(): (SophiaHireDeps & { forge: ForgeGateway
   const config = forgeGatewayConfigFromEnv();
   if (!config) return null;
   const authority = new RegistrySupportAuthority();
-  return { installations: (a, t) => authority.installations(a, t), forge: new ForgeGateway(config) };
+  return { installations: (a, t) => sophiaHireInstallations((x, y, v) => authority.installationsInVertical(x, y, v), a, t), forge: new ForgeGateway(config) };
 }

@@ -21,6 +21,7 @@
  */
 import { checkStaffQuestionProof, type StaffQuestionVerification } from './staff-question';
 import type { AnswerJobLeases, AnswerJobRow, AnswerReplyState, FinalState, PersistedReply } from './jobs';
+import { failureCause } from './hire';
 import { SOPHIA_NOT_HIRED_TEXT, SOPHIA_NO_MEMBERSHIP_TEXT, SOPHIA_UNAVAILABLE_TEXT, buildSophiaMessages, sanitizeSophiaAnswer, type SophiaChatMessage } from './answer';
 
 export const SOPHIA_LEASE_MS = 90_000;
@@ -54,6 +55,8 @@ export interface SophiaLogFields {
   messageId?: string;
   state?: string;
   reason?: string | null;
+  /** Why a lookup failed (a Registry status code or a known error code), never free text. */
+  cause?: string;
   attempt?: number;
   tries?: number;
   durationMs?: number;
@@ -222,8 +225,8 @@ export class SophiaAnswerRunner {
     let asker: SophiaAsker | null;
     try {
       asker = await this.d.resolveAsker({ tenantId: proof.tenantId, accountId: proof.accountId, subject: proof.subject, installationId });
-    } catch {
-      return this.retryLater(job, 'membership_unavailable');
+    } catch (error) {
+      return this.retryLater(job, 'membership_unavailable', failureCause(error));
     }
     if (!asker || asker.tenantId !== job.tenant_id || asker.accountId !== proof.accountId || asker.subject !== proof.subject) {
       return this.reply(job, proof.expiresAt, SOPHIA_NO_MEMBERSHIP_TEXT, 'refused', 'no_membership');
@@ -232,8 +235,8 @@ export class SophiaAnswerRunner {
     let hire: { instanceId: string } | null;
     try {
       hire = await this.d.findHire(asker);
-    } catch {
-      return this.retryLater(job, 'hire_unavailable');
+    } catch (error) {
+      return this.retryLater(job, 'hire_unavailable', failureCause(error));
     }
     if (!hire || typeof hire.instanceId !== 'string' || !hire.instanceId) {
       return this.reply(job, proof.expiresAt, SOPHIA_NOT_HIRED_TEXT, 'refused', 'not_hired');
@@ -242,8 +245,8 @@ export class SophiaAnswerRunner {
     let context: Awaited<ReturnType<SophiaRunnerDeps['context']>>;
     try {
       context = await this.d.context(asker, questionText);
-    } catch {
-      return this.retryLater(job, 'read_unavailable');
+    } catch (error) {
+      return this.retryLater(job, 'read_unavailable', failureCause(error));
     }
     this.log('sophia.read', { ...ids, issues: context.issues, problems: context.problems, trends: context.trends });
 
@@ -290,13 +293,16 @@ export class SophiaAnswerRunner {
   }
 
   /** Back to the queue after a backoff, unless out of attempts or the backoff would pass the deadline. */
-  private async retryLater(job: AnswerJobRow, reason: string): Promise<void> {
-    if (job.attempts >= SOPHIA_MAX_ATTEMPTS) return this.finish(job, 'failed', 'attempts_exhausted');
+  private async retryLater(job: AnswerJobRow, reason: string, cause?: string): Promise<void> {
+    if (job.attempts >= SOPHIA_MAX_ATTEMPTS) {
+      this.log('sophia.last_failure', { tenantId: job.tenant_id, messageId: job.message_id, reason, attempt: job.attempts, ...(cause ? { cause } : {}) });
+      return this.finish(job, 'failed', 'attempts_exhausted');
+    }
     const now = this.now();
     const next = now + (this.d.backoffMs ?? sophiaBackoffMs)(job.attempts);
     if (next >= Date.parse(job.deadline_at)) return this.finish(job, 'expired', reason);
     const ok = await this.d.jobs.requeue(job.tenant_id, job.message_id, job.attempts, new Date(next).toISOString(), reason);
-    this.log(ok ? 'sophia.retry_scheduled' : 'sophia.lease_lost', { tenantId: job.tenant_id, messageId: job.message_id, reason, attempt: job.attempts });
+    this.log(ok ? 'sophia.retry_scheduled' : 'sophia.lease_lost', { tenantId: job.tenant_id, messageId: job.message_id, reason, attempt: job.attempts, ...(cause ? { cause } : {}) });
     if (ok) this.later(job.tenant_id, next - now);
   }
 

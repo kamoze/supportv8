@@ -6,6 +6,7 @@
 import type { MarketplaceConnector } from "@/lib/types/marketplace-types";
 import type { InstallationsReader, RegistryScope } from "@/lib/workforce/registry-workforce";
 import { RegistrySupportAuthority } from "@/lib/service-app/runtime-access";
+import { SUPPORT_CONNECTOR_VERTICALS } from "@/lib/voice/support-platform";
 
 type Row = Record<string, unknown>;
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -16,6 +17,7 @@ export function supportConnectorsFrom(rows: readonly Row[], scope: RegistryScope
   const out: MarketplaceConnector[] = [];
   for (const row of rows) {
     if (row.productKind !== "connector_dependent" || row.accountId !== scope.accountId || row.tenantId !== scope.tenantId) continue;
+    if (typeof row.verticalId !== "string" || !SUPPORT_CONNECTOR_VERTICALS.includes(row.verticalId)) continue;
     if (row.entitlementStatus !== "active") continue;
     if (typeof row.expiresAt === "string" && !(Date.parse(row.expiresAt) > now)) continue;
     const productId = text(row.productId);
@@ -32,7 +34,9 @@ export function supportConnectorsFrom(rows: readonly Row[], scope: RegistryScope
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const defaultReader: InstallationsReader = (accountId, tenantId) => new RegistrySupportAuthority().installations(accountId, tenantId);
+/** One Registry read per connector vertical (runtime, supportv8); the untargeted roster read is refused to Support. */
+const defaultReader: InstallationsReader = (accountId, tenantId) =>
+  new RegistrySupportAuthority().installationsInVerticals(accountId, tenantId, SUPPORT_CONNECTOR_VERTICALS);
 
 /** The workspace's connectors; [] with no Registry workspace (standalone) or when Registry cannot be read. */
 export async function readSupportConnectors(scope: RegistryScope | undefined, reader: InstallationsReader = defaultReader): Promise<MarketplaceConnector[]> {

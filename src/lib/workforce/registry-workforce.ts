@@ -11,7 +11,7 @@
  * plan-bundle.ts names her (handle `sophia`, "Sophia", "Support agent"); every listed hire takes Registry's name.
  */
 import { RegistrySupportAuthority } from "@/lib/service-app/runtime-access";
-import { SOPHIA_HIRE_VERTICALS, SOPHIA_PRODUCT_ID, SUPPORT_VERTICAL_ID } from "@/lib/voice/support-platform";
+import { SOPHIA_HIRE_VERTICALS, SOPHIA_PRODUCT_ID, SUPPORT_EMPLOYEE_VERTICALS, SUPPORT_VERTICAL_ID } from "@/lib/voice/support-platform";
 import { portraitKey } from "@/lib/portraits";
 
 import { SUPPORT_LEAD } from "@/lib/workforce/support-lead";
@@ -114,7 +114,12 @@ export function supportEmployeesFrom(rows: readonly Row[], scope: RegistryScope,
   return [...byHandle.values()].sort((a, b) => Number(b.lead) - Number(a.lead) || a.name.localeCompare(b.name));
 }
 
-const defaultReader: InstallationsReader = (accountId, tenantId) => new RegistrySupportAuthority().installations(accountId, tenantId);
+/**
+ * One Registry read per employee vertical (runtime, supportv8): Registry admits Support's client only for a read with
+ * one selector and answers the untargeted account and tenant roster 401, which left the chat's lead `unavailable`.
+ */
+const defaultReader: InstallationsReader = (accountId, tenantId) =>
+  new RegistrySupportAuthority().installationsInVerticals(accountId, tenantId, SUPPORT_EMPLOYEE_VERTICALS);
 
 let workforceForTesting: ((scope: RegistryScope | undefined) => Promise<SupportWorkforce>) | null = null;
 

@@ -94,18 +94,11 @@ export class RegistrySupportAuthority {
       return {member:memberValue as RegistryMember,projection:exact[0] as RegistryProjection};
     } catch { return null; }
   }
-  /** The account and tenant's current Registry installations (any product). Throws when Registry cannot be read. */
-  async installations(accountId:string,tenantId:string):Promise<Record<string,unknown>[]>{
-    const origin=configuredUrl(this.env.REGISTRY_URL,true); if(!origin||!reference.test(accountId)||!reference.test(tenantId)) throw new Error("authority_unavailable");
-    const url=new URL("/v1/projections/installations",origin); url.searchParams.set("accountId",accountId); url.searchParams.set("tenantId",tenantId);
-    const value=await this.get(url); if(!object(value)||!Array.isArray(value.installations)) throw new Error("authority_unavailable");
-    return value.installations.filter(object);
-  }
   /**
    * The account and tenant's current Registry installations in one vertical. This single-selector read is the one
    * Support's workload client (supportv8-runtime-registry) is admitted for: Registry keeps the untargeted roster read
    * above for servicev8-runtime with registry:installations:tenant-read only (servicev8-registry
-   * src/registry/workload-auth.ts) and answers anyone else 401. Rows are kept only when they are in the vertical asked for.
+   * src/registry/workload-auth.ts) and answers anyone else 401, so Support never makes that read. Rows are kept only when they are in the vertical asked for.
    * Throws when Registry cannot be read.
    */
   async installationsInVertical(accountId:string,tenantId:string,verticalId:string):Promise<Record<string,unknown>[]>{
@@ -114,6 +107,30 @@ export class RegistrySupportAuthority {
     const value=await this.get(url); if(!object(value)||!Array.isArray(value.installations)) throw new Error("authority_unavailable");
     return value.installations.filter(object).filter(row=>row.verticalId===verticalId);
   }
+  /** One single-selector read per vertical (installationsInVertical), unioned by installation id. Throws when any read fails. */
+  async installationsInVerticals(accountId:string,tenantId:string,verticalIds:readonly string[]):Promise<Record<string,unknown>[]>{
+    return unionInstallations(verticalIds,verticalId=>this.installationsInVertical(accountId,tenantId,verticalId));
+  }
+}
+
+/** At most this many verticals in one union read: each is its own Registry call. */
+export const MAX_INSTALLATION_VERTICALS=4;
+
+/**
+ * Pure: read each named vertical once (at most MAX_INSTALLATION_VERTICALS, no repeats) and union the rows, one per
+ * installation id (the first read wins). A row with no installation id is kept as read; callers that need one check it.
+ */
+export async function unionInstallations(verticalIds:readonly string[],readVertical:(verticalId:string)=>Promise<Record<string,unknown>[]>):Promise<Record<string,unknown>[]>{
+  const verticals=[...new Set(verticalIds)];
+  if(!verticals.length||verticals.length>MAX_INSTALLATION_VERTICALS) throw new Error("authority_unavailable");
+  const byVertical=await Promise.all(verticals.map(verticalId=>readVertical(verticalId)));
+  const seen=new Set<string>(); const rows:Record<string,unknown>[]=[];
+  for(const row of byVertical.flat()){
+    const id=typeof row.installationId==="string"?row.installationId:"";
+    if(id){if(seen.has(id))continue;seen.add(id);}
+    rows.push(row);
+  }
+  return rows;
 }
 
 async function readLocalWorkspace(scope:SupportRuntimeScope,client:PostgresClient):Promise<LocalWorkspace|null>{

@@ -14,6 +14,7 @@
  */
 import { importPKCS8 } from 'jose';
 import postgres from 'postgres';
+import { postgresJsUrl } from '../db/postgres-js-url';
 import { driveFromSignals, listServiceInstallations, PostgresClientStore, WorkDelegationClient } from '@/lib/work-delegation/client';
 import { voiceCallHandlers, type VoiceCallStore } from './capabilities';
 import { createVoiceCallStore } from './store';
@@ -87,7 +88,7 @@ export async function startVoiceCallConsumer(input: { env?: Env; store?: VoiceCa
   catch { log('voice_calls.disabled', { reason: 'receipt_key_invalid' }); return undefined; }
   const token = clientCredentialsToken({ tokenUrl: c.tokenUrl, clientId: c.clientId, clientSecret: c.clientSecret, ...(input.fetcher ? { fetcher: input.fetcher } : {}) });
   // PgBouncer in transaction mode: no prepared statements. Every client-table statement sets its own tenant (forced RLS).
-  const sql = postgres(c.databaseUrl, { prepare: false, max: 4, idle_timeout: 30 });
+  const sql = postgres(postgresJsUrl(c.databaseUrl), { prepare: false, max: 4, idle_timeout: 30 });
   const store = input.store ?? createVoiceCallStore();
   const clientLog = (msg: string) => log('voice_calls.client', { message: msg.slice(0, 80) });
   const served = new Map<string, { installationId: string; client: WorkDelegationClient; handlers: ReturnType<typeof voiceCallHandlers> }>();

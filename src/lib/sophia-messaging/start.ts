@@ -22,6 +22,7 @@
  * their first signal. Anything required missing: nothing starts and one reason code is logged.
  */
 import postgres from 'postgres';
+import { postgresJsUrl } from '../db/postgres-js-url';
 import { listServiceInstallations } from '@/lib/work-delegation/client';
 import { clientCredentialsToken } from '@/lib/voice-calls/consumer';
 import { createVoiceCallStore } from '@/lib/voice-calls/store';
@@ -158,7 +159,7 @@ export async function startSophiaMessaging(input: { env?: Env; fetcher?: typeof 
   const fetcher = input.fetcher;
   const amToken = clientCredentialsToken({ ...c.agentMessaging, scope: AGENT_MESSAGING_SCOPE, ...(fetcher ? { fetcher } : {}) });
   // PgBouncer in transaction mode: no prepared statements. Every statement sets its own tenant (forced RLS).
-  const sql = postgres(c.databaseUrl, { prepare: false, max: 2, idle_timeout: 30 });
+  const sql = postgres(postgresJsUrl(c.databaseUrl), { prepare: false, max: 2, idle_timeout: 30 });
   const jobs = new SophiaAnswerJobs(sql);
   const wd = c.workDelegation;
   const wdToken = wd ? clientCredentialsToken({ tokenUrl: wd.tokenUrl, clientId: wd.clientId, clientSecret: wd.clientSecret, ...(fetcher ? { fetcher } : {}) }) : undefined;

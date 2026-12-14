@@ -110,7 +110,7 @@ export function validateSelectedCertificate(value: unknown, p: OperationalSource
         denied();
     if (!exact(value, ['status', 'installation', 'kind', 'productId', 'productVersion', 'baseManifestDigest', 'descriptorDigest', 'publisherId', 'descriptor', 'authority', 'requiredChecks']) || value.status !== 'supported' || value.kind !== 'operational-sources' || value.publisherId !== 'servicev8' || value.authority !== 'catalog-metadata-only' || canonicalJson(value.requiredChecks) !== canonicalJson(['current-native-workspace-binding', 'deployed-producer-qualification', 'source-owner-authority', 'human-read-policy']) || !digest(value.baseManifestDigest) || !digest(value.descriptorDigest))
         unavailable();
-    if (!['1.0.0', '1.1.0'].includes(p.productVersion)) unavailable();
+    if (!['1.0.0', '1.1.0', '2.1.0'].includes(p.productVersion)) unavailable();
     const product = { ...publisherProducts[app], productVersion: p.productVersion };
     const expected = { accountId: p.accountId, tenantId: p.tenantId, installationId: p.installationId, ...product, target: { kind: 'service', targetAppId: 'runtime' } };
     if (canonicalJson(value.installation) !== canonicalJson(expected) || value.productId !== expected.productId || value.productVersion !== expected.productVersion)
@@ -121,12 +121,13 @@ export function validateSelectedCertificate(value: unknown, p: OperationalSource
     const expectedDescriptor = { contract: 'servicev8.operational-sources.v1', ...product, target: expected.target, sourceBinding: `urn:servicev8:app:${app}`, producer: { appId: app, contract: 'servicev8.native-business-facts.v1' }, requiredCapabilities: d.requiredCapabilities, envelope: { specversion: '1.0', datacontenttype: 'application/json' }, compatibility: 'support-manual-ticket-scalar-projection', occurrence: 'cloudevents.time.native-transition', scopeFields: { accountId: 'verified.accountId', tenantId: 'verified.tenantId', installationId: 'verified.installationId', workspaceId: 'verified.workspaceId' }, projection: 'closed-scalar-facts', events: d.events };
     if (canonicalJson(d) !== canonicalJson(expectedDescriptor) || descriptorDigest(d) !== value.descriptorDigest)
         unavailable();
-    const allowed = p.productVersion === '1.1.0' ? supportOutcomes : support, seen = new Set<string>();
+    const allowed = p.productVersion === '1.1.0' || p.productVersion === '2.1.0' ? supportOutcomes : support, seen = new Set<string>();
     for (const event of d.events) {
         if (!event || typeof event.type !== 'string' || seen.has(event.type) || !allowed.some(e => canonicalJson(e) === canonicalJson(event)))
             unavailable();
         seen.add(event.type);
     }
+    if (p.productVersion === '2.1.0' && seen.size !== supportOutcomes.length) unavailable();
     return d.events;
 }
 export function validateCertificate(value: unknown, p: OperationalProvenance, app: PublisherApp): EventSchema[] {

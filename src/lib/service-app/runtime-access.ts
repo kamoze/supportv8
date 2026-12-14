@@ -116,7 +116,7 @@ function common(scope:SupportRuntimeScope,current:CurrentAuthority,local:LocalWo
   if(current.workspaceAccess){const mapped=mapWorkspaceAccess(current.workspaceAccess,scope);if(mapped.status!=="synced"||!mapped.capability)return null;if(mapped.capability==="support:read")capability="support:read";}
   if(local.localDenied||(local.projectedStatus!==undefined&&local.projectedStatus!=="synced"))return null;
   if(local.projectedCapability==="support:read"||local.localCapability==="support:read")capability="support:read";
-  if(p.accountId!==scope.accountId||p.tenantId!==scope.tenantId||p.verticalId!=="runtime"||p.installationId!==scope.installationId||p.productId!=="servicev8.service-app.supportv8"||p.productVersion!=="1.0.0"||p.productKind!=="service_app"||p.entitlementStatus!=="active"||p.tenantDomain!==member.slug) return null;
+  if(p.accountId!==scope.accountId||p.tenantId!==scope.tenantId||p.verticalId!=="runtime"||p.installationId!==scope.installationId||p.productId!=="servicev8.service-app.supportv8"||(p.productVersion!=="1.0.0"&&p.productVersion!=="2.1.0")||p.productKind!=="service_app"||p.entitlementStatus!=="active"||p.tenantDomain!==member.slug) return null;
   if(p.expiresAt!==undefined&&(typeof p.expiresAt!=="string"||!Number.isFinite(Date.parse(p.expiresAt))||Date.parse(p.expiresAt)<=now)) return null;
   if(local.installationId!==scope.installationId||local.accountId!==scope.accountId||local.tenantId!==scope.tenantId||local.verticalId!=="runtime"||local.workspaceId!==scope.workspaceId||local.domain!==member.slug||local.ownerAccountId!==scope.accountId) return null;
 

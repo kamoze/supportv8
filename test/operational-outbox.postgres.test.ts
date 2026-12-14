@@ -42,7 +42,7 @@ describe.skipIf(!enabled)('Support native transactional operational outbox', () 
         const initial = await readFile(new URL('../migrations/001_initial_schema.sql', import.meta.url), 'utf8');
         await owner.query(initial.slice(0, initial.indexOf('-- 3. Problems Table')).replace('CREATE EXTENSION IF NOT EXISTS "vector";', '').replace(/^    embedding vector.*\n/m, '').replace(/^CREATE INDEX IF NOT EXISTS idx_issues_embedding.*\n/m, ''));
         await owner.query("create function supportv8.current_tenant_id() returns text language sql stable as $$select current_setting('app.current_tenant_id',true)$$");
-        for (const file of ['003_voice_support_domain.sql', '005_runtime_support_workspaces.sql', '008_managed_support_registration_jobs.sql', '009_managed_support_permanent_lifecycle.sql', '011_operational_outbox.sql', '019_support_outcome_transitions.sql'])
+        for (const file of ['003_voice_support_domain.sql', '005_runtime_support_workspaces.sql', '008_managed_support_registration_jobs.sql', '009_managed_support_permanent_lifecycle.sql', '011_operational_outbox.sql', '019_support_outcome_transitions.sql', '020_support_outcome_210.sql'])
             await owner.query(await readFile(new URL('../migrations/' + file, import.meta.url), 'utf8'));
         for (const t of [target, { accountId: 'account-c', tenantId: 'registry-c', installationId: 'install-c', workspaceId: 'tenant_native_c' }, { accountId: 'account-b', tenantId: 'registry-b', installationId: 'install-b', workspaceId: 'tenant_native_b' }]) {
             await owner.query('insert into supportv8.tenants(id,domain,name,servicev8_account_id) values($1,$2,$2,$3)', [t.workspaceId, 'fixture-' + t.installationId, t.accountId]);
@@ -187,7 +187,7 @@ describe.skipIf(!enabled)('Support native transactional operational outbox', () 
 
     it('qualifies v2 and records urgent intake, independent routing, elapsed time and reopen', async () => {
       const t = { accountId: 'account-c', tenantId: 'registry-c', installationId: 'install-c', workspaceId: 'tenant_native_c' };
-      const v = '1.1.0';
+      const v = '2.1.0';
       const legacy = certificate(t);
       const descriptor = { ...legacy.descriptor, productVersion: v, events: supportedOutcomeSchemas };
       const cert = { ...legacy, productVersion: v, installation: { ...legacy.installation, productVersion: v },
@@ -195,7 +195,12 @@ describe.skipIf(!enabled)('Support native transactional operational outbox', () 
       const selected = { ...pin(t), productId: 'servicev8.service-app.supportv8', sourceBinding: 'urn:servicev8:app:supportv8', productVersion: v, descriptorDigest: cert.descriptorDigest } as const;
       const schemas = validateSelectedCertificate(cert, selected, 'supportv8');
       await owner.query("update supportv8.managed_support_registration_jobs set lease_owner='qualifier',lease_expires_at=now()+interval '2 minutes' where installation_id=$1", [t.installationId]);
-      await owner.query("select supportv8.qualify_operational_source('qualifier',$1,$2,$3)", [t.installationId, selected, cert]);
+      const install = (choice:unknown, evidence:unknown) => owner.query("select supportv8.qualify_operational_source('qualifier',$1,$2,$3) as changed", [t.installationId, choice, evidence]);
+      expect((await install(pin(t),legacy)).rows[0].changed).toBe(true);
+      expect((await install(selected,cert)).rows[0].changed).toBe(true);
+      expect((await install(selected,cert)).rows[0].changed).toBe(false);
+      await expect(install(pin(t),legacy)).rejects.toThrow('immutable operational qualification conflict');
+      expect((await owner.query('select pin from supportv8.operational_qualifications where installation_id=$1',[t.installationId])).rows[0].pin).toEqual(pin(t));
       // One statement timestamp across this simple-query batch makes the boundaries exact.
       await owner.query(`BEGIN;
         SET LOCAL app.current_tenant_id='tenant_native_c';

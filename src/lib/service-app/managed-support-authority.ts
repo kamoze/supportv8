@@ -291,7 +291,7 @@ export class ManagedSupportAuthority {
         p.installationId !== target.installationId ||
         p.productKind !== "service_app" ||
         p.productId !== "servicev8.service-app.supportv8" ||
-        p.productVersion !== "1.0.0" ||
+        (p.productVersion !== "1.0.0" && p.productVersion !== "2.1.0") ||
         !(operation === "connection.verify"
           ? p.entitlementStatus === "active" &&
             ["provisioning", "configuration_required", "active"].includes(

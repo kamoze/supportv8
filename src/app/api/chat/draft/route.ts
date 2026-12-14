@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
 
     const completion = await forge.complete(registry.tenantDomain, {
       instanceId,
-      feature: "chat_reply_draft",
+      feature: "runs",
       maxTokens: channel === "email" ? 700 : 300,
       messages: [
         { role: "system", content: buildDraftSystemPrompt(session, channel, tone) },

@@ -140,7 +140,7 @@ export type AgentRunRequest = {
   readonly now?: () => Date;
 };
 
-const DEFAULT_FEATURE = "agent_narrative";
+const DEFAULT_FEATURE = "runs"; // a Forge Gateway feature; "agent_narrative" is refused with 400
 const DEFAULT_MAX_NARRATIVE_TOKENS = 400;
 const DEFAULT_MAX_PROPOSALS = 50;
 

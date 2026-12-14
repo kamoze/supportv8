@@ -5,7 +5,8 @@
 import { SOPHIA_HIRE_VERTICALS, SOPHIA_PRODUCT_ID } from '@/lib/voice/support-platform';
 
 /** Sophia's model call (Agent Messaging answers, the shared AgenticOS chat). */
-export const SOPHIA_MODEL_FEATURE = 'agent_narrative';
+/** Forge Gateway's /v1/model/complete admits only its own features (build, decomposition, iteration, verification, runs, writeback, catalog:*); an employee answer is a 'runs' call, as Assistant's and Vivian's are. */
+export const SOPHIA_MODEL_FEATURE = 'runs';
 export const SOPHIA_MODEL_MAX_TOKENS = 700;
 
 type Row = Record<string, unknown>;

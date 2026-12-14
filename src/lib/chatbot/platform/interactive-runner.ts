@@ -34,9 +34,13 @@ export class InteractiveRunner {
     customerName: string;
     customerEmail?: string;
     content: string;
-    tenantId?: string;
+    tenantId: string;
+    /** The verified session's Registry scope; tools act only for this workspace's own hires. */
+    registry?: { accountId: string; tenantId: string };
   }) {
-    const payload = ChannelAdapters.normalizeWebChat(params);
+    const { registry, ...chat } = params;
+    const payload = ChannelAdapters.normalizeWebChat(chat);
+    if (registry) payload.registry = registry;
     return AgentRuntimeCore.processMessage(payload);
   }
 

@@ -217,7 +217,9 @@ describe("Expected Chatbot Architecture — 6-Layer Full Stack", () => {
       });
 
       expect(result.responseContent).toBeDefined();
-      expect(result.responseContent).toContain("refund");
+      // No Registry hire and no KnowledgeV8 answer here: the reply claims no refund and cites nothing invented.
+      expect(result.responseContent).not.toMatch(/dispatched|issued|0\.942/);
+      expect(result.citations).toEqual([]);
       expect(events).toContain("start");
       expect(events).toContain("token");
       expect(events).toContain("done");

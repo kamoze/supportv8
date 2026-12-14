@@ -64,40 +64,25 @@ describe("Tenant Isolation: Corporate Default vs Asun Palace Storefront", () => 
     expect(accountField?.required).toBe(false);
   });
 
-  it("ToolPlanner isolates order_lookup strictly to Asun Palace / retail tenants", () => {
-    const corporateContext: AgentContext = {
-      tenantId: "acme",
-      sessionId: "sess_corp",
-      stream: "customers",
-      customer: { name: "Corp Exec", email: "exec@acme.com", sentimentScore: 0.9 },
-      conversationHistory: [
-        { role: "user", content: "Can you check on my order delivery status?" },
-      ],
-      retrievedCitations: [],
-    };
-
-    // Corporate context should NOT plan order_lookup
-    const corpTools = ToolPlanner.planTools(corporateContext);
-    expect(corpTools.some((t) => t.name === "order_lookup")).toBe(false);
-
-    const asunContext: AgentContext = {
-      tenantId: "apalace",
-      sessionId: "sess_store",
-      stream: "customers",
-      customer: { name: "Valued Shopper", email: "shopper@example.com", sentimentScore: 0.8 },
-      intakeData: { accountOrOrderId: "ORD-99182" },
-      conversationHistory: [
-        { role: "user", content: "Can you check the delivery status of my food order please?" },
-      ],
-      retrievedCitations: [],
-    };
-
-    // Asun Palace context DOES plan order_lookup
-    const asunTools = ToolPlanner.planTools(asunContext);
-    const lookupTool = asunTools.find((t) => t.name === "order_lookup");
-    expect(lookupTool).toBeDefined();
-    expect(lookupTool?.arguments.orderId).toBe("ORD-99182");
-    expect(lookupTool?.arguments.email).toBe("shopper@example.com");
-    expect(lookupTool?.arguments.tenantId).toBe("apalace");
+  it("ToolPlanner plans order_lookup from the customer's intent for any workspace, with no fixed tenant list", () => {
+    for (const tenantId of ["acme", "apalace"]) {
+      const context: AgentContext = {
+        tenantId,
+        sessionId: `sess_${tenantId}`,
+        stream: "customers",
+        customer: { name: "Shopper", email: "shopper@example.com", sentimentScore: 0.8 },
+        intakeData: { accountOrOrderId: "ORD-99182" },
+        conversationHistory: [{ role: "user", content: "Can you check the delivery status of my order please?" }],
+        retrievedCitations: [],
+      };
+      const lookupTool = ToolPlanner.planTools(context).find((t) => t.name === "order_lookup");
+      expect(lookupTool?.arguments.orderId).toBe("ORD-99182");
+      expect(lookupTool?.arguments.tenantId).toBe(tenantId);
+    }
+    const noIntent = ToolPlanner.planTools({
+      tenantId: "apalace", sessionId: "s", stream: "customers", customer: { name: "C", sentimentScore: 0.9 },
+      conversationHistory: [{ role: "user", content: "Hello there" }], retrievedCitations: [],
+    });
+    expect(noIntent.some((t) => t.name === "order_lookup")).toBe(false);
   });
 });

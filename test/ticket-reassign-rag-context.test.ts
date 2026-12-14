@@ -120,9 +120,9 @@ describe("Ticket Re-Assignment, Status Transitions, Context & RAG Pipeline", () 
     const updatedConcepts = knowledgev8Connector.getConcepts();
     expect(updatedConcepts.length).toBe(initialConceptsCount + 1);
 
-    // Verify federated retrieval finds this ingested ticket
-    const searchResults = await knowledgev8Connector.queryFederated("checkout timeout envoy");
-    expect(searchResults.some((c) => c.conceptId === "KV8-TKT-SV84091")).toBe(true);
+    // The pod-wide concept cache is never served as a workspace's answer when KnowledgeV8 does not reply.
+    const searchResults = await knowledgev8Connector.queryFederated("checkout timeout envoy", { tenantSlug: "another-workspace" });
+    expect(searchResults.some((c) => c.conceptId === "KV8-TKT-SV84091")).toBe(false);
   });
 
   it("4. should tag context snippets and attachments to ticket context", () => {

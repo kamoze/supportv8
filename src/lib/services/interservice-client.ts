@@ -60,19 +60,12 @@ export class KnowledgeV8Client {
       // Graceful offline fallback
     }
 
+    // KnowledgeV8 did not answer: say so, with no citation. Nothing is made up to look like a match.
     return {
-      success: true,
+      success: false,
       service: "knowledgev8",
-      data: {
-        citations: [
-          {
-            id: "cit_kv8_mock",
-            title: `KnowledgeV8 Indexed Guide (${params.stream || "general"})`,
-            snippet: `Matching pgvector concept with 0.942 similarity for query: "${params.query}"`,
-            similarity: 0.942,
-          },
-        ],
-      },
+      error: "knowledgev8_unavailable",
+      data: { citations: [] },
       timestamp: new Date().toISOString(),
     };
   }

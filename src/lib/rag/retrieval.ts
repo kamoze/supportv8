@@ -5,6 +5,7 @@
 
 import { db } from "../db/mock-data";
 import { ragService } from "../services/rag-service";
+import { tenantSlugFromId } from "@/lib/auth/request-tenant";
 import { knowledgev8Connector } from "../connectors/knowledgev8-connector";
 
 export type ContentKind = "concept" | "document" | "both";
@@ -89,7 +90,12 @@ export class KnowledgeV8RetrievalEngine {
 
       // 1b. Search Remote KnowledgeV8 Federated Concepts
       try {
-        const kv8Results = await knowledgev8Connector.queryFederated(question, { topK: 3 });
+        // Only the asking workspace's own KnowledgeV8 workspace; with no workspace there is no remote query.
+        let workspace: string | undefined;
+        try { workspace = tenantId ? tenantSlugFromId(tenantId) : undefined; } catch { workspace = undefined; }
+        const kv8Results = workspace
+          ? await knowledgev8Connector.queryFederated(question, { topK: 3, tenantSlug: workspace })
+          : [];
         for (const cpt of kv8Results) {
           candidates.push({
             id: cpt.conceptId,

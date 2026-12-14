@@ -30,7 +30,7 @@ const REMOTE_CONCEPTS = [
 ];
 
 function stubKnowledgeV8() {
-  vi.stubEnv("KNOWLEDGEV8_API_KEY", "kv8_test_key");
+  vi.stubEnv("KNOWLEDGEV8_API_KEY", "acme=kv8_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
   vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
     const path = new URL(String(input)).pathname;
     const body = path.endsWith("/v1/concepts") ? { concepts: REMOTE_CONCEPTS } : { results: REMOTE_CONCEPTS };
@@ -80,6 +80,7 @@ FIDO2 and WebAuthn hardware keys.
 
   it("queries both curated concepts and raw documents in unified retrieval", async () => {
     const results = await kv8RetrievalEngine.query("database failover runbook", {
+      tenantId: "tenant_acme",
       topK: 5,
       kind: "both",
     });
@@ -93,6 +94,7 @@ FIDO2 and WebAuthn hardware keys.
 
   it("performs long-context token-budgeted expansion", async () => {
     const results = await kv8RetrievalEngine.query("Checkout gateway timeout 504", {
+      tenantId: "tenant_acme",
       topK: 3,
       budgetChars: 5000,
       includeBodies: true,

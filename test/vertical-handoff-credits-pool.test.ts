@@ -204,50 +204,36 @@ describe("Cross-Vertical Source Handoff & Bound Apps Shared Credit Pool", () => 
     expect(marketplaceService.getCredits(domainB)).toBe(27500); // unaffected
   });
 
-  it("handles source handoffs via HTTP /api/handoff POST and GET routes", async () => {
-    const accountId = `acct_api_${Date.now()}`;
-    const tenantDomain = `api-handoff-${Date.now()}`;
+  it("never accepts an unsigned hand-off over HTTP, and never lets the caller pick the tenant, account or credits", async () => {
+    const victimAccount = `acct_victim_${Date.now()}`;
+    marketplaceService.enablePlanForAccount(victimAccount, "plan_starter");
 
-    // 1. POST /api/handoff creating a handoff token
+    // An unsigned payload that would rebind a workspace to another account and set its credits is refused.
+    const forged = Buffer.from(JSON.stringify({ sourceVertical: "orderv8", targetVertical: "supportv8", tenantId: "victim", accountId: "acct_attacker", credits: 999999 })).toString("base64url");
+    const acceptReq = new NextRequest("https://support.servicev8.internal/api/handoff", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "accept", payload: forged }),
+    });
+    expect((await postHandoff(acceptReq)).status).toBe(403);
+    expect((await getHandoff(new NextRequest(`https://support.servicev8.internal/api/handoff?payload=${forged}`))).status).toBe(403);
+    expect(marketplaceService.getCredits("victim")).toBe(0);
+
+    // Creating one ignores the body's tenant, account, plan and credits.
     const createReq = new NextRequest("https://support.servicev8.internal/api/handoff", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        sourceVertical: "orderv8",
-        targetVertical: "supportv8",
-        tenantId: tenantDomain,
-        accountId,
-        boundApps: ["orderv8", "dominion"],
-        planId: "plan_starter",
-        summary: "Order assistance required",
-      }),
+      body: JSON.stringify({ targetVertical: "orderv8", tenantId: "victim", accountId: victimAccount, planId: "plan_scale", credits: 999999 }),
     });
-    const createRes = await postHandoff(createReq);
-    const createData = await createRes.json();
+    const created = await (await postHandoff(createReq)).json();
+    expect(created.success).toBe(true);
+    expect(created.payload.tenantId).not.toBe("victim");
+    expect(created.payload.accountId).not.toBe(victimAccount);
+    expect(marketplaceService.getCredits("anything", { accountId: victimAccount })).toBe(5000);
 
-    expect(createData.success).toBe(true);
-    expect(createData.sharedCredits).toBe(5000);
-    const token = createData.data.token;
-    expect(token).toBeDefined();
-
-    // 2. GET /api/handoff?token=... accepts the handoff and verifies shared credit pool
-    const getReq = new NextRequest(`https://support.servicev8.internal/api/handoff?token=${token}`);
-    const getRes = await getHandoff(getReq);
-    const getData = await getRes.json();
-
-    expect(getData.success).toBe(true);
-    expect(getData.sharedCredits).toBe(5000);
-    expect(getData.boundApps).toContain("orderv8");
-    expect(getData.boundApps).toContain("dominion");
-
-    // 3. GET /api/handoff?accountId=... inspects bound apps and pool balance
-    const checkReq = new NextRequest(`https://support.servicev8.internal/api/handoff?accountId=${accountId}`);
-    const checkRes = await getHandoff(checkReq);
-    const checkData = await checkRes.json();
-
-    expect(checkData.success).toBe(true);
-    expect(checkData.data.sharedCredits).toBe(5000);
-    expect(checkData.data.boundApps).toContain("orderv8");
+    // A query-named account is never read.
+    const check = await getHandoff(new NextRequest(`https://support.servicev8.internal/api/handoff?accountId=${victimAccount}`));
+    expect(JSON.stringify(await check.json())).not.toContain(victimAccount);
   });
 
   it("reads credits through /api/credits with source vertical headers, and refuses to deduct (Forge meters)", async () => {

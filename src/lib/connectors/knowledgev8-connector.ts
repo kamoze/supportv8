@@ -45,8 +45,10 @@ export class KnowledgeV8Connector {
   private syncedConcepts: KnowledgeV8Concept[] = [];
 
   /**
-   * The workspace's KnowledgeV8 key from KNOWLEDGEV8_QUERY_API_KEY / KNOWLEDGEV8_API_KEY (a `slug=key` map, or one
-   * bare `kv8_` key). No placeholder: with no configured key this answers null and callers fail closed.
+   * The workspace's KnowledgeV8 key from KNOWLEDGEV8_QUERY_API_KEY / KNOWLEDGEV8_API_KEY, a `slug=key` map only.
+   * A bare key with no workspace is refused (a KnowledgeV8 key is workspace-scoped, so one shared key could send one
+   * tenant's question to another tenant's workspace), and there is no placeholder: with no key for this workspace
+   * this answers null and callers fail closed before any request.
    */
   public getTenantApiKey(tenantSlug?: string): string | null {
     const slug = (tenantSlug || this.defaultWorkspaceId).toLowerCase().trim();
@@ -55,11 +57,6 @@ export class KnowledgeV8Connector {
 
     if (queryKeys.has(slug)) return queryKeys.get(slug)!;
     if (writeKeys.has(slug)) return writeKeys.get(slug)!;
-
-    const rawKey = process.env.KNOWLEDGEV8_API_KEY || process.env.KNOWLEDGEV8_QUERY_API_KEY;
-    if (rawKey && !rawKey.includes("=") && rawKey.startsWith("kv8_")) {
-      return rawKey.trim();
-    }
 
     return null;
   }
@@ -145,24 +142,9 @@ export class KnowledgeV8Connector {
       // Graceful offline fallback
     }
 
-    // 2. Offline / local fallback for isolated tests and offline mode
-    const queryTokens = question.toLowerCase().split(/\W+/).filter((t) => t.length > 1);
-
-    const matches = this.syncedConcepts.filter((c) => {
-      if (minTrust === "human-reviewed" && c.trustTier !== "human-reviewed") return false;
-      return true;
-    });
-
-    const scored = matches.map((c) => {
-      let score = 0.5;
-      const text = `${c.title} ${c.description} ${c.body} ${c.bundle}`.toLowerCase();
-      for (const token of queryTokens) {
-        if (text.includes(token)) score += 0.2;
-      }
-      return { ...c, score: Math.min(0.99, score) };
-    });
-
-    return scored.filter((c) => (c.score || 0) >= 0.6).slice(0, topK);
+    // 2. KnowledgeV8 did not answer for this workspace: nothing. The local concept cache is shared by every
+    // workspace on this pod, so it is never served in place of a workspace's own answer.
+    return [];
   }
 
   /**

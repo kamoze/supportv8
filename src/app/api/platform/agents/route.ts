@@ -3,9 +3,16 @@ import { AgentPlatform, type AgentClass } from "@/lib/chatbot/platform/agent-pla
 import { InteractiveRunner } from "@/lib/chatbot/platform/interactive-runner";
 import { AutonomousRunner } from "@/lib/chatbot/platform/autonomous-runner";
 import { WorkforceGovernance } from "@/lib/workforce-spine/governance";
-import { RequestAuthError, resolveRequestTenant } from "@/lib/auth/request-tenant";
+import { sessionContext } from "@/lib/api/session-tenant";
 
+const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+const missing = (field: string) => NextResponse.json({ error: `${field} is required` }, { status: 400 });
+
+// Every branch runs for the signed-in workspace only: the tenant comes from the verified session, never from the
+// body or query, and a request without one is refused before anything is read or dispatched.
 export async function GET(request: Request) {
+  const ctx = await sessionContext(request);
+  if (ctx instanceof NextResponse) return ctx;
   const { searchParams } = new URL(request.url);
   const filterClass = searchParams.get("class") as AgentClass | null;
 
@@ -41,18 +48,25 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const ctx = await sessionContext(request);
+  if (ctx instanceof NextResponse) return ctx;
+  const tenantId = ctx.tenantId;
+  const registry = ctx.registry ? { accountId: ctx.registry.accountId, tenantId: ctx.registry.tenantId } : undefined;
   try {
-    const body = await request.json();
-    const { action, agentClass, role, tenantId = "tenant_default" } = body;
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const { agentClass, role } = body;
+    const stream = body.stream === "contractors" || body.stream === "enquiries" ? body.stream : "customers";
 
     // 1. Interactive Agent Dispatch
     if (agentClass === "interactive" || role === "copilot") {
+      const content = text(body.content);
+      if (!content) return missing("content");
       if (role === "copilot") {
         const copilotResult = await InteractiveRunner.runCopilot({
-          sessionId: body.sessionId || `copilot_${Date.now()}`,
-          stream: body.stream || "customers",
-          customerName: body.customerName || "Customer",
-          latestCustomerMessage: body.content || "I need help with my account",
+          sessionId: text(body.sessionId) || `copilot_${Date.now()}`,
+          stream,
+          customerName: text(body.customerName) || "Customer",
+          latestCustomerMessage: content,
           tenantId,
         });
         return NextResponse.json({ success: true, mode: "interactive_copilot", result: copilotResult });
@@ -60,20 +74,21 @@ export async function POST(request: Request) {
 
       if (role === "assistant") {
         const assistantResult = await InteractiveRunner.runAssistant({
-          query: body.content || "How do I download invoices?",
+          query: content,
           tenantId,
-          customerEmail: body.customerEmail,
+          customerEmail: text(body.customerEmail),
         });
         return NextResponse.json({ success: true, mode: "interactive_assistant", result: assistantResult });
       }
 
       const chatResult = await InteractiveRunner.runChatbot({
-        sessionId: body.sessionId || `chat_${Date.now()}`,
-        stream: body.stream || "customers",
-        customerName: body.customerName || "Customer",
-        customerEmail: body.customerEmail,
-        content: body.content || "Hello",
+        sessionId: text(body.sessionId) || `chat_${Date.now()}`,
+        stream,
+        customerName: text(body.customerName) || "Customer",
+        customerEmail: text(body.customerEmail),
+        content,
         tenantId,
+        registry,
       });
       return NextResponse.json({ success: true, mode: "interactive_chatbot", result: chatResult });
     }
@@ -81,46 +96,38 @@ export async function POST(request: Request) {
     // 2. Autonomous Agent Dispatch
     if (agentClass === "autonomous" || role === "ai_employee" || role === "ai_intern" || role === "background_agent") {
       if (role === "ai_intern") {
-        const internResult = await AutonomousRunner.runAiIntern({
-          tenantId,
-          ticketId: body.ticketId || "TICK-101",
-          ticketTitle: body.ticketTitle || "SAML SSO Login Error",
-          ticketBody: body.ticketBody || "User received SAML assertion parsing failure with Okta.",
-        });
+        const ticketId = text(body.ticketId), ticketTitle = text(body.ticketTitle), ticketBody = text(body.ticketBody);
+        if (!ticketId || !ticketTitle || !ticketBody) return missing("ticketId, ticketTitle and ticketBody");
+        const internResult = await AutonomousRunner.runAiIntern({ tenantId, ticketId, ticketTitle, ticketBody });
         return NextResponse.json({ success: true, mode: "autonomous_ai_intern", result: internResult });
       }
 
       if (role === "background_agent") {
-        const bgResult = await AutonomousRunner.runBackgroundAgent({
-          sweepType: body.sweepType || "stale_work",
-          tenantId,
-        });
+        const sweepType = body.sweepType === "problem_correlation" || body.sweepType === "rag_vector_sync" ? body.sweepType : "stale_work";
+        const bgResult = await AutonomousRunner.runBackgroundAgent({ sweepType, tenantId });
         return NextResponse.json({ success: true, mode: "autonomous_background_agent", result: bgResult });
       }
 
-      // An AI employee acts only for the signed-in workspace, as its own active Registry hire.
-      const tenant = await resolveRequestTenant(request, { requireAuthentication: true });
-      const employee = await WorkforceGovernance.resolveEmployee(
-        tenant.registry ? { accountId: tenant.registry.accountId, tenantId: tenant.registry.tenantId } : undefined,
-        typeof body.employeeId === "string" && body.employeeId ? body.employeeId : undefined,
-      );
+      // An AI employee acts only as the signed-in workspace's own active Registry hire.
+      const objective = text(body.objective);
+      if (!objective) return missing("objective");
+      const employee = await WorkforceGovernance.resolveEmployee(registry, text(body.employeeId));
       if (!employee) {
         return NextResponse.json({ error: "No AI employee is hired for this workspace." }, { status: 409 });
       }
       const empResult = await AutonomousRunner.runAiEmployee({
         employee,
-        tenantId: tenant.tenantId,
-        stream: body.stream || "customers",
-        objective: body.objective || "Review open tickets and apply SLA retention voucher",
-        customerEmail: body.customerEmail,
-        priority: body.priority,
+        tenantId,
+        stream,
+        objective,
+        customerEmail: text(body.customerEmail),
+        priority: body.priority as Parameters<typeof AutonomousRunner.runAiEmployee>[0]["priority"],
       });
       return NextResponse.json({ success: true, mode: "autonomous_ai_employee", result: empResult });
     }
 
     return NextResponse.json({ error: "Invalid agentClass or role" }, { status: 400 });
-  } catch (err: any) {
-    if (err instanceof RequestAuthError) return NextResponse.json({ error: err.message }, { status: err.status });
-    return NextResponse.json({ error: err.message || "Platform dispatch error" }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "Platform dispatch error" }, { status: 500 });
   }
 }

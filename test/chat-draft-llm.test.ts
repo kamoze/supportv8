@@ -18,8 +18,9 @@ import { POST } from "../src/app/api/chat/draft/route";
 vi.mock("../src/lib/service-app/runtime-access", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/lib/service-app/runtime-access")>();
   class RegistrySupportAuthority {
-    async installations(accountId: string, tenantId: string) {
-      return [{ accountId, tenantId, productKind: "ai_employee", productId: "servicev8.ai-support-agent", verticalId: "supportv8",
+    // One read per hire vertical, as Registry admits Support's client (the untargeted roster read is 401).
+    async installationsInVertical(accountId: string, tenantId: string, verticalId: string) {
+      return verticalId !== "supportv8" ? [] : [{ accountId, tenantId, productKind: "ai_employee", productId: "servicev8.ai-support-agent", verticalId,
         entitlementStatus: "active", installationState: "active", installationId: "inst_sophia", hireId: "hi_test_workspace" }];
     }
   }

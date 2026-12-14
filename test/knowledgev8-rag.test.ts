@@ -1,8 +1,46 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { chunkBody } from "@/lib/rag/chunker";
 import { kv8RetrievalEngine, STATUS_WEIGHT } from "@/lib/rag/retrieval";
 
+
+// KnowledgeV8 answers these reads; Support holds no seed concepts of its own.
+const REMOTE_CONCEPTS = [
+  {
+    conceptId: "KV8-TEST-1",
+    bundle: "engineering/infrastructure",
+    type: "Playbook",
+    title: "Database failover runbook",
+    description: "Steps for circuit breaker database pool failover and 504 gateway timeout recovery.",
+    body: "# Database failover\n\nDrain the pool, then fail over. Checkout gateway timeout 504 recovery steps.",
+    status: "authoritative",
+    trustTier: "human-reviewed",
+    score: 0.9,
+  },
+  {
+    conceptId: "KV8-TEST-2",
+    bundle: "billing/finance",
+    type: "Policy",
+    title: "Refund authorization policy",
+    description: "Refund authorization policy for this workspace.",
+    body: "# Refund authorization policy",
+    status: "reviewed",
+    trustTier: "machine-confirmed",
+    score: 0.8,
+  },
+];
+
+function stubKnowledgeV8() {
+  vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
+    const path = new URL(String(input)).pathname;
+    const body = path.endsWith("/v1/concepts") ? { concepts: REMOTE_CONCEPTS } : { results: REMOTE_CONCEPTS };
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  }));
+}
+
 describe("KnowledgeV8-Aligned RAG Architecture", () => {
+  beforeEach(stubKnowledgeV8);
+  afterEach(() => vi.unstubAllGlobals());
+
   it("extracts hierarchical section paths with heading-based chunker", () => {
     const markdownDoc = `
 # Customer Authentication
@@ -40,7 +78,7 @@ FIDO2 and WebAuthn hardware keys.
   });
 
   it("queries both curated concepts and raw documents in unified retrieval", async () => {
-    const results = await kv8RetrievalEngine.query("SAML 2.0 identity federation configuration", {
+    const results = await kv8RetrievalEngine.query("database failover runbook", {
       topK: 5,
       kind: "both",
     });

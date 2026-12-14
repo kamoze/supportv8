@@ -76,9 +76,9 @@ export function tenantSlugFromId(tenantId: string): string {
   if (!/^tenant_[a-z0-9_]{1,64}$/.test(tenantId)) {
     throw new RequestAuthError("Token does not contain a valid tenant claim", 403);
   }
-  if (tenantId === "tenant_rt_1503c79c0aa4ce249614a8911980eb3d20cf548baf036559") {
-    return "runtime-acceptance";
-  }
+  // A Runtime workspace's domain is the one its verified session carried; no workspace id is mapped by hand.
+  const sessionDomain = marketplaceService.resolveTenantDomain(tenantId);
+  if (sessionDomain) return sessionDomain;
   return tenantId.slice("tenant_".length).replace(/_/g, "-");
 }
 

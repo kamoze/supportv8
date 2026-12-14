@@ -57,6 +57,22 @@ describe("supportv8 olg-consumer", () => {
     },
   };
 
+  it("fails closed without the dedicated signals secret; session, hand-off and Forge secrets never stand in", async () => {
+    const env = {
+      SERVICEV8_RUNTIME_URL: "https://runtime.test.servicev8.com",
+      SUPPORTV8_RUNTIME_SESSION_SECRET: "session-secret",
+      SUPPORTV8_SERVICE_APP_RUNTIME_SECRET: "handoff-secret",
+      FORGE_GATEWAY_MODEL_TOKEN: "forge-model-token",
+      FORGE_GATEWAY_TOKEN: "forge-token",
+      SERVICEV8_GATEWAY_TOKEN: "gateway-token",
+      RUNTIME_WEBHOOK_SECRET: "webhook-secret",
+    };
+    const result = await fetchOlgContextForTenant("tenant_sup_123", { env, fetchImpl: mockFetch as unknown as typeof fetch });
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe("signals_secret_unconfigured");
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
   it("fetches OLG context for tenant and passes authentication headers", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,

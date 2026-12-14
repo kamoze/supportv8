@@ -41,40 +41,9 @@ export class KnowledgeV8Connector {
   private defaultApiKey: string = process.env.KNOWLEDGEV8_API_KEY || "kv8_live_sec_token_enterprise";
   private defaultWorkspaceId: string = process.env.KNOWLEDGEV8_WORKSPACE_ID || "ws_enterprise_core";
   private lastSyncedAt: string = new Date(Date.now() - 3600000).toISOString();
-  private syncedConcepts: KnowledgeV8Concept[] = [
-    {
-      conceptId: "KV8-CPT-401",
-      bundle: "engineering/infrastructure",
-      type: "Playbook",
-      title: "Zero-Downtime Database Migration & Circuit Breaker Runbook",
-      description: "Standard operating procedure for database failover, connection pool draining, and circuit breaker trip recovery.",
-      body: "# Zero-Downtime Database Migration & Circuit Breakers\n\nWhen upstream latency exceeds 5000ms, the Envoy circuit breaker opens automatically to prevent cascading 504 gateway timeouts. Manual override command: `servicev8 pool drain --force`.",
-      status: "authoritative",
-      trustTier: "human-reviewed",
-      verifiedBy: "human:infrastructure-lead",
-    },
-    {
-      conceptId: "KV8-CPT-402",
-      bundle: "identity/security",
-      type: "Specification",
-      title: "Enterprise Federated SSO & FIDO2 WebAuthn Policy",
-      description: "Official security requirements for Okta SAML 2.0 and hardware security keys across multi-tenant environments.",
-      body: "# Enterprise Federated SSO & FIDO2\n\nAll Tier 1 enterprise tenants are required to enforce SAML 2.0 with X.509 certificate validation and mandatory FIDO2 YubiKey WebAuthn for administrative privilege escalation.",
-      status: "authoritative",
-      trustTier: "human-reviewed",
-      verifiedBy: "human:security-architect",
-    },
-    {
-      conceptId: "KV8-CPT-403",
-      bundle: "billing/finance",
-      type: "Policy",
-      title: "Autonomous Refund Authorization Matrix v4.2",
-      description: "Financial governance limits for autonomous vs copilot refund processing.",
-      body: "# Autonomous Refund Authorization Policy\n\nAI Employees (Sophia, Penelope) may autonomously approve transaction refunds up to $50.00 for verified Pro/Enterprise accounts. Refunds exceeding $50.00 or with confidence < 80% require human supervisor sign-off.",
-      status: "reviewed",
-      trustTier: "machine-confirmed",
-    },
-  ];
+  // Only concepts KnowledgeV8 actually returned (or Support submitted) are held here. No seed policies, names or
+  // limits: an invented concept would be served as the workspace's own knowledge.
+  private syncedConcepts: KnowledgeV8Concept[] = [];
 
   public getTenantApiKey(tenantSlug?: string): string {
     const slug = (tenantSlug || this.defaultWorkspaceId).toLowerCase().trim();

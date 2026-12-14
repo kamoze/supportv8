@@ -93,11 +93,13 @@ export class AgentRuntimeCore {
     // 5. Tool Planner: Plan & execute microservice tools via Action Gateway / Temporal
     const plannedTools = ToolPlanner.planTools(context);
     const executedTools: string[] = [];
+    const toolResults = new Map<string, { success: boolean; result: Record<string, unknown> }>();
 
     for (const tool of plannedTools) {
       onStreamEvent?.("tool_call", { tool: tool.name, arguments: tool.arguments });
       const execResult = await ToolPlanner.executeTool(tool, context);
       executedTools.push(tool.name);
+      toolResults.set(tool.name, { success: execResult.success, result: (execResult.result ?? {}) as Record<string, unknown> });
       onStreamEvent?.("tool_result", { tool: tool.name, success: execResult.success, result: execResult.result });
     }
 
@@ -106,9 +108,12 @@ export class AgentRuntimeCore {
     
     // Synthesize token-by-token response stream
     let responseText = "";
-    if (executedTools.includes("order_refund")) {
-      responseText = `I have verified your account transaction records. Under our automated policy, transactions qualify for an instant $150 refund credit voucher, which has been dispatched to your billing account via ForgeGW.`;
-    } else if (executedTools.includes("site_access_pin")) {
+    const refund = toolResults.get("order_refund");
+    const pin = toolResults.get("site_access_pin");
+    if (refund?.success && refund.result.status === "pending_human_approval") {
+      // Refunds are never issued autonomously: the request waits for a workspace admin.
+      responseText = `I have passed your refund request to the team for approval. You will hear back once it has been reviewed.`;
+    } else if (pin?.success) {
       responseText = `Your contractor credentials have been verified. An active emergency lockbox PIN has been generated and synchronized with the on-site gate controller.`;
     } else if (context.retrievedCitations.length > 0) {
       const topCitation = context.retrievedCitations[0];

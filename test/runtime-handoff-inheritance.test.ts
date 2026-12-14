@@ -160,12 +160,8 @@ describe("SupportV8 Runtime Handoff Credits Pool & Plan Inheritance", () => {
     expect(boundApps).toContain("runtime");
     expect(boundApps).toContain("supportv8");
 
-    // 4. marketplaceService.getPlans returns active plan marked with isCurrent: true
-    const plans = marketplaceService.getPlans(domain, { accountId: poolAccountId });
-    const starterPlan = plans.find((p) => p.id === "plan_starter");
-    expect(starterPlan).toBeDefined();
-    expect(starterPlan?.isCurrent).toBe(true);
-    expect(starterPlan?.badge).toBe("CURRENT PLAN");
+    // 4. Plans come only from Forge Gateway's tiers for the account; none were read here, so none are listed.
+    expect(marketplaceService.getPlans(domain, { accountId: poolAccountId })).toEqual([]);
   });
 
   it("preserves zero-credits baseline when handoff has no plan and no credits", async () => {

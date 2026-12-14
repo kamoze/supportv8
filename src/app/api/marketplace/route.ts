@@ -361,21 +361,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "select_plan") {
-      const { planId } = body;
-      const prevCredits = marketplaceService.getCredits(tenant.tenantSlug, tenant);
-      const plan = marketplaceService.selectPlan(planId, tenant.tenantSlug, tenant);
-      if (prevCredits === 0) {
-        marketplaceService.setCredits(0, tenant.tenantSlug, tenant);
-      }
-      const currentCredits = marketplaceService.getCredits(tenant.tenantSlug, tenant);
-      return NextResponse.json({
-        success: true,
-        message: `Tenant subscription upgraded to ${plan.name} Tier!`,
-        data: {
-          ...plan,
-          credits: currentCredits,
-        },
-      });
+      return NextResponse.json(
+        { success: false, error: "Plans are chosen and changed in Runtime." },
+        { status: 403 }
+      );
     }
 
     if (action === "invite_member") {

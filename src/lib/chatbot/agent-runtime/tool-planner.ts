@@ -2,6 +2,7 @@ import type { ToolCallDefinition, ToolExecutionResult, AgentContext } from "../t
 import { ForgeSymphonyClient, KnowledgeV8Client, DominionClient } from "@/lib/services/interservice-client";
 import { enqueueSupportTriage } from "@/lib/temporal/client";
 import { WorkforceSpine } from "@/lib/workforce-spine/orchestrator";
+import { WorkforceGovernance } from "@/lib/workforce-spine/governance";
 
 export class ToolPlanner {
   /**
@@ -87,12 +88,6 @@ export class ToolPlanner {
    */
   static async executeTool(tool: ToolCallDefinition, context: AgentContext): Promise<ToolExecutionResult> {
     const startTime = Date.now();
-    const employeeId =
-      context.stream === "contractors"
-        ? "employee_alex"
-        : context.stream === "enquiries"
-        ? "employee_barnaby"
-        : "employee_sophia";
 
     try {
       if (tool.name === "human_escalate") {
@@ -115,10 +110,21 @@ export class ToolPlanner {
         };
       }
 
+      // Tools act only as the workspace's own active Registry lead; without one nothing runs.
+      const employee = await WorkforceGovernance.resolveEmployee(context.registry);
+      if (!employee) {
+        return {
+          toolName: tool.name,
+          success: false,
+          result: { error: "No AI employee is hired for this workspace." },
+          executionTimeMs: Date.now() - startTime,
+        };
+      }
+
       const spineRes = await WorkforceSpine.orchestrateAction({
         actionId: `act_${Date.now()}`,
         tenantId: context.tenantId,
-        employeeId,
+        employee,
         stream: context.stream,
         operation:
           tool.name === "order_refund"

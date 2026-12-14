@@ -2,24 +2,22 @@ import type { ChatStreamType, PriorityLevel } from "@/lib/types";
 
 export type AutonomyTier = "auto_allowed" | "requires_supervisor_approval" | "prohibited";
 
+/** A Support hire as Registry holds it. Nothing here is invented: no supervisor, quota, ceiling or voice profile. */
 export interface WorkforceEmployeeIdentity {
+  /** Registry installation id of the hire. */
   id: string;
   name: string;
   role: string;
-  avatar: string;
-  supervisorName: string;
-  supervisorEmail: string;
-  tokenMonthlyQuota: number;
-  tokensConsumed: number;
-  maxAutonomousRefundUsd: number;
-  voiceGender: "female" | "male" | "neutral";
-  acousticPitchShift: number;
+  installationId: string;
+  hireId?: string;
+  portraitUrl: string;
 }
 
 export interface WorkforceActionRequest {
   actionId: string;
   tenantId: string;
-  employeeId: string;
+  /** The active Registry hire acting (resolve it with WorkforceGovernance.resolveEmployee). */
+  employee: WorkforceEmployeeIdentity;
   stream: ChatStreamType;
   operation: string;
   payload: Record<string, unknown>;
@@ -37,8 +35,6 @@ export interface WorkforceActionResult {
   autonomyTier: AutonomyTier;
   output: Record<string, unknown>;
   workflowId?: string;
-  tokensDeducted: number;
-  remainingTokenBudget: number;
   knowledgeV8SummaryLogged: boolean;
   executionTimeMs: number;
   timestamp: string;
@@ -51,6 +47,5 @@ export interface WarmVoiceTransferPacket {
   sentimentScore: number;
   summaryWhisper: string;
   suggestedAction: string;
-  supervisorExtension: string;
   sipHeaders: Record<string, string>;
 }

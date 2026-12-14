@@ -16,6 +16,8 @@ export interface InboundMessagePayload {
   content: string;
   stream: ChatStreamType;
   metadata?: Record<string, unknown>;
+  /** The Registry scope of a verified Runtime session (never the request body): whose hires may act. */
+  registry?: { accountId: string; tenantId: string };
 }
 
 // =============================================================================
@@ -63,6 +65,8 @@ export interface LlmRoutingDecision {
 export interface AgentContext {
   tenantId: string;
   sessionId: string;
+  /** The Registry scope of a verified Runtime session; tools act only for that workspace's own active hires. */
+  registry?: { accountId: string; tenantId: string };
   stream: ChatStreamType;
   customer: {
     name: string;

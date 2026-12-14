@@ -75,6 +75,7 @@ export async function POST(request: Request) {
 
     const tenant = await resolveRequestTenant(request);
     payload.tenantId = tenant.tenantId;
+    if (tenant.registry) payload.registry = { accountId: tenant.registry.accountId, tenantId: tenant.registry.tenantId };
 
     const result = await AgentRuntimeCore.processMessage(payload);
     const outboundFormatted = ChannelAdapters.formatOutbound("whatsapp", result.responseContent);

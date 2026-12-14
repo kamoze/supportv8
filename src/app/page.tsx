@@ -118,7 +118,6 @@ import type {
   TenantAuditLog,
 } from "@/lib/types/marketplace-types";
 import {
-  INITIAL_PLANS,
   INITIAL_SETTINGS,
 } from "@/lib/services/marketplace-service";
 
@@ -148,7 +147,8 @@ import { knowledgev8Connector } from "@/lib/connectors/knowledgev8-connector";
 
 // Connectors and employees come from Registry only (GET /api/marketplace, GET /api/workforce); nothing is seeded.
 const EMPTY_CONNECTORS: MarketplaceConnector[] = [];
-const EMPTY_PLANS = INITIAL_PLANS;
+// Plans are Forge Gateway's tiers for the workspace's account, served by GET /api/marketplace; none are seeded.
+const EMPTY_PLANS: MarketplacePlan[] = [];
 
 function EmptyAnalyticsState({
   onOpenWorkDesk,
@@ -473,7 +473,6 @@ export default function SupportV8Dashboard() {
   const [tenantSettings, setTenantSettings] = useState<TenantSettingConfig>(INITIAL_SETTINGS);
   const [complianceReports, setComplianceReports] = useState<ComplianceAuditReport[]>([]);
   const [auditLogs, setAuditLogs] = useState<TenantAuditLog[]>([]);
-  const [planBillingCycle, setPlanBillingCycle] = useState<"monthly" | "annual">("monthly");
   const [connectorCategoryFilter, setConnectorCategoryFilter] = useState<string>("all");
 
   // Modals for Marketplace & Governance
@@ -1378,24 +1377,6 @@ export default function SupportV8Dashboard() {
       }
     } catch (err) {
       notify("Failed to delete voice agent", "error");
-    }
-  };
-
-  const handleSelectPlan = async (planId: string) => {
-    try {
-      const res = await fetch("/api/marketplace", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "select_plan", planId }),
-      }).then((r) => r.json());
-
-      if (res.success) {
-        setPlans((prev) => prev.map((p) => ({ ...p, isCurrent: p.id === planId })));
-        notify(res.message, "success");
-        fetchData();
-      }
-    } catch (err) {
-      notify("Failed to switch plan", "error");
     }
   };
 
@@ -2551,10 +2532,7 @@ export default function SupportV8Dashboard() {
         {activeTab === "market_plans" && (
           <MarketplacePlansView
             plans={plans}
-            billingCycle={planBillingCycle}
-            onToggleBillingCycle={setPlanBillingCycle}
-            onSelectPlan={handleSelectPlan}
-            onNotify={(msg, type) => notify(msg, type || "success")}
+            runtimeUrl={runtimeShellUrl(operatorSession)}
           />
         )}
 

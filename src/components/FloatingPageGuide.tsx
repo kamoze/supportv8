@@ -321,16 +321,6 @@ export function FloatingPageGuide({ activeTab, onNotify }: FloatingPageGuideProp
     return () => document.removeEventListener("mousedown", handleDocumentClick);
   }, [isOpen]);
 
-  // Close on Escape key press
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
-        setIsOpen(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen]);
 
   const currentGuide = GUIDE_CONTENT[activeTab] || {
     label: "supportV8 Workspace",
@@ -379,6 +369,7 @@ export function FloatingPageGuide({ activeTab, onNotify }: FloatingPageGuideProp
                 </div>
                 <button
                   type="button"
+                  aria-label="Close page guide"
                   onClick={() => setIsOpen(false)}
                   className="w-6 h-6 rounded-full border border-[var(--line-2)] text-[#6B7C8D] hover:text-[#EAF1F8] hover:border-[#2ED8B6] flex items-center justify-center cursor-pointer transition-colors"
                 >

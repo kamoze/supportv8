@@ -76,10 +76,8 @@ describe("Runtime Handoff Common Pool Credits", () => {
     const marketDataAfter = await marketResAfter.json();
     expect(marketDataAfter.data.credits).toBe(5000);
 
-    const starterPlan = marketDataAfter.data.plans.find((p: any) => p.id === "plan_starter");
-    expect(starterPlan).toBeDefined();
-    expect(starterPlan.isCurrent).toBe(true);
-    expect(starterPlan.badge).toBe("CURRENT PLAN");
+    // Plans are Forge Gateway's tiers only; with no Forge read in this test none are listed.
+    expect(marketDataAfter.data.plans).toEqual([]);
 
     // Session endpoint also returns inherited pool info
     const sessionReq = new NextRequest(`https://${tenantDomain}.support.servicev8.com/api/auth/workspace-session`, {
@@ -403,24 +401,13 @@ describe("Runtime Handoff Common Pool Credits", () => {
     expect(marketData.success).toBe(true);
     expect(marketData.data.credits).toBe(38500);
 
-    const scalePlan = marketData.data.plans.find((p: any) => p.id === "plan_scale");
-    expect(scalePlan).toBeDefined();
-    expect(scalePlan.isCurrent).toBe(true);
-    expect(scalePlan.badge).toBe("CURRENT PLAN");
+    expect(marketData.data.plans).toEqual([]);
   });
 
-  it("in standalone mode without runtime handoff, credits are derived from the active plan", async () => {
+  it("in standalone mode there is no plan and no credits: plans are bought in Runtime", async () => {
     const domain = `standalone-tenant-${Date.now()}`;
-
-    // 1. Initial standalone state has no current plan and 0 credits
     expect(marketplaceService.getCredits(domain)).toBe(0);
-
-    // 2. Selecting a plan in standalone mode grants that plan's credits
-    marketplaceService.selectPlan("plan_starter", domain);
-    expect(marketplaceService.getCredits(domain)).toBe(5000);
-
-    const plans = marketplaceService.getPlans(domain);
-    const starter = plans.find((p) => p.id === "plan_starter");
-    expect(starter?.isCurrent).toBe(true);
+    expect(marketplaceService.getPlans(domain)).toEqual([]);
+    expect("selectPlan" in marketplaceService).toBe(false);
   });
 });

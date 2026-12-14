@@ -47,6 +47,7 @@ export async function POST(req: NextRequest) {
     content: body.content || "",
     isMobile: body.isMobile,
   });
+  if (tenant.registry) payload.registry = { accountId: tenant.registry.accountId, tenantId: tenant.registry.tenantId };
 
   const encoder = new TextEncoder();
   const customReadable = new ReadableStream({

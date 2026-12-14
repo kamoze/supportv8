@@ -23,11 +23,10 @@ export function FamilyThemeToggle() {
   }}>{light ? <Moon size={18} /> : <Sun size={18} />}</button>;
 }
 
-// Presentation-only dialog focus/dismissal. Existing form handlers own auth.
-export function useFamilyDialog<T extends HTMLElement = HTMLDivElement>(isOpen: boolean, onClose: () => void) {
+// Presentation-only dialog focus handling. Dialogs close only through their visible close button: no Escape-to-close
+// (no keyboard shortcuts in the web UI). Tab keeps focus inside the open dialog. Existing form handlers own auth.
+export function useFamilyDialog<T extends HTMLElement = HTMLDivElement>(isOpen: boolean, _onClose?: () => void) {
   const ref = useRef<T>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
   useEffect(() => {
     const dialog = ref.current;
     if (!isOpen || !dialog) return;
@@ -35,7 +34,6 @@ export function useFamilyDialog<T extends HTMLElement = HTMLDivElement>(isOpen: 
     const focusable = () => [...dialog.querySelectorAll<HTMLElement>("button,a[href],input,select,textarea,[tabindex='0']")].filter(el => !el.hasAttribute("disabled") && el.getClientRects().length);
     const timer = requestAnimationFrame(() => focusable()[0]?.focus());
     const keydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.preventDefault(); close.current(); }
       if (event.key !== "Tab") return;
       const items = focusable(), first = items[0], last = items[items.length - 1];
       if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) { event.preventDefault(); last?.focus(); }

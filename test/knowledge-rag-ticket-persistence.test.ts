@@ -4,6 +4,7 @@ import { POST as knowledgePost, GET as knowledgeGet } from "@/app/api/knowledge/
 import { GET as chunksGet, POST as chunksPost } from "@/app/api/knowledge/chunks/route";
 import { POST as curatePost } from "@/app/api/knowledge/curate/route";
 import { tenantIdFromSlug, tenantSlugFromId } from "@/lib/auth/request-tenant";
+import { marketplaceService } from "@/lib/services/marketplace-service";
 import { NextRequest } from "next/server";
 import type { PostgresClient } from "@/lib/db/pg-client";
 
@@ -165,12 +166,19 @@ describe("SupportV8 RAG Ticket Ingestion & Persistence", () => {
     }
   });
 
-  it("resolves canonical workspace tenant ID for runtime-acceptance", () => {
-    const canonicalId = tenantIdFromSlug("runtime-acceptance");
-    expect(canonicalId).toBe("tenant_rt_1503c79c0aa4ce249614a8911980eb3d20cf548baf036559");
+  it("maps a Runtime workspace id and domain only from a verified session, never from a fixed list", () => {
+    const domain = `session-ws-${Date.now()}`;
+    const workspaceId = `tenant_rt_${"a".repeat(48)}`;
+    // Before any session binds them, nothing is mapped.
+    expect(tenantIdFromSlug(domain)).toBe(`tenant_${domain.replace(/-/g, "_")}`);
 
-    const slug = tenantSlugFromId("tenant_rt_1503c79c0aa4ce249614a8911980eb3d20cf548baf036559");
-    expect(slug).toBe("runtime-acceptance");
+    marketplaceService.registerSourceHandoff({ sourceVertical: "servicev8-runtime", accountId: `acct_${Date.now()}`, workspaceId, tenantSlug: domain });
+    expect(tenantIdFromSlug(domain)).toBe(workspaceId);
+    expect(tenantSlugFromId(workspaceId)).toBe(domain);
+
+    // A later account-only call keeps the session's workspace.
+    marketplaceService.resolveAccountId(domain, { accountId: `acct_other_${Date.now()}` });
+    expect(tenantIdFromSlug(domain)).toBe(workspaceId);
   });
 
   it("supports RAG chunk addition, update, tags update, and deletion via /api/knowledge/chunks", async () => {

@@ -66,30 +66,8 @@ export const AGENT_REGISTRY: AgentDescriptor[] = [
   },
 
   // ── Autonomous Agents ────────────────────────────────────────────────────
-  {
-    id: "agent_employee_alex",
-    name: "Autonomous Contractor Dispatcher",
-    role: "ai_employee",
-    agentClass: "autonomous",
-    description: "Autonomous AI Employee managing contractor W9 compliance, work orders, and emergency lockbox dispatch.",
-    avatar: "/avatars/beaver-manager.jpg",
-    supportedStreams: ["contractors"],
-    executionEngine: "temporal_workflow",
-    autonomyLevel: "fully_autonomous",
-    tools: ["site_access_pin", "work_order_dispatch", "vendor_verify", "dominion_alert"],
-  },
-  {
-    id: "agent_employee_sophia",
-    name: "Customer Success Agent",
-    role: "ai_employee",
-    agentClass: "autonomous",
-    description: "Autonomous AI Employee managing customer onboarding, VIP SLA retention, and automated refund vouchers.",
-    avatar: "/avatars/beaver-sophia.jpg",
-    supportedStreams: ["customers"],
-    executionEngine: "temporal_workflow",
-    autonomyLevel: "fully_autonomous",
-    tools: ["order_refund", "growth_sync", "sla_enforce", "proactive_outreach"],
-  },
+  // No AI employee is listed here: employees are the workspace's own Registry hires, resolved per request with
+  // WorkforceGovernance.resolveEmployee (src/lib/workforce-spine/governance.ts). These entries are platform roles only.
   {
     id: "agent_intern_triage",
     name: "Triage AI Intern",

@@ -4,6 +4,16 @@ import { enqueueSupportTriage } from "@/lib/temporal/client";
 import { WorkforceSpine } from "@/lib/workforce-spine/orchestrator";
 import { WorkforceGovernance } from "@/lib/workforce-spine/governance";
 
+/** A dollar amount the customer stated ("$40", "40.50 USD", "40 dollars"), or undefined. Never a default. */
+export function requestedAmountUsd(message: string): number | undefined {
+  const num = String.raw`(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d{1,7}(?:\.\d{1,2})?)`;
+  const match = new RegExp(String.raw`\$\s?${num}(?!\d|,\d)|\b${num}\s?(?:usd|dollars?)\b`, "i").exec(message);
+  const raw = match?.[1] ?? match?.[2];
+  if (!raw) return undefined;
+  const amount = Number(raw.replace(/,/g, ""));
+  return Number.isFinite(amount) && amount > 0 ? amount : undefined;
+}
+
 export class ToolPlanner {
   /**
    * Plans which tools (if any) should be invoked based on customer intent
@@ -14,13 +24,16 @@ export class ToolPlanner {
     const plannedTools: ToolCallDefinition[] = [];
 
     if (lower.includes("refund") || lower.includes("credit") || lower.includes("reimburse")) {
+      // The amount is only what the customer asked for. With none stated, no amount is sent and the approving
+      // workspace admin sets it; the email is only the customer's own.
+      const amountUsd = requestedAmountUsd(lastMsg);
       plannedTools.push({
         name: "order_refund",
         arguments: {
           tenantId: context.tenantId,
-          amountUsd: 150.0,
-          customerEmail: context.customer.email || "customer@example.com",
-          reason: "Customer requested automated refund credit voucher",
+          ...(amountUsd !== undefined ? { amountUsd } : {}),
+          ...(context.customer.email ? { customerEmail: context.customer.email } : {}),
+          reason: "Customer requested a refund",
         },
       });
     }

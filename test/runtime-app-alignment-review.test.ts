@@ -136,12 +136,11 @@ it('U2: app launch rejects nonexistent installation with 404', async () => {
 });
 
 // U3: Credits and Workforce Containment
-it('U3: select_plan does not refill zero account balance for customer tenant without Forge', async () => {
+it('U3: select_plan is refused (plans change in Runtime) and never refills a zero balance', async () => {
   const context = { accountId: 'acct-a', runtimeLinked: true };
   marketplaceService.setCredits(0, 'tenant-a', context);
-  const plan = marketplaceService.getPlans('tenant-a', context)[1];
-  const res = await marketplace(tenantRequest('tenant-a', { action: 'select_plan', planId: plan.id }));
-  expect(res.status).toBe(200);
+  const res = await marketplace(tenantRequest('tenant-a', { action: 'select_plan', planId: 'growth' }));
+  expect(res.status).toBe(403);
   expect(marketplaceService.getCredits('tenant-a', context)).toBe(0);
 });
 

@@ -7,7 +7,7 @@
  * SLA risk alerts, and cross-vertical order/patient context into support views.
  */
 
-import { getAgenticRuntimeBaseUrl, getAgenticRuntimeToken } from "@/lib/chat/agenticos-chat-client";
+import { getAgenticRuntimeBaseUrl, getRuntimeSignalsSecret } from "@/lib/chat/agenticos-chat-client";
 
 
 export type OlgSituation = {
@@ -48,10 +48,15 @@ export async function fetchOlgContextForTenant(
   const fetchFn = options.fetchImpl ?? fetch;
   const baseUrl = getAgenticRuntimeBaseUrl(env);
   // Preserve the existing queried-read contract independently of publisher retirement.
-  const secret = env.RUNTIME_SIGNALS_SECRET || env.RUNTIME_WEBHOOK_SECRET || getAgenticRuntimeToken(env) || "";
+  // Only the dedicated signals secret authenticates this read; without it nothing is sent (fail closed).
+  const secret = getRuntimeSignalsSecret(env);
   const limit = options.limit ?? 100;
   const timeoutMs = options.timeoutMs ?? 4000;
   const startTime = Date.now();
+
+  if (!secret) {
+    return { ok: false, situations: [], totalSignals: 0, verifiedReceiptRatio: 0, error: "signals_secret_unconfigured" };
+  }
 
   try {
     const url = new URL("/api/signals/query", baseUrl);

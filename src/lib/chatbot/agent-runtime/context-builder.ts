@@ -34,6 +34,7 @@ export class ContextBuilder {
     return {
       tenantId: payload.tenantId,
       sessionId: payload.sessionId,
+      ...(payload.registry ? { registry: payload.registry } : {}),
       stream: payload.stream,
       customer: {
         name: payload.senderName,

@@ -25,7 +25,6 @@ describe("Marketplace & Governance Suite", () => {
     const alpha = `market-alpha-${Date.now()}`;
     const beta = `market-beta-${Date.now()}`;
     marketplaceService.setCredits(500, alpha);
-    marketplaceService.selectPlan("plan_growth", alpha);
 
     expect(marketplaceService.getCredits(alpha)).toBe(500);
     expect(marketplaceService.getCredits(beta)).toBe(0);
@@ -34,29 +33,37 @@ describe("Marketplace & Governance Suite", () => {
 
 
 
-  it("should switch subscription tiers between Starter, Growth, Scale, and Enterprise", () => {
-    const plans = marketplaceService.getPlans();
-    expect(plans.length).toBe(4);
-    expect(plans.some((p) => p.id === "plan_trial")).toBe(false);
-
-    const growth = marketplaceService.selectPlan("plan_growth");
-    expect(growth.isCurrent).toBe(true);
-    expect(growth.aiEmployeeSeats).toBe(4);
-
-    const allPlans = marketplaceService.getPlans();
-    const starter = allPlans.find((p) => p.id === "plan_starter");
-    expect(starter?.isCurrent).toBe(false);
-  });
-
-  it("ensures there are no trial credits and trial tier does not exist in plans", () => {
-    const plans = marketplaceService.getPlans();
-    expect(plans.find((p) => p.id === "plan_trial")).toBeUndefined();
+  it("holds no plan catalogue or price: plans are Forge Gateway's tiers for the account", async () => {
+    expect("selectPlan" in marketplaceService).toBe(false);
+    expect(marketplaceService.getPlans()).toEqual([]);
     expect(marketplaceService.getPlanCredits("plan_trial")).toBe(0);
     expect(marketplaceService.getPlanCredits("trial")).toBe(0);
 
-    const tenant = `no-trial-${Date.now()}`;
-    expect(() => marketplaceService.selectPlan("plan_trial", tenant)).toThrowError(/not found/i);
-    expect(marketplaceService.getCredits(tenant)).toBe(0);
+    const accountId = `acct_tiers_${Date.now()}`;
+    const env = { RUNTIME_FORGE_URL: process.env.RUNTIME_FORGE_URL, RUNTIME_FORGE_BILLING_TOKEN: process.env.RUNTIME_FORGE_BILLING_TOKEN };
+    process.env.RUNTIME_FORGE_URL = "https://forge.test";
+    process.env.RUNTIME_FORGE_BILLING_TOKEN = "billing-read-token";
+    try {
+      const fetchImpl = (async () => new Response(JSON.stringify({
+        subscription: { status: "active", tier: "growth" },
+        tiers: [
+          { id: "starter", credits: 1000, priceUsd: 10, currency: "USD", billingInterval: "month" },
+          { id: "growth", credits: 2000 },
+        ],
+        credits: { available: 1500, monthlyRemaining: 1500, topUpBalance: 0, serviceActive: true },
+      }), { status: 200 })) as unknown as typeof fetch;
+      await marketplaceService.syncForgeAccountPool(accountId, fetchImpl);
+    } finally {
+      process.env.RUNTIME_FORGE_URL = env.RUNTIME_FORGE_URL;
+      process.env.RUNTIME_FORGE_BILLING_TOKEN = env.RUNTIME_FORGE_BILLING_TOKEN;
+      if (env.RUNTIME_FORGE_URL === undefined) delete process.env.RUNTIME_FORGE_URL;
+      if (env.RUNTIME_FORGE_BILLING_TOKEN === undefined) delete process.env.RUNTIME_FORGE_BILLING_TOKEN;
+    }
+
+    expect(marketplaceService.getPlans("any", { accountId })).toEqual([
+      { id: "starter", name: "Starter", credits: 1000, priceMonthly: 10, currency: "USD", isCurrent: false },
+      { id: "growth", name: "Growth", credits: 2000, isCurrent: true },
+    ]);
   });
 
   it("should invite and register tenant team members with RBAC roles", () => {

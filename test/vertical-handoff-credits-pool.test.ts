@@ -136,8 +136,8 @@ describe("Cross-Vertical Source Handoff & Bound Apps Shared Credit Pool", () => 
     expect(marketplaceService.getCredits("workerv8")).toBe(6200);
     expect(marketplaceService.getCredits(tenantDomain)).toBe(6200);
 
-    // Upgrade plan to Growth (27,500 allowance)
-    marketplaceService.selectPlan("plan_growth", tenantDomain, { accountId });
+    // The account moves to Growth (27,500 allowance), as Runtime billing enables it
+    marketplaceService.enablePlanForAccount(accountId, "plan_growth");
 
     expect(marketplaceService.getCredits("growthv8")).toBe(27500);
     expect(marketplaceService.getCredits("workerv8")).toBe(27500);

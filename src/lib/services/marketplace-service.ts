@@ -2,7 +2,7 @@
  * supportV8 Marketplace & Governance Service
  * Manages subscribed connectors, workforce catalog, billing plans, and tenant governance.
  *
- * Holds product configuration only (plan catalogue, neutral setting defaults). No workspace starts with members, audit logs,
+ * Holds neutral setting defaults only; plans are read from Forge Gateway. No workspace starts with members, audit logs,
  * reports, connections, hires, credits or a plan.
  */
 
@@ -20,6 +20,30 @@ import type {
 // from Registry (src/lib/workforce/registry-workforce.ts) and its connectors from the workspace's Registry
 // installations (src/lib/connectors/registry-connectors.ts). Nothing here names, prices or seeds either.
 
+type ForgeTier = { id: string; credits: number; priceUsd?: number; currency?: string };
+
+/** Forge Gateway's `tiers`, validated as Runtime's billing view does. A malformed list is ignored, never guessed at. */
+function forgeTiersFrom(raw: unknown): ForgeTier[] | null {
+  if (!Array.isArray(raw)) return null;
+  const tiers: ForgeTier[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") return null;
+    const value = item as Record<string, unknown>;
+    if (typeof value.id !== "string" || !/^[a-z0-9-]{1,40}$/.test(value.id)) return null;
+    if (typeof value.credits !== "number" || !Number.isSafeInteger(value.credits) || value.credits < 0) return null;
+    const tier: ForgeTier = { id: value.id, credits: value.credits };
+    if (
+      typeof value.priceUsd === "number" && Number.isFinite(value.priceUsd) && value.priceUsd > 0
+      && typeof value.currency === "string" && /^[A-Z]{3}$/.test(value.currency)
+    ) {
+      tier.priceUsd = value.priceUsd;
+      tier.currency = value.currency;
+    }
+    tiers.push(tier);
+  }
+  return tiers;
+}
+
 export const PLAN_CREDIT_ALLOWANCES: Record<string, number> = {
   plan_starter: 5000,
   starter: 5000,
@@ -34,107 +58,9 @@ export const PLAN_CREDIT_ALLOWANCES: Record<string, number> = {
   trial: 0,
 };
 
-export const INITIAL_PLANS: MarketplacePlan[] = [
-  {
-    id: "plan_starter",
-    name: "Starter",
-    priceMonthly: 25,
-    priceAnnual: 20,
-    priceDisplay: "$25/mo",
-    creditsDisplay: "5,000 credits/month",
-    creditsAllowance: 5000,
-    description: "For a single site getting started with managed AI.",
-    actionLabel: "CHOOSE PLAN",
-    isCurrent: false,
-    isSelfServe: true,
-    features: [
-      "5,000 credits / month allowance",
-      "2 AI Employee Seats + 2 Interns",
-      "Zendesk & Intercom Connectors",
-      "Standard SLA (4hr First Response)",
-      "KnowledgeV8 RAG (5,000 documents)",
-    ],
-    slaCommitment: "99.0% SLA Attainment",
-    computeUnits: "5,000 Credits / mo",
-    aiEmployeeSeats: 2,
-  },
-  {
-    id: "plan_growth",
-    name: "Growth",
-    badge: "RECOMMENDED",
-    priceMonthly: 100,
-    priceAnnual: 80,
-    priceDisplay: "$100/mo",
-    creditsDisplay: "27,500 credits/month",
-    creditsAllowance: 27500,
-    description: "For teams running customization and workflows day to day.",
-    actionLabel: "CHOOSE PLAN",
-    isCurrent: false,
-    isSelfServe: true,
-    features: [
-      "27,500 credits / month allowance",
-      "4 AI Employee Seats + Unlimited Interns",
-      "Omnichannel Chat & Email Intake",
-      "Pro SLA (1hr First Response)",
-      "Zero-Trust Action Gateway Dispatch",
-      "KnowledgeV8 Vector Topology Grounding",
-    ],
-    slaCommitment: "99.5% SLA Attainment",
-    computeUnits: "27,500 Credits / mo",
-    aiEmployeeSeats: 4,
-  },
-  {
-    id: "plan_scale",
-    name: "Scale",
-    badge: "HIGH VOLUME",
-    priceMonthly: 350,
-    priceAnnual: 280,
-    priceDisplay: "$350/mo",
-    creditsDisplay: "115,000 credits/month",
-    creditsAllowance: 115000,
-    description: "For higher-volume estates running frequent builds and agents.",
-    actionLabel: "CHOOSE PLAN",
-    isCurrent: false,
-    isSelfServe: true,
-    features: [
-      "115,000 credits / month allowance",
-      "8 AI Employee Seats + Unlimited Interns",
-      "All Connectors + Twilio Voice Telephony",
-      "Enterprise SLA (15min Response / 2hr Resolution)",
-      "Autonomous Resolution Mode (VARR)",
-      "Real-Time Problem Correlation Matrix",
-      "Multi-tenant pgvector RLS isolation",
-    ],
-    slaCommitment: "99.8% SLA Attainment",
-    computeUnits: "115,000 Credits / mo",
-    aiEmployeeSeats: 8,
-  },
-  {
-    id: "plan_enterprise",
-    name: "Enterprise",
-    badge: "CUSTOM TERMS",
-    priceMonthly: 0,
-    priceAnnual: 0,
-    priceDisplay: "Contact sales",
-    creditsDisplay: "Allowance agreed with sales",
-    creditsAllowance: 0,
-    description: "Custom allowance, invoicing and terms.",
-    actionLabel: "CONTACT SALES",
-    isCurrent: false,
-    isSelfServe: false,
-    features: [
-      "Custom pooled credits & burst capacity",
-      "Unlimited AI Employee & Intern seats",
-      "Dedicated PostgreSQL RLS Partition & Redis Cluster",
-      "Custom Invoicing, DPA, and SOC-2 Terms",
-      "24/7 Dedicated Solutions Engineer & War-Room",
-      "Custom on-prem and hybrid cloud bridges",
-    ],
-    slaCommitment: "99.99% SLA Attainment",
-    computeUnits: "Custom Agreed Allowance",
-    aiEmployeeSeats: 30,
-  },
-];
+// No plan catalogue or price lives here. A workspace's plans are the tiers Forge Gateway reports for its account
+// (GET /v1/admin/tenants/<account>/subscription, the source Runtime's plan page reads); plans are bought and changed
+// in Runtime only. Without that read, Support shows no plan.
 
 // Neutral product defaults. Identity, endpoint and secret fields are empty
 // until the workspace sets them; stateFor fills the identity from the slug.
@@ -181,7 +107,6 @@ export const INITIAL_SETTINGS: TenantSettingConfig = {
 
 export class MarketplaceService {
   private readonly tenantStates = new Map<string, {
-    plans: MarketplacePlan[];
     members: TenantMember[];
     settings: TenantSettingConfig;
     reports: ComplianceAuditReport[];
@@ -192,25 +117,12 @@ export class MarketplaceService {
   }>();
 
   private readonly accountPools = new Map<string, number>();
-  private readonly runtimeTenants = new Map<string, { accountId?: string; workspaceId?: string; planId?: string }>([
-    [
-      "runtime-acceptance",
-      {
-        accountId: "acct_5c88ae327c3a",
-        workspaceId: "tenant_rt_1503c79c0aa4ce249614a8911980eb3d20cf548baf036559",
-        planId: "growth",
-      },
-    ],
-    [
-      "tenant_rt_1503c79c0aa4ce249614a8911980eb3d20cf548baf036559",
-      {
-        accountId: "acct_5c88ae327c3a",
-        workspaceId: "tenant_rt_1503c79c0aa4ce249614a8911980eb3d20cf548baf036559",
-        planId: "growth",
-      },
-    ],
-  ]);
+  // Learned only from verified Runtime sessions (registerSourceHandoff): no workspace is fixed here (platform rule 5).
+  private readonly runtimeTenants = new Map<string, { accountId?: string; workspaceId?: string; planId?: string; tenantDomain?: string }>();
+
   private readonly accountPlans = new Map<string, string>();
+  /** The plan tiers Forge Gateway last reported for an account, with Forge's own prices when it gives them. */
+  private readonly accountTiers = new Map<string, ForgeTier[]>();
   private readonly accountBoundApps = new Map<string, Set<string>>();
   private readonly appToAccount = new Map<string, string>();
 
@@ -225,7 +137,6 @@ export class MarketplaceService {
     if (existing) return existing;
 
     const state = {
-      plans: this.clone(INITIAL_PLANS),
       members: [] as TenantMember[],
       settings: {
         ...this.clone(INITIAL_SETTINGS),
@@ -245,12 +156,7 @@ export class MarketplaceService {
 
   public getPlanCredits(planIdOrTier: string): number {
     const clean = planIdOrTier.trim().toLowerCase();
-    if (clean in PLAN_CREDIT_ALLOWANCES) {
-      return PLAN_CREDIT_ALLOWANCES[clean];
-    }
-    const plans = this.getPlans();
-    const match = plans.find((p) => p.id.toLowerCase() === clean || p.name.toLowerCase() === clean);
-    return match?.creditsAllowance ?? 0;
+    return PLAN_CREDIT_ALLOWANCES[clean] ?? 0;
   }
 
   public getCommonPoolCredits(planIdOrTier?: string): number {
@@ -410,12 +316,20 @@ export class MarketplaceService {
     planId?: string
   ): void {
     const cleanDomain = domainOrSlug.trim().toLowerCase();
-    if (!this.isKnownVerticalOrApp(cleanDomain)) {
-      this.runtimeTenants.set(cleanDomain, { accountId, workspaceId, planId });
-    }
-    if (workspaceId) {
-      this.runtimeTenants.set(workspaceId.trim().toLowerCase(), { accountId, workspaceId, planId });
-    }
+    const knownApp = this.isKnownVerticalOrApp(cleanDomain);
+    const tenantDomain = knownApp ? undefined : cleanDomain;
+    // Merge, never blank: a later call that carries only the account keeps the session's workspace and plan.
+    const remember = (key: string) => {
+      const prior = this.runtimeTenants.get(key);
+      this.runtimeTenants.set(key, {
+        accountId: accountId ?? prior?.accountId,
+        workspaceId: workspaceId ?? prior?.workspaceId,
+        planId: planId ?? prior?.planId,
+        tenantDomain: tenantDomain ?? prior?.tenantDomain,
+      });
+    };
+    if (!knownApp) remember(cleanDomain);
+    if (workspaceId) remember(workspaceId.trim().toLowerCase());
     if (accountId) {
       this.bindAppsToAccount(accountId, cleanDomain, ...(workspaceId ? [workspaceId] : []));
       if (planId) {
@@ -479,19 +393,20 @@ export class MarketplaceService {
     if (this.isKnownVerticalOrApp(clean)) {
       return this.appToAccount.get(clean);
     }
-    return this.runtimeTenants.get(clean)?.accountId || (clean === "runtime-acceptance" || clean === "tenant_runtime_acceptance" || clean === "runtime_acceptance" ? "acct_5c88ae327c3a" : undefined) || this.appToAccount.get(clean);
+    return this.runtimeTenants.get(clean)?.accountId || this.appToAccount.get(clean);
   }
 
   public resolveWorkspaceId(tenantSlug?: string): string | undefined {
     if (!tenantSlug) return undefined;
     const clean = tenantSlug.trim().toLowerCase();
     if (clean.startsWith("tenant_rt_")) return clean;
-    const fromMap = this.runtimeTenants.get(clean)?.workspaceId;
-    if (fromMap) return fromMap;
-    if (clean === "runtime-acceptance" || clean === "tenant_runtime_acceptance" || clean === "runtime_acceptance") {
-      return "tenant_rt_1503c79c0aa4ce249614a8911980eb3d20cf548baf036559";
-    }
-    return undefined;
+    return this.runtimeTenants.get(clean)?.workspaceId;
+  }
+
+  /** The tenant domain a verified Runtime session bound to this workspace id, if one has been seen. */
+  public resolveTenantDomain(workspaceId?: string): string | undefined {
+    if (!workspaceId) return undefined;
+    return this.runtimeTenants.get(workspaceId.trim().toLowerCase())?.tenantDomain;
   }
 
   public async syncForgeAccountPool(accountId: string, fetchImpl: typeof fetch = fetch): Promise<number | null> {
@@ -535,6 +450,8 @@ export class MarketplaceService {
       const body = (await res.json().catch(() => null)) as Record<string, any> | null;
       if (body) {
         const sub = body.subscription ?? body;
+        const tiers = forgeTiersFrom(body.tiers);
+        if (tiers) this.accountTiers.set(accountId, tiers);
         const planTier = sub?.tier || sub?.plan || sub?.planId || body.tier || body.plan || body.planId;
         const status = sub?.status || body.status;
         if (planTier && (status === "active" || status === undefined)) {
@@ -616,6 +533,10 @@ export class MarketplaceService {
     return state.credits;
   }
 
+  /**
+   * The workspace's plans: the tiers Forge Gateway reported for its account, the current one marked. Empty when the
+   * account is unknown (standalone) or Forge has not been read. Nothing is priced or named here.
+   */
   public getPlans(
     tenantSlug = "default",
     context?: {
@@ -626,31 +547,17 @@ export class MarketplaceService {
       boundApp?: string;
     }
   ): MarketplacePlan[] {
-    const plans = this.clone(this.stateFor(tenantSlug).plans);
     const accountId = this.resolveAccountId(tenantSlug, context);
-    const activePlan =
-      (accountId ? this.accountPlans.get(accountId) : undefined) ||
-      this.runtimeTenants.get(tenantSlug)?.planId;
-
-    if (activePlan) {
-      const cleanPlan = activePlan.trim().toLowerCase();
-      return plans.map((p) => {
-        const isMatch =
-          p.id.toLowerCase() === cleanPlan ||
-          p.name.toLowerCase() === cleanPlan ||
-          (cleanPlan === "starter" && p.id === "plan_starter") ||
-          (cleanPlan === "growth" && p.id === "plan_growth") ||
-          (cleanPlan === "scale" && p.id === "plan_scale") ||
-          (cleanPlan === "enterprise" && p.id === "plan_enterprise");
-        return {
-          ...p,
-          isCurrent: isMatch,
-          badge: isMatch ? "CURRENT PLAN" : (p.badge === "CURRENT PLAN" ? undefined : p.badge),
-          actionLabel: isMatch ? "MANAGE SUBSCRIPTION" : (p.id === "plan_starter" ? "CHOOSE PLAN" : p.actionLabel),
-        };
-      });
-    }
-    return plans;
+    const tiers = accountId ? this.accountTiers.get(accountId) : undefined;
+    if (!tiers) return [];
+    const current = (this.accountPlans.get(accountId!) ?? "").trim().toLowerCase().replace(/^plan_/, "");
+    return tiers.map((tier) => ({
+      id: tier.id,
+      name: tier.id.charAt(0).toUpperCase() + tier.id.slice(1),
+      credits: tier.credits,
+      ...(tier.priceUsd !== undefined && tier.currency ? { priceMonthly: tier.priceUsd, currency: tier.currency } : {}),
+      isCurrent: current !== "" && tier.id === current,
+    }));
   }
 
   public getMembers(tenantSlug = "default"): TenantMember[] {
@@ -679,39 +586,6 @@ export class MarketplaceService {
     };
     state.auditLogs.unshift(newLog);
     return newLog;
-  }
-
-  public selectPlan(
-    planId: string,
-    tenantSlug = "default",
-    context?: {
-      accountId?: string;
-      runtimeLinked?: boolean;
-      sourceApp?: string;
-      sourceVertical?: string;
-      boundApp?: string;
-    }
-  ): MarketplacePlan & { credits: number } {
-    const state = this.stateFor(tenantSlug);
-    const allowance = this.getPlanCredits(planId);
-
-    state.plans.forEach((p) => {
-      p.isCurrent = p.id === planId;
-    });
-    const current = state.plans.find((p) => p.isCurrent);
-    if (!current) throw new Error(`Plan ${planId} not found`);
-
-    const accountId = this.resolveAccountId(tenantSlug, context);
-    if (accountId) {
-      this.enablePlanForAccount(accountId, planId);
-    } else {
-      if (state.credits === 0) {
-        state.credits = allowance;
-      }
-    }
-
-    const effectiveCredits = this.getCredits(tenantSlug, context);
-    return { ...current, credits: effectiveCredits };
   }
 
   public inviteMember(name: string, email: string, role: TenantMember["role"], tenantSlug = "default"): TenantMember {

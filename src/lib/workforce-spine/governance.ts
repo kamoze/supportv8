@@ -1,116 +1,65 @@
-import type { WorkforceEmployeeIdentity, AutonomyTier } from "./types";
+import type { AutonomyTier, WorkforceEmployeeIdentity } from "./types";
+import { readSupportWorkforce, type RegistryScope, type SupportEmployee } from "@/lib/workforce/registry-workforce";
 
+/**
+ * Workforce Spine governance. There is no employee roster here: an action runs only for an active hire held by the
+ * workspace's Registry installations (src/lib/workforce/registry-workforce.ts). No supervisor, quota, refund ceiling
+ * or voice profile is invented: Registry carries none of them, so money and destructive operations always wait for a
+ * workspace admin's approval, and model usage is metered by Forge Gateway against the shared credit pool.
+ */
 export class WorkforceGovernance {
-  private static employees: Map<string, WorkforceEmployeeIdentity> = new Map([
-    [
-      "employee_sophia",
-      {
-        id: "employee_sophia",
-        name: "Sophia — Customer Success Lead",
-        role: "Tier 2 Lead / Autonomous Customer Advocate",
-        avatar: "/avatars/beaver-sophia.jpg",
-        supervisorName: "Ini Godwin (CX Director)",
-        supervisorEmail: "inigodwin@redoo.solutions",
-        tokenMonthlyQuota: 5000000,
-        tokensConsumed: 412000,
-        maxAutonomousRefundUsd: 500.0,
-        voiceGender: "female",
-        acousticPitchShift: 1.15,
-      },
-    ],
-    [
-      "employee_alex",
-      {
-        id: "employee_alex",
-        name: "Contractor & Vendor Dispatcher",
-        role: "Field Operations & Contractor Lead",
-        avatar: "/avatars/beaver-manager.jpg",
-        supervisorName: "Ini Godwin (CX Director)",
-        supervisorEmail: "inigodwin@redoo.solutions",
-        tokenMonthlyQuota: 3000000,
-        tokensConsumed: 184000,
-        maxAutonomousRefundUsd: 250.0,
-        voiceGender: "male",
-        acousticPitchShift: 0.85,
-      },
-    ],
-    [
-      "employee_barnaby",
-      {
-        id: "employee_barnaby",
-        name: "Barnaby — Solutions & Knowledge Lead",
-        role: "Pre-Sales & RAG Knowledge Architect",
-        avatar: "/avatars/beaver-curator.jpg",
-        supervisorName: "Ini Godwin (CX Director)",
-        supervisorEmail: "inigodwin@redoo.solutions",
-        tokenMonthlyQuota: 4000000,
-        tokensConsumed: 320000,
-        maxAutonomousRefundUsd: 100.0,
-        voiceGender: "male",
-        acousticPitchShift: 0.9,
-      },
-    ],
-  ]);
-
-  /**
-   * Retrieves an employee identity
-   */
-  static getEmployee(employeeId: string): WorkforceEmployeeIdentity {
-    const emp = this.employees.get(employeeId);
-    if (!emp) {
-      return this.employees.get("employee_sophia")!;
-    }
-    return emp;
+  /** The identity the spine acts as: Registry's own name, role and installation for this hire. */
+  static identityOf(employee: SupportEmployee): WorkforceEmployeeIdentity {
+    return {
+      id: employee.id,
+      name: employee.name,
+      role: employee.role,
+      installationId: employee.installationId,
+      ...(employee.hireId ? { hireId: employee.hireId } : {}),
+      portraitUrl: employee.portraitUrl,
+    };
   }
 
   /**
-   * Evaluates autonomy tier and financial thresholds for a requested LLM action
+   * The active Registry hire to act as: the one asked for by installation id, else the workspace's lead.
+   * Answers null without a Registry workspace, on a failed read, or when no such active hire exists.
    */
-  static evaluateAutonomy(
-    employeeId: string,
-    operation: string,
-    payload: Record<string, unknown>
-  ): { tier: AutonomyTier; reason: string } {
-    const employee = this.getEmployee(employeeId);
+  static async resolveEmployee(
+    scope: RegistryScope | undefined,
+    employeeId?: string,
+  ): Promise<WorkforceEmployeeIdentity | null> {
+    const workforce = await readSupportWorkforce(scope);
+    if (workforce.state !== "ready") return null;
+    const active = workforce.employees.filter((e) => e.status === "active");
+    const employee = employeeId
+      ? active.find((e) => e.id === employeeId)
+      : active.find((e) => e.lead) ?? null;
+    return employee ? this.identityOf(employee) : null;
+  }
 
-    // 1. Financial refund limit check
+  /** Autonomy tier for a requested operation. Refunds, credits and destructive operations always need approval. */
+  static evaluateAutonomy(
+    employee: WorkforceEmployeeIdentity,
+    operation: string,
+  ): { tier: AutonomyTier; reason: string } {
     if (operation === "orderv8.refund" || operation === "billing.credit") {
-      const amount = Number(payload.amountUsd || payload.amount || 0);
-      if (amount > employee.maxAutonomousRefundUsd) {
-        return {
-          tier: "requires_supervisor_approval",
-          reason: `Requested refund amount ($${amount}) exceeds employee ${employee.name}'s autonomous ceiling ($${employee.maxAutonomousRefundUsd}). Routed to ${employee.supervisorName} for approval.`,
-        };
-      }
-      return { tier: "auto_allowed", reason: "Within autonomous financial ceiling." };
+      return {
+        tier: "requires_supervisor_approval",
+        reason: `${employee.name} has no autonomous refund allowance in this workspace. Routed to a workspace admin for approval.`,
+      };
     }
 
-    // 2. Lockbox PIN generation
     if (operation === "contractor.site_pin" || operation === "site_access_pin") {
       return { tier: "auto_allowed", reason: "Autonomous lockbox security token issuance permitted." };
     }
 
-    // 3. Destructive operations require human supervisor sign-off
     if (operation.includes("delete") || operation.includes("terminate") || operation.includes("revoke")) {
       return {
         tier: "requires_supervisor_approval",
-        reason: `Destructive operation (${operation}) strictly requires Human Supervisor (${employee.supervisorName}) approval.`,
+        reason: `Destructive operation (${operation}) requires a workspace admin's approval.`,
       };
     }
 
     return { tier: "auto_allowed", reason: "Standard autonomous operation." };
-  }
-
-  /**
-   * Verifies and meters token consumption against employee quota
-   */
-  static meterTokens(employeeId: string, tokens: number): { allowed: boolean; remainingBudget: number } {
-    const employee = this.getEmployee(employeeId);
-    if (employee.tokensConsumed + tokens > employee.tokenMonthlyQuota) {
-      return { allowed: false, remainingBudget: 0 };
-    }
-    employee.tokensConsumed += tokens;
-    const remaining = employee.tokenMonthlyQuota - employee.tokensConsumed;
-    return { allowed: true, remainingBudget: remaining };
   }
 }

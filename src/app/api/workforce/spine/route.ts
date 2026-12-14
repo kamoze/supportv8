@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { WorkforceSpine } from "@/lib/workforce-spine/orchestrator";
 import { WarmVoiceTransferEngine } from "@/lib/workforce-spine/voice-transfer";
-import { readSupportWorkforce } from "@/lib/workforce/registry-workforce";
+import { WorkforceGovernance } from "@/lib/workforce-spine/governance";
 import { RequestAuthError, resolveRequestTenant } from "@/lib/auth/request-tenant";
 
 function workforceError(error: unknown) {
@@ -40,12 +40,14 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { actionType, employeeId } = body;
     const payload = body.payload && typeof body.payload === "object" ? body.payload : {};
-    const workforce = await readSupportWorkforce(
-      tenant.registry ? { accountId: tenant.registry.accountId, tenantId: tenant.registry.tenantId } : undefined,
-    );
-    const hiredEmployee = workforce.state === "ready"
-      && workforce.employees.some((employee) => employee.status === "active" && employee.id === employeeId);
-    if (!hiredEmployee) {
+    // The acting employee is the workspace's own active Registry hire, never a roster entry.
+    const employee = typeof employeeId === "string" && employeeId
+      ? await WorkforceGovernance.resolveEmployee(
+          tenant.registry ? { accountId: tenant.registry.accountId, tenantId: tenant.registry.tenantId } : undefined,
+          employeeId,
+        )
+      : null;
+    if (!employee) {
       return NextResponse.json(
         { success: false, error: "No AI employee is hired for this workspace." },
         { status: 409 },
@@ -64,7 +66,8 @@ export async function POST(request: NextRequest) {
         callSid: payload.callSid,
         callerNumber: payload.callerNumber,
         customerName: payload.customerName,
-        employeeId,
+        tenantId: tenant.tenantId,
+        employee,
         sentimentScore: payload.sentimentScore,
         issueSummary: payload.issueSummary,
         suggestedAction: payload.suggestedAction || "",
@@ -81,7 +84,7 @@ export async function POST(request: NextRequest) {
     const actionResult = await WorkforceSpine.orchestrateAction({
       actionId: `act_spine_${Date.now()}`,
       tenantId: tenant.tenantId,
-      employeeId,
+      employee,
       stream: payload.stream || "customers",
       operation: payload.operation,
       payload: payload.data,

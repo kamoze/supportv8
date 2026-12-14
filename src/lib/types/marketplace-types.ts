@@ -37,24 +37,16 @@ export interface MarketplaceWorkforceItem {
   hiredCount: number;
 }
 
+/** A plan tier as Forge Gateway reports it for the workspace's account. Bought and changed in Runtime only. */
 export interface MarketplacePlan {
   id: string;
   name: string;
-  badge?: string;
-  priceMonthly: number;
-  priceAnnual: number;
-  priceDisplay?: string;
-  creditsDisplay?: string;
-  creditsAllowance?: number;
-  description?: string;
-  actionLabel?: string;
-  actionNote?: string;
+  /** Monthly credit allowance. */
+  credits: number;
+  /** Forge's monthly price, only when Forge reports one. */
+  priceMonthly?: number;
+  currency?: string;
   isCurrent: boolean;
-  isSelfServe?: boolean;
-  features: string[];
-  slaCommitment: string;
-  computeUnits: string;
-  aiEmployeeSeats: number;
 }
 
 export interface TenantMember {

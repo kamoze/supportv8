@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { activeSupportWorkforceForTesting, setSupportWorkforceForTesting } from "../src/lib/workforce/registry-workforce";
 import { ChannelAdapters } from "../src/lib/chatbot/experience/channel-adapters";
 import { EdgeGateway } from "../src/lib/chatbot/api-edge/edge-gateway";
 import { PromptManager } from "../src/lib/chatbot/agent-runtime/prompt-manager";
@@ -142,9 +143,20 @@ describe("Expected Chatbot Architecture — 6-Layer Full Stack", () => {
       expect(tools.length).toBeGreaterThan(0);
       expect(tools[0].name).toBe("order_refund");
 
-      const execResult = await ToolPlanner.executeTool(tools[0], context);
-      expect(execResult.success).toBe(true);
-      expect(execResult.toolName).toBe("order_refund");
+      // Without a Registry workspace there is no hire to act as, so nothing runs.
+      const unscoped = await ToolPlanner.executeTool(tools[0], context);
+      expect(unscoped.success).toBe(false);
+
+      // With the workspace's active Registry lead, the refund is held for a workspace admin.
+      setSupportWorkforceForTesting(async (scope) => (scope ? activeSupportWorkforceForTesting(["inst_lead"]) : { state: "no_workspace" }));
+      try {
+        const execResult = await ToolPlanner.executeTool(tools[0], { ...context, registry: { accountId: "acct_a", tenantId: "tenant_rt_a" } });
+        expect(execResult.success).toBe(true);
+        expect(execResult.toolName).toBe("order_refund");
+        expect(execResult.result.status).toBe("pending_human_approval");
+      } finally {
+        setSupportWorkforceForTesting(null);
+      }
     });
 
     it("should enforce safety guardrails: PII redaction, financial limits, and keyword triggers", () => {

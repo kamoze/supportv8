@@ -25,7 +25,7 @@ describe("Runtime Work Desk mounted capability behavior",()=>{
     expect(scroll?.querySelector<HTMLAnchorElement>(".runtime-next")?.href).toContain("cursor=next-page");
   });
 
-  it("opens and closes the mobile native navigation with Escape",()=>{
+  it("opens the mobile native navigation and closes it only from its visible close button",()=>{
     const container=document.createElement("div");document.body.append(container);const root=createRoot(container);roots.push(root);
     act(()=>root.render(<RuntimeWorkspace domain="synthetic-support" state="empty" page={{tickets:[]}}/>));
     const open=container.querySelector<HTMLButtonElement>('button[aria-label="Open navigation"]');
@@ -34,6 +34,10 @@ describe("Runtime Work Desk mounted capability behavior",()=>{
     act(()=>open!.dispatchEvent(new MouseEvent("click",{bubbles:true})));
     expect(container.querySelector("#support-navigation")?.getAttribute("data-mobile-open")).toBe("true");
     act(()=>document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true})));
+    expect(container.querySelector("#support-navigation")?.getAttribute("data-mobile-open")).toBe("true");
+    const close=container.querySelector<HTMLButtonElement>('#support-navigation button[aria-label="Close navigation"]')??container.querySelector<HTMLButtonElement>('button[aria-label="Close navigation"]');
+    expect(close).toBeTruthy();
+    act(()=>close!.dispatchEvent(new MouseEvent("click",{bubbles:true})));
     expect(container.querySelector("#support-navigation")?.getAttribute("data-mobile-open")).toBe("false");
     expect(document.activeElement).toBe(container.querySelector("#support-workspace"));
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import {
   Search,
   ShoppingBag,
@@ -153,16 +153,6 @@ export function AsunPalaceContextPanel({
   const [showRefundConfirm, setShowRefundConfirm] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  // Close drawer on Escape
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isDrawerOpen) {
-        setIsDrawerOpen(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isDrawerOpen]);
 
   // Match orders dynamically from issue
   const matchedOrders = useMemo(() => {

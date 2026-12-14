@@ -6,14 +6,15 @@ import { enqueueInterServiceDispatch, enqueueSupportTriage } from "@/lib/tempora
 export class WorkforceSpine {
   /**
    * Orchestrates all LLM actions through the 4-Pillar Workforce Spine:
-   * 1. Identity & Governance (Token Quota & Autonomy Thresholds)
+   * 1. Identity & Governance (the Registry hire acting, and approval for money and destructive operations;
+   *    model usage is metered by Forge Gateway against the shared credit pool, not here)
    * 2. Temporal State & Execution Engine
    * 3. Omnichannel Ingress & Warm Transfer
    * 4. Tool Execution & KnowledgeV8 Bi-directional Audit Sync
    */
   static async orchestrateAction(request: WorkforceActionRequest): Promise<WorkforceActionResult> {
     const startTime = Date.now();
-    const employee = WorkforceGovernance.getEmployee(request.employeeId);
+    const employee = request.employee;
 
     // ── Step 1: Pre-Run Context Sync from KnowledgeV8 ───────────────────────
     let preRunSOPs: string[] = [];
@@ -29,31 +30,8 @@ export class WorkforceSpine {
       // Fallback if offline
     }
 
-    // ── Step 2: Token Budget & Quota Metering ───────────────────────────────
-    const tokensToDeduct = (request.promptTokens || 150) + (request.completionTokens || 100);
-    const meterResult = WorkforceGovernance.meterTokens(request.employeeId, tokensToDeduct);
-
-    if (!meterResult.allowed) {
-      return {
-        actionId: request.actionId,
-        success: false,
-        status: "blocked_by_governance",
-        autonomyTier: "prohibited",
-        output: { error: `Employee ${employee.name} has exhausted their monthly token quota.` },
-        tokensDeducted: 0,
-        remainingTokenBudget: 0,
-        knowledgeV8SummaryLogged: false,
-        executionTimeMs: Date.now() - startTime,
-        timestamp: new Date().toISOString(),
-      };
-    }
-
     // ── Step 3: Autonomy Threshold Evaluation ───────────────────────────────
-    const autonomyCheck = WorkforceGovernance.evaluateAutonomy(
-      request.employeeId,
-      request.operation,
-      request.payload
-    );
+    const autonomyCheck = WorkforceGovernance.evaluateAutonomy(employee, request.operation);
 
     if (autonomyCheck.tier === "requires_supervisor_approval") {
       // Enqueue Human Approval Saga in Temporal
@@ -71,11 +49,9 @@ export class WorkforceSpine {
         autonomyTier: "requires_supervisor_approval",
         output: {
           holdReason: autonomyCheck.reason,
-          supervisor: employee.supervisorEmail,
+          employee: employee.name,
           status: "pending_human_approval",
         },
-        tokensDeducted: tokensToDeduct,
-        remainingTokenBudget: meterResult.remainingBudget,
         knowledgeV8SummaryLogged: true,
         executionTimeMs: Date.now() - startTime,
         timestamp: new Date().toISOString(),
@@ -122,7 +98,7 @@ export class WorkforceSpine {
     try {
       await KnowledgeV8Client.syncGraphDeficit({
         tenantId: request.tenantId,
-        unresolvedQuery: `Executed ${request.operation} for ${request.employeeId}`,
+        unresolvedQuery: `Executed ${request.operation} for ${employee.id}`,
         occurrences: 1,
         source: "workforce_spine",
       });
@@ -134,9 +110,8 @@ export class WorkforceSpine {
       tenantId: request.tenantId,
       event: "workforce_spine.action_completed",
       metrics: {
-        employeeId: request.employeeId,
+        employeeId: employee.id,
         operation: request.operation,
-        tokensDeducted: tokensToDeduct,
         executionTimeMs: Date.now() - startTime,
       },
     });
@@ -148,8 +123,6 @@ export class WorkforceSpine {
       autonomyTier: "auto_allowed",
       output: executionOutput,
       workflowId,
-      tokensDeducted: tokensToDeduct,
-      remainingTokenBudget: meterResult.remainingBudget,
       knowledgeV8SummaryLogged: true,
       executionTimeMs: Date.now() - startTime,
       timestamp: new Date().toISOString(),

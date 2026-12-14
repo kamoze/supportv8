@@ -1,15 +1,59 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { knowledgev8Connector } from "@/lib/connectors/knowledgev8-connector";
 import { kv8RetrievalEngine } from "@/lib/rag/retrieval";
 
+
+// KnowledgeV8 answers these reads; Support holds no seed concepts of its own.
+const REMOTE_CONCEPTS = [
+  {
+    conceptId: "KV8-TEST-1",
+    bundle: "engineering/infrastructure",
+    type: "Playbook",
+    title: "Database failover runbook",
+    description: "Steps for circuit breaker database pool failover and 504 gateway timeout recovery.",
+    body: "# Database failover\n\nDrain the pool, then fail over. Checkout gateway timeout 504 recovery steps.",
+    status: "authoritative",
+    trustTier: "human-reviewed",
+    score: 0.9,
+  },
+  {
+    conceptId: "KV8-TEST-2",
+    bundle: "billing/finance",
+    type: "Policy",
+    title: "Refund authorization policy",
+    description: "Refund authorization policy for this workspace.",
+    body: "# Refund authorization policy",
+    status: "reviewed",
+    trustTier: "machine-confirmed",
+    score: 0.8,
+  },
+];
+
+function stubKnowledgeV8() {
+  vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
+    const path = new URL(String(input)).pathname;
+    const body = path.endsWith("/v1/concepts") ? { concepts: REMOTE_CONCEPTS } : { results: REMOTE_CONCEPTS };
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  }));
+}
+
 describe("KnowledgeV8 as an Advanced RAG Source", () => {
+  beforeEach(stubKnowledgeV8);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("holds no seed concepts: with KnowledgeV8 unreachable, nothing is answered", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+    const results = await knowledgev8Connector.queryFederated("refund authorization policy");
+    expect(results.some((c) => /Sophia|Penelope|Refund Authorization Matrix/.test(`${c.title} ${c.body}`))).toBe(false);
+  });
+
   it("queries remote KnowledgeV8 enterprise concepts with federated ranking", async () => {
     const results = await knowledgev8Connector.queryFederated("circuit breaker database pool failover");
 
     expect(results.length).toBeGreaterThanOrEqual(1);
-    const dbRunbook = results.find((c) => c.conceptId === "KV8-CPT-401");
+    const dbRunbook = results.find((c) => c.conceptId === "KV8-TEST-1");
     expect(dbRunbook).toBeDefined();
-    expect(dbRunbook?.title).toContain("Zero-Downtime Database Migration");
+    expect(dbRunbook?.title).toContain("Database failover");
     expect(dbRunbook?.trustTier).toBe("human-reviewed");
   });
 
@@ -18,14 +62,14 @@ describe("KnowledgeV8 as an Advanced RAG Source", () => {
       minTrust: "human-reviewed",
     });
 
-    // KV8-CPT-403 is machine-confirmed, so it should not appear when minTrust is human-reviewed
-    const machineOnlyDoc = humanOnly.find((c) => c.conceptId === "KV8-CPT-403");
+    // KV8-TEST-2 is machine-confirmed, so it should not appear when minTrust is human-reviewed
+    const machineOnlyDoc = humanOnly.find((c) => c.conceptId === "KV8-TEST-2");
     expect(machineOnlyDoc).toBeUndefined();
 
     const machineAllowed = await knowledgev8Connector.queryFederated("refund authorization policy", {
       minTrust: "machine-confirmed",
     });
-    const found = machineAllowed.find((c) => c.conceptId === "KV8-CPT-403");
+    const found = machineAllowed.find((c) => c.conceptId === "KV8-TEST-2");
     expect(found).toBeDefined();
   });
 

@@ -1,113 +1,83 @@
-import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, describe, it, expect } from "vitest";
 import { WorkforceGovernance } from "../src/lib/workforce-spine/governance";
 import { WorkforceSpine } from "../src/lib/workforce-spine/orchestrator";
 import { WarmVoiceTransferEngine } from "../src/lib/workforce-spine/voice-transfer";
+import {
+  activeSupportWorkforceForTesting,
+  setSupportWorkforceForTesting,
+} from "../src/lib/workforce/registry-workforce";
 
-describe("ServiceV8 Workforce Spine — 4-Pillar LLM Action Orchestration", () => {
-  // Pillar 1: Identity & Governance
-  describe("Pillar 1: Identity & Governance", () => {
-    it("should load employee identities with quotas, supervisors, and acoustic profiles", () => {
-      const sophia = WorkforceGovernance.getEmployee("employee_sophia");
-      expect(sophia.name).toContain("Sophia");
-      expect(sophia.supervisorEmail).toBe("inigodwin@redoo.solutions");
-      expect(sophia.maxAutonomousRefundUsd).toBe(500.0);
-      expect(sophia.voiceGender).toBe("female");
-      expect(sophia.acousticPitchShift).toBe(1.15);
+const SCOPE = { accountId: "acct_spine", tenantId: "tenant_rt_spine" };
 
-      const alex = WorkforceGovernance.getEmployee("employee_alex");
-      expect(alex.name).toContain("Contractor");
-      expect(alex.voiceGender).toBe("male");
-      expect(alex.acousticPitchShift).toBe(0.85);
-    });
+describe("ServiceV8 Workforce Spine: employees come from Registry only", () => {
+  afterEach(() => setSupportWorkforceForTesting(null));
 
-    it("should evaluate autonomy thresholds and enforce financial ceiling holds", () => {
-      // 1. Within $500 autonomous limit -> auto_allowed
-      const checkUnder = WorkforceGovernance.evaluateAutonomy("employee_sophia", "orderv8.refund", {
-        amountUsd: 150.0,
-      });
-      expect(checkUnder.tier).toBe("auto_allowed");
-
-      // 2. Exceeds $500 limit -> requires_supervisor_approval
-      const checkOver = WorkforceGovernance.evaluateAutonomy("employee_sophia", "orderv8.refund", {
-        amountUsd: 1200.0,
-      });
-      expect(checkOver.tier).toBe("requires_supervisor_approval");
-      expect(checkOver.reason).toContain("Ini Godwin");
-
-      // 3. Lockbox PIN -> auto_allowed
-      const checkPin = WorkforceGovernance.evaluateAutonomy("employee_alex", "contractor.site_pin", {
-        siteId: "SITE-01",
-      });
-      expect(checkPin.tier).toBe("auto_allowed");
-
-      // 4. Destructive operation -> requires_supervisor_approval
-      const checkDelete = WorkforceGovernance.evaluateAutonomy("employee_sophia", "account.terminate", {});
-      expect(checkDelete.tier).toBe("requires_supervisor_approval");
-    });
-
-    it("should meter tokens and decrement employee balance", () => {
-      const meter1 = WorkforceGovernance.meterTokens("employee_sophia", 500);
-      expect(meter1.allowed).toBe(true);
-      expect(meter1.remainingBudget).toBeGreaterThan(0);
-    });
+  it("keeps no roster, personal contact details, quotas or voice profiles in source", () => {
+    const source = ["governance.ts", "types.ts", "voice-transfer.ts", "orchestrator.ts"]
+      .map((f) => readFileSync(`src/lib/workforce-spine/${f}`, "utf8"))
+      .join("\n");
+    expect(source).not.toMatch(/employee_(sophia|alex|barnaby)|supervisorEmail|supervisorName|tokenMonthlyQuota|acousticPitchShift|maxAutonomousRefundUsd/);
+    expect(source).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
   });
 
-  // Pillar 2 & 4: Orchestration & Knowledge Bi-Directional Sync
-  describe("Pillar 2 & 4: Orchestration Engine & Bi-Directional Knowledge Sync", () => {
-    it("should orchestrate an autonomous refund action through the Workforce Spine", async () => {
-      const res = await WorkforceSpine.orchestrateAction({
-        actionId: "act_test_refund_1",
-        tenantId: "tenant_acme",
-        employeeId: "employee_sophia",
-        stream: "customers",
-        operation: "orderv8.refund",
-        payload: { amountUsd: 150.0, customerEmail: "customer@acme.com" },
-      });
-
-      expect(res.success).toBe(true);
-      expect(res.status).toBe("executed_autonomously");
-      expect(res.autonomyTier).toBe("auto_allowed");
-      expect(res.workflowId).toBeDefined();
-      expect(res.tokensDeducted).toBeGreaterThan(0);
-      expect(res.knowledgeV8SummaryLogged).toBe(true);
-    });
-
-    it("should hold actions exceeding autonomy thresholds for human supervisor approval", async () => {
-      const res = await WorkforceSpine.orchestrateAction({
-        actionId: "act_test_high_refund",
-        tenantId: "tenant_acme",
-        employeeId: "employee_sophia",
-        stream: "customers",
-        operation: "orderv8.refund",
-        payload: { amountUsd: 2500.0, customerEmail: "vip@acme.com" },
-      });
-
-      expect(res.success).toBe(true);
-      expect(res.status).toBe("held_for_human_approval");
-      expect(res.autonomyTier).toBe("requires_supervisor_approval");
-      expect(res.output.status).toBe("pending_human_approval");
-    });
+  it("resolves the acting employee from the workspace's active Registry hires", async () => {
+    setSupportWorkforceForTesting(async (scope) => (scope ? activeSupportWorkforceForTesting(["inst_lead", "inst_other"]) : { state: "no_workspace" }));
+    const lead = await WorkforceGovernance.resolveEmployee(SCOPE);
+    expect(lead?.installationId).toBe("inst_lead");
+    expect((await WorkforceGovernance.resolveEmployee(SCOPE, "inst_other"))?.id).toBe("inst_other");
+    expect(await WorkforceGovernance.resolveEmployee(SCOPE, "employee_sophia")).toBeNull();
+    expect(await WorkforceGovernance.resolveEmployee(undefined)).toBeNull();
   });
 
-  // Pillar 3: Omnichannel Ingress & Warm Voice Transfer
-  describe("Pillar 3: Omnichannel Ingress & Warm Voice Transfer", () => {
-    it("should generate warm voice transfer packets with whisper metadata and SIP headers", () => {
-      const packet = WarmVoiceTransferEngine.buildTransferPacket({
-        callSid: "CA_test_call_12345",
-        callerNumber: "+18005550199",
-        customerName: "Elena Rostova",
-        employeeId: "employee_sophia",
-        sentimentScore: 0.38,
-        issueSummary: "Disputed recurring invoice charges",
-        suggestedAction: "Issue $150 credit voucher and explain plan renewal date",
-      });
+  it("answers no employee when Registry is unreadable or holds no hire", async () => {
+    setSupportWorkforceForTesting(async () => ({ state: "unavailable" }));
+    expect(await WorkforceGovernance.resolveEmployee(SCOPE)).toBeNull();
+    setSupportWorkforceForTesting(async () => ({ state: "ready", employees: [], lead: null }));
+    expect(await WorkforceGovernance.resolveEmployee(SCOPE)).toBeNull();
+  });
 
-      expect(packet.callSid).toBe("CA_test_call_12345");
-      expect(packet.summaryWhisper).toContain("Elena Rostova");
-      expect(packet.summaryWhisper).toContain("38%");
-      expect(packet.sipHeaders["X-ServiceV8-CallSid"]).toBe("CA_test_call_12345");
-      expect(packet.sipHeaders["X-ServiceV8-Supervisor"]).toBe("inigodwin@redoo.solutions");
-      expect(packet.sipHeaders["X-ServiceV8-PitchShift"]).toBe("1.15");
+  it("always routes refunds and destructive operations to a workspace admin", async () => {
+    setSupportWorkforceForTesting(async () => activeSupportWorkforceForTesting(["inst_lead"]));
+    const employee = (await WorkforceGovernance.resolveEmployee(SCOPE))!;
+    expect(WorkforceGovernance.evaluateAutonomy(employee, "orderv8.refund").tier).toBe("requires_supervisor_approval");
+    expect(WorkforceGovernance.evaluateAutonomy(employee, "account.terminate").tier).toBe("requires_supervisor_approval");
+    expect(WorkforceGovernance.evaluateAutonomy(employee, "contractor.site_pin").tier).toBe("auto_allowed");
+  });
+
+  it("holds a refund for approval, naming the Registry hire", async () => {
+    setSupportWorkforceForTesting(async () => activeSupportWorkforceForTesting(["inst_lead"]));
+    const employee = (await WorkforceGovernance.resolveEmployee(SCOPE))!;
+    const res = await WorkforceSpine.orchestrateAction({
+      actionId: "act_test_refund",
+      tenantId: "tenant_acme",
+      employee,
+      stream: "customers",
+      operation: "orderv8.refund",
+      payload: { amountUsd: 20 },
     });
+    expect(res.status).toBe("held_for_human_approval");
+    expect(res.output.status).toBe("pending_human_approval");
+    expect(res.output.employee).toBe(employee.name);
+  });
+
+  it("builds a warm transfer packet from the caller's data and the Registry hire only", async () => {
+    setSupportWorkforceForTesting(async () => activeSupportWorkforceForTesting(["inst_lead"]));
+    const employee = (await WorkforceGovernance.resolveEmployee(SCOPE))!;
+    const packet = WarmVoiceTransferEngine.buildTransferPacket({
+      callSid: "CA_test_call_12345",
+      callerNumber: "+18005550199",
+      customerName: "Caller",
+      tenantId: "tenant_acme",
+      employee,
+      sentimentScore: 0.38,
+      issueSummary: "Disputed charge",
+      suggestedAction: "Review the invoice",
+    });
+    expect(packet.summaryWhisper).toContain("38%");
+    expect(packet.sipHeaders["X-ServiceV8-Tenant"]).toBe("tenant_acme");
+    expect(packet.sipHeaders["X-ServiceV8-Employee"]).toBe(employee.name);
+    expect(packet.sipHeaders["X-ServiceV8-Installation"]).toBe("inst_lead");
+    expect(Object.keys(packet.sipHeaders).some((h) => /Supervisor|PitchShift/.test(h))).toBe(false);
   });
 });

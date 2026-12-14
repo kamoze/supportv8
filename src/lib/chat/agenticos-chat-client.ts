@@ -1,5 +1,5 @@
 /**
- * Runtime's address and service token for Support's OLG signal consumer (src/lib/signals/olg-consumer.ts).
+ * Runtime's address and the dedicated signals secret for Support's OLG signal consumer (src/lib/signals/olg-consumer.ts).
  * The central chat dispatch that used to live here is gone: Support's in-app chat is the shared AgenticOS chat
  * (src/lib/agenticos-chat), answered through Forge Gateway on the employee's own hire.
  */
@@ -13,14 +13,11 @@ export function getAgenticRuntimeBaseUrl(env: Record<string, string | undefined>
   return url.replace(/\/+$/, "");
 }
 
-export function getAgenticRuntimeToken(env: Record<string, string | undefined> = process.env): string {
-  return (
-    env.SERVICEV8_RUNTIME_TOKEN ||
-    env.SUPPORTV8_SERVICE_APP_RUNTIME_SECRET ||
-    env.SUPPORTV8_RUNTIME_SESSION_SECRET ||
-    env.FORGE_GATEWAY_MODEL_TOKEN ||
-    env.FORGE_GATEWAY_TOKEN ||
-    env.SERVICEV8_GATEWAY_TOKEN ||
-    ""
-  );
+/**
+ * The OLG signal query's dedicated shared secret, and nothing else. A session or hand-off secret, or a Forge
+ * model token, never doubles as this credential: when the dedicated value is unset this answers "" and the
+ * consumer fails closed without calling Runtime.
+ */
+export function getRuntimeSignalsSecret(env: Record<string, string | undefined> = process.env): string {
+  return (env.RUNTIME_SIGNALS_SECRET ?? "").trim();
 }

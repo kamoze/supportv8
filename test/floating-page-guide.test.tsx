@@ -120,7 +120,7 @@ describe("FloatingPageGuide Component", () => {
     expect(container.textContent).toContain(GUIDE_CONTENT.issues.label);
   });
 
-  it("closes flyout when Escape key is pressed", () => {
+  it("ignores Escape and closes only from the visible close button", () => {
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);
@@ -139,6 +139,13 @@ describe("FloatingPageGuide Component", () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(container.textContent).toContain("Executive Overview • Guide");
+
+    const closeBtn = container.querySelector("button[aria-label='Close page guide']") as HTMLButtonElement;
+    expect(closeBtn).toBeTruthy();
+    act(() => {
+      closeBtn.click();
     });
 
     expect(container.textContent).not.toContain("Executive Overview • Guide");

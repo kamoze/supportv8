@@ -52,7 +52,9 @@ describe("Dual-Modal Agent Platform: Interactive vs Autonomous Architecture", ()
       });
 
       expect(copilot.suggestedDraft).toBeDefined();
-      expect(copilot.suggestedDraft).toContain("credit voucher");
+      expect(copilot.suggestedDraft).toContain("for approval");
+      expect(copilot.suggestedDraft).not.toMatch(/\$150/);
+      expect("amountUsd" in copilot.recommendedActions[0].payload).toBe(false);
       expect(copilot.sentimentAssessment.churnRisk).toBe("medium");
       expect(copilot.recommendedActions.length).toBeGreaterThan(0);
       expect(copilot.recommendedActions[0].toolName).toBe("order_refund");

@@ -2,7 +2,7 @@ import type { ChatStreamType } from "@/lib/types";
 import { AgentRuntimeCore } from "../agent-runtime/agent-runtime-core";
 import { ChannelAdapters } from "../experience/channel-adapters";
 import { KnowledgeV8Client } from "@/lib/services/interservice-client";
-import { AGENT_REGISTRY } from "./agent-platform";
+import { requestedAmountUsd } from "../agent-runtime/tool-planner";
 
 export interface CopilotSuggestionResult {
   suggestedDraft: string;
@@ -91,12 +91,14 @@ export class InteractiveRunner {
     const recommendedActions: CopilotSuggestionResult["recommendedActions"] = [];
 
     if (lower.includes("refund") || lower.includes("credit")) {
-      suggestedDraft = `Hi ${params.customerName}, I've reviewed your request. Under our customer satisfaction guarantee, I can issue an instant $150 credit voucher directly to your account. Would you like me to apply that now?`;
+      // Only an amount the customer stated; a refund always waits for a workspace admin's approval.
+      const amountUsd = requestedAmountUsd(params.latestCustomerMessage);
+      suggestedDraft = `Hi ${params.customerName}, I've reviewed your request and passed your refund to the team for approval. We'll confirm as soon as it has been reviewed.`;
       recommendedActions.push({
         actionId: "act_issue_refund",
-        label: "Issue $150 Instant Credit",
+        label: amountUsd !== undefined ? `Request $${amountUsd} refund approval` : "Request refund approval",
         toolName: "order_refund",
-        payload: { amountUsd: 150.0, customerName: params.customerName },
+        payload: { ...(amountUsd !== undefined ? { amountUsd } : {}), customerName: params.customerName },
       });
     } else if (lower.includes("lockbox") || lower.includes("gate") || lower.includes("pin")) {
       suggestedDraft = `Hi ${params.customerName}, I have verified your contractor credentials. Here is your emergency one-time site access PIN for gate controller SITE-MAIN-ENTRANCE.`;

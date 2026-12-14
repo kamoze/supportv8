@@ -8,6 +8,7 @@ import { signRuntimeEmployeeToken } from "@/lib/platform/runtime-records";
 import { readSupportWorkforce, type SupportWorkforce } from "@/lib/workforce/registry-workforce";
 import { supportConnectorsFrom } from "@/lib/connectors/registry-connectors";
 import { RegistrySupportAuthority } from "@/lib/service-app/runtime-access";
+import { SUPPORT_CONNECTOR_VERTICALS, SUPPORT_EMPLOYEE_VERTICALS } from "@/lib/voice/support-platform";
 
 function marketplaceError(error: unknown) {
   if (error instanceof RequestAuthError || error instanceof AccountError) {
@@ -25,11 +26,12 @@ export async function GET(req: NextRequest) {
     if (tenant.runtimeLinked && tenant.accountId) {
       await marketplaceService.syncForgeAccountPool(tenant.accountId).catch(() => null);
     }
-    // Employees and connectors come only from this workspace's Registry installations (one read for both).
+    // Employees and connectors come only from this workspace's Registry installations: one read per vertical either
+    // needs (Registry refuses Support's client the untargeted roster read), shared by both.
     const scope = tenant.registry ? { accountId: tenant.registry.accountId, tenantId: tenant.registry.tenantId } : undefined;
     let rows = null as Record<string, unknown>[] | null;
     const workforce: SupportWorkforce = await readSupportWorkforce(scope, async (accountId, tenantId) => {
-      rows = await new RegistrySupportAuthority().installations(accountId, tenantId);
+      rows = await new RegistrySupportAuthority().installationsInVerticals(accountId, tenantId, [...SUPPORT_EMPLOYEE_VERTICALS, ...SUPPORT_CONNECTOR_VERTICALS]);
       return rows;
     });
     return NextResponse.json({

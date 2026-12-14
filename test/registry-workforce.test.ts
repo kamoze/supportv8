@@ -41,8 +41,10 @@ describe("Support workforce from Registry", () => {
 
   it("lists only connectors Registry holds for the workspace, with Registry's names", () => {
     const row = { accountId: "acct_a", tenantId: "tenant_reg_a", productKind: "connector_dependent", productId: "servicev8.connector.zendesk",
-      productName: "Zendesk", entitlementStatus: "active", installationState: "active", installationId: "inst_z" };
-    const connectors = supportConnectorsFrom([row, { ...row, tenantId: "tenant_other" }], scope);
+      productName: "Zendesk", verticalId: "runtime", entitlementStatus: "active", installationState: "active", installationId: "inst_z" };
+    // Another tenant's, and another app's own bundle connector (knowledgev8), are not Support's.
+    const connectors = supportConnectorsFrom([row, { ...row, tenantId: "tenant_other" },
+      { ...row, verticalId: "knowledgev8", productId: "servicev8.connector.drive", productName: "Drive", installationId: "inst_d" }], scope);
     expect(connectors.map((c) => c.name)).toEqual(["Zendesk"]);
   });
 });

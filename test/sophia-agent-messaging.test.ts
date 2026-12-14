@@ -464,9 +464,12 @@ describe('Sophia hire lookup reads Registry the way Support\'s client is admitte
     return { urls, authority: new RegistrySupportAuthority({ env, request }) };
   }
 
-  it('the untargeted roster read is refused, which is why Sophia was hire_unavailable', async () => {
+  it('Support has no untargeted roster read; a single-selector read Registry refuses surfaces its status', async () => {
     const { authority } = registry();
-    const error = await authority.installations('acc_1', TENANT).catch((e: unknown) => e);
+    expect('installations' in authority).toBe(false);
+    const refused = new RegistrySupportAuthority({ env, request: (async (input: string | URL | Request) =>
+      String(input).endsWith('/openid-connect/token') ? Response.json({ access_token: 'token' }) : new Response('unauthorized', { status: 401 })) as typeof fetch });
+    const error = await refused.installationsInVertical('acc_1', TENANT, 'runtime').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RegistryReadError);
     expect(failureCause(error)).toBe('registry_http_401');
   });

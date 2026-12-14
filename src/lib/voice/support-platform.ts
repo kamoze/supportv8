@@ -7,6 +7,18 @@ export const SUPPORT_VERTICAL_ID = "supportv8";
  * Support itself. Never "any vertical". Shared with the Agent Messaging answerer (src/lib/sophia-messaging/start.ts).
  */
 export const SOPHIA_HIRE_VERTICALS: readonly string[] = ["runtime", SUPPORT_VERTICAL_ID];
+/**
+ * The verticals Support's own employees are hired in: the same two as Sophia's hire. Registry's plan bundle names only
+ * Sophia (leadFor supportv8) and Penelope (home supportv8) for Support (servicev8-registry src/registry/plan-bundle.ts).
+ */
+export const SUPPORT_EMPLOYEE_VERTICALS: readonly string[] = SOPHIA_HIRE_VERTICALS;
+/**
+ * The verticals a connector Support lists is installed in. A connector carries the vertical it was acquired in: the
+ * workspace's home vertical (`runtime`) for one added in Runtime's Marketplace or with the plan, `supportv8` for a
+ * workspace whose home is Support. Connectors other apps' bundles install for themselves (knowledgev8, assistantv8)
+ * are theirs, not Support's (servicev8-registry src/registry/included-apps.ts, plan-bundle.ts PLAN_BUNDLE_CONNECTORS).
+ */
+export const SUPPORT_CONNECTOR_VERTICALS: readonly string[] = ["runtime", SUPPORT_VERTICAL_ID];
 
 export type SupportPlatformEnvironment = Readonly<{
   oidcIssuer: string;
